@@ -1,0 +1,58 @@
+[data-slot="event-calendar"] {
+  container: forge-event-calendar / inline-size;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+.forge-event-toolbar, .forge-event-navigation, .forge-event-actions { display: flex; align-items: center; gap: .5rem; }
+.forge-event-toolbar { flex-wrap: wrap; justify-content: space-between; padding: .6rem .75rem; border-bottom: 1px solid var(--border-color); }
+.forge-event-navigation > span { min-width: 0; text-align: center; font-weight: 600; font-size: .875rem; }
+.forge-event-navigation { justify-content: space-between; }
+.forge-event-month-day, .forge-event-week-day { box-sizing: border-box; min-width: 0; border-radius: var(--radius-sm); }
+.forge-event-month-day { min-height: 4.75rem; padding: .25rem; }
+.forge-event-day-number {
+  display: grid; place-items: center; width: 1.75rem; max-width: 100%; height: 1.75rem;
+  padding: 0; border: 0; border-radius: var(--radius-sm); font: inherit; font-size: .8125rem;
+  color: var(--text-primary); background: transparent; cursor: pointer;
+}
+.forge-event-month-day[data-outside] .forge-event-day-number { color: var(--text-muted); }
+.forge-event-day-number[aria-current="date"] { font-weight: 700; background: var(--bg-tertiary); }
+[data-slot="event-calendar"] [aria-selected="true"] .forge-event-day-number { background: var(--event-accent); color: var(--event-on-accent); font-weight: 600; }
+.forge-event-day-number:disabled { opacity: .46; cursor: not-allowed; }
+.forge-event-day-number:enabled:hover { background: var(--bg-hover); }
+.forge-event-day-number:focus-visible, .forge-event-chip:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.forge-event-month-items, .forge-event-week-items, .forge-event-day-details { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: .2rem; }
+.forge-event-chip {
+  box-sizing: border-box; display: block; width: 100%; min-width: 0; padding: .2rem .35rem; border: 0;
+  border-inline-start: 2px solid var(--event-color); border-radius: var(--radius-xs);
+  color: var(--text-primary); background: color-mix(in srgb, var(--event-color) 12%, var(--bg-secondary));
+  font: inherit; font-size: .75rem; line-height: 1.35; text-align: start; overflow-wrap: anywhere;
+}
+button.forge-event-chip { cursor: pointer; }
+button.forge-event-chip:hover { background: color-mix(in srgb, var(--event-color) 22%, var(--bg-secondary)); }
+.forge-event-month-items .forge-event-chip { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.forge-event-time, .forge-event-more { color: var(--text-secondary); font-size: .6875rem; }
+.forge-event-week { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: .25rem; }
+.forge-event-week-day { min-height: 12rem; padding: .25rem; }
+.forge-event-week-label { display: grid; justify-items: center; gap: .25rem; margin-bottom: .5rem; font-size: .75rem; color: var(--text-secondary); }
+.forge-event-week-items .forge-event-time { display: block; }
+.forge-event-day-details, .forge-event-markers { display: none; }
+@container forge-event-calendar (max-width: 64rem) {
+  .forge-event-month-items .forge-event-time { display: none; }
+}
+@container forge-event-calendar (max-width: 32rem) {
+  .forge-event-toolbar { gap: .4rem; }
+  .forge-event-navigation, .forge-event-actions { width: 100%; justify-content: space-between; }
+  .forge-event-month-day { min-height: 2.85rem; padding: .1rem; text-align: center; }
+  .forge-event-month-day > button { margin-inline: auto; }
+  .forge-event-month-items[data-default] { display: none; }
+  .forge-event-markers { display: flex; justify-content: center; align-items: center; gap: 2px; min-height: .65rem; }
+  .forge-event-markers i { width: .3rem; height: .3rem; border-radius: 50%; }
+  .forge-event-markers span { font-size: .625rem; line-height: 1; }
+  .forge-event-more span { display: none; }
+  .forge-event-day-details { display: grid; border-top: 1px solid var(--border-color); padding: .75rem; gap: .4rem; font-size: .8125rem; }
+  .forge-event-week { grid-template-columns: 1fr; gap: 0; }
+  .forge-event-week-day { display: grid; grid-template-columns: 2.5rem minmax(0,1fr); align-items: center; gap: .5rem; min-height: 2.85rem; }
+  .forge-event-week-day + .forge-event-week-day { border-top: 1px solid var(--border-color); }
+  .forge-event-week-label { gap: 0; margin: 0; }
+}

@@ -4,6 +4,12 @@ Design rules for Forge. Every rule has a reason. This file answers "why is the c
 
 ## Visual system
 
+### One Forge appearance across primitive libraries
+
+Use the existing Forge component as the visual reference for each primitive adapter. Preserve its silhouette, size scale, corner radii, state colors, thumb or icon proportions and motion. Compare the same variant under the same theme in its resting, active, disabled and keyboard-focused states.
+
+External design systems inform component anatomy, props, variants and how a guide presents them. For example, a Switch guide can demonstrate a compact control and a default control side by side. Both use the corresponding Forge track and thumb dimensions.
+
 ### Monochrome icons, no decorative fills
 
 Icons render at their natural stroke weight with `currentColor`. They sit next to text, they do not sit inside a tinted square or circle.
@@ -27,27 +33,51 @@ Reason: emojis render inconsistently across OS versions, they do not inherit `cu
 
 ### No em-dashes
 
-No `—` anywhere. Use a period, a comma, a colon, parentheses, or a line break.
+No em dash anywhere. Use a period, a comma, a colon, parentheses, or a line break.
 
 Reason: the project owner does not use them and wants UI copy that reads like a human wrote it, not like it came from an AI. This rule applies to code comments, commit messages, docs, and UI strings.
 
 ### Dark by default
 
-`ForgeProvider` defaults to `mode="dark"`. Surfaces ramp `bgPrimary` → `bgSecondary` → `bgTertiary` → `bgDropdown` → `bgElevated`, with about 8 to 11 points of luminance per step. Interactive states (`bgHover`, `bgActive`) are brand-tinted, not neutral gray.
+`ForgeProvider` defaults to `mode="dark"`. Surface tokens distinguish page, card, nested and floating content. Hover and selection use low-opacity text tints to stay in the same palette.
 
-Reason: a visible surface ramp makes layering easy to scan. Brand-tinted hover states make the app feel "on brand" instead of "flat gray".
+Reason: distinct surfaces communicate hierarchy. Neutral states keep the brand accent available for the main action.
 
 ### Brand primary is one color
 
 There is one `brandPrimary` per theme. `brandSecondary` is used only as the second stop of a gradient or for a specific accent (a chart series, a highlight). It is not a general-purpose secondary UI color. Secondary UI actions use `variant="secondary"` on `Button`, which uses neutral surfaces.
 
+Use a solid neutral fill to mark selection in `Pills mode="track"`. Reserve the brand accent for primary actions and highlights.
+
+Give a block one primary action when it has a clear next step. Use secondary buttons for other labeled actions, including form cancellation. Use ghost for quiet chrome such as an icon-only overflow menu or a sortable column header. Reserve outline for compositions that need a visible edge on a transparent surface.
+
 Reason: a two-color brand system is harder to enforce consistently than one plus neutrals. Keeping `brandSecondary` for decoration and gradients prevents drift into a blue/red/green rainbow.
 
 ## Component usage
 
+### Right-side editor inspectors
+
+An editor uses the available viewport for a preview and a right-side inspector. The inspector groups modes, presets, and properties in a predictable order. Give each section a short heading and enough vertical space to distinguish it from the next. Put actions in a fixed footer: one full-width Forge Button per row, supporting actions above the primary action. Separate property groups with Forge Divider and keep labels close to their controls. Use Forge Select instead of a native dropdown in editor controls. On narrow screens, open the same inspector content and footer in a Forge Sheet. Avoid a detached page toolbar and redundant pane titles. This keeps the preview large while making every setting easy to scan. Figma's [right sidebar guide](https://help.figma.com/hc/en-us/articles/360039832014-Design-prototype-and-explore-layer-properties-in-the-right-sidebar) documents the same property grouping principle.
+
+Use Tabs for switching between panels in the same view. Use Pills for filters or a choice of values. On horizontal line tabs, carry the quiet divider to the edge of the panel and keep the active underline the width of its tab. Use a compact divider when the tab list shares a toolbar with other controls.
+
+### One visible dismiss control per dialog
+
+Choose a header cross or a secondary footer action for dismissal. A submit or confirmation action can also close a dialog after doing work. Escape and backdrop behavior follow the dialog's existing settings.
+
+### Cards need a distinct surface
+
+Use a standard `<Card>` for forms and content. Use `<Card size="sm">` when a dense summary needs less space between sections. Nested cards and cards inside Forge dialogs choose a distinct fill automatically. Check the fill against custom backgrounds in both themes. Existing appearance variants remain available for compatibility.
+
+Give clickable cards a pointer cursor across the whole surface and a visible keyboard focus state. Use an actual link when the whole card leads to another page.
+
+Keep messages and the composer in one vertical conversation column. Place the composer below the latest message. Use horizontal rows within the column for items that belong together, such as a sender’s avatar and name.
+
+Menu separators share the same visible gray treatment in dropdowns, context menus and menubars, including configured and composed variants. Derive their color from the menu surface and foreground in the active theme.
+
 ### Prefer primitives, then compose
 
-Every UI concern has a primitive: `Card`, `Modal`, `Dropdown`, `Tooltip`, `Table`, and so on. Compose by nesting existing components. Never fork a primitive to add a prop.
+Every UI concern has a primitive: `Card`, `Dialog`, `DropdownMenu`, `Tooltip`, `Table`, and so on. Compose by nesting existing components. Never fork a primitive to add a prop.
 
 If a primitive is missing a feature you need, three options in order:
 1. Compose: wrap the primitive in your own component, layer your addition outside
@@ -72,7 +102,7 @@ Not allowed:
 
 ### Use semantic variants to convey state
 
-`variant="success" | "warning" | "error" | "info"` on `Banner`, `Badge`, and `AlertDialog` is how the system communicates state. The variant picks the color and the icon. Do not replace a semantic variant with hardcoded color styling.
+`variant="success" | "warning" | "error" | "info"` on `Alert` and `Badge` is how the system communicates state. The variant picks the color and the icon. Do not replace a semantic variant with hardcoded color styling.
 
 Reason: semantic variants can be themed, translated, and made accessible once in the primitive. Hand-rolled state colors cannot.
 
@@ -124,11 +154,9 @@ Reason: consistency within a screen. A subtle fade on one card and a dramatic sl
 
 ## Forms
 
-### `FormGroup` owns label, hint, error, and required marker
+### Field labels and validation
 
-Every form input sits inside `FormGroup` in composed forms. Label text, hint text, error text, and the required marker come from `FormGroup` props. The input itself stays pure.
-
-Reason: consistent spacing between label and input, consistent error position, consistent required marker. Change it once, every form updates.
+Use `FormField` inside a managed Forge `Form`. It connects the label, description, required marker and validation message to the control. Use `Field` for standalone controls and externally managed form libraries. Keep each label and error in one place. See the [Forms development guide](https://forge.webba-creative.com/docs/forms) for examples and the public API.
 
 ### `onChange` gives the value, not the event
 
@@ -154,9 +182,9 @@ Do not wrap `Table` in your own filter bar or pagination. Pass `searchable`, `fi
 
 Reason: parallel implementations drift. Table already handles keyboard navigation, selection state, and a11y. Re-implementing that is how bugs appear.
 
-### Dropdown for forms: use `SelectDropdown`
+### Select for form values
 
-`Dropdown` is a generic trigger-plus-menu. `SelectDropdown` is the form-shaped variant with a label, value, and onChange. Use `SelectDropdown` in forms, `Dropdown` elsewhere.
+Use `Select` for a stored choice such as a form field or filter. Use `DropdownMenu` for commands and links.
 
 ## Accessibility
 
@@ -164,13 +192,15 @@ Reason: parallel implementations drift. Table already handles keyboard navigatio
 
 Forge components ship keyboard support (Escape closes modals, arrows navigate menus, Enter submits, Tab walks focus). When composing custom wrappers, do not intercept these keys.
 
+Use the Forge keyboard focus indicator. Keep focus visible while tabbing, moving inside a composite, or returning from a keyboard-opened dialog. Pointer and touch interactions retain their usual hover, pressed, selected and text-editing states. A click or tap should not add a focus ring.
+
 ### Every icon-only button has a `tooltip`
 
-`IconButton` accepts a `tooltip` prop that doubles as the aria-label. Always set it. Icon-only buttons without tooltips are invisible to screen readers.
+Use `Button size="icon"` with an accessible name such as `aria-label="Edit document"`. Wrap it in `Tooltip` to explain the action on hover and keyboard focus.
 
-### Modals must have a title or an `ariaLabel`
+### Name every dialog
 
-`Modal` uses `title` or `ariaLabel` as the dialog label. If neither is set, screen readers announce an unlabeled dialog.
+Use `DialogTitle` or an explicit `aria-label` to name a dialog.
 
 ## Building blocks (the "blocks" system)
 
@@ -194,7 +224,6 @@ Block rules:
 
 ## File and commit style
 
-- No "Generated with Claude Code" in commit messages
-- No "Co-Authored-By: Claude" in commit messages
+- Do not add agent attribution or assistant signatures to commit messages
 - Commit messages are lowercase, imperative: `feat: add Tour with useTour hook`
 - `CHANGELOG.md` entries reference user-visible changes, not refactor internals

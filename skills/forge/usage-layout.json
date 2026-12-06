@@ -1,0 +1,82 @@
+{
+  "pagesection": {
+    "choose": "Use PageSection for a full page band that needs responsive vertical padding and a shared reading width.",
+    "compose": "Keep neighboring sections on the same container width. Use fullBleed for material that should extend to the page edges, such as a marquee.",
+    "check": "Check the shared gutters on narrow and wide screens and ensure the last section leaves room below its content."
+  },
+  "vstack": {
+    "choose": "Use VStack for a column and HStack for a row. Use Stack when the item direction changes with the viewport.",
+    "compose": "Use gap for spacing between siblings and padding on the containing surface for the inset. A VStack stretches its children by default.",
+    "check": "Check the source and keyboard reading order when a responsive stack changes direction."
+  },
+  "hstack": {
+    "choose": "Use HStack for inline actions, related controls and rows with consistent spacing.",
+    "compose": "Allow wrapping for variable-width labels. Use rowGap and columnGap when wrapped rows need a different gap from adjacent items.",
+    "check": "Test with longer localized labels and verify the row stays within its parent on mobile."
+  },
+  "typography": {
+    "choose": "Use Typography for an article, rendered Markdown or a stream of structured prose.",
+    "compose": "Pass semantic headings, lists and tables into Typography. Use Heading and Text for individual labels and titles elsewhere in the interface.",
+    "check": "Verify that nested list markers, wide tables and media stay within the reading column."
+  },
+  "heading": {
+    "choose": "Use Heading for a title that belongs in the document outline.",
+    "compose": "Choose level from the section hierarchy and size independently from the visual hierarchy.",
+    "check": "Review the heading outline and confirm the title wraps at narrow widths."
+  },
+  "text": {
+    "choose": "Use Text for paragraphs, captions and short inline phrases.",
+    "compose": "Choose the semantic element for the surrounding content. Use muted color for supporting information and a regular weight for body copy.",
+    "check": "Check text contrast in both themes and keep required content available when using truncation."
+  },
+  "grid": {
+    "choose": "Use Grid where content needs aligned rows and columns or a set of named areas.",
+    "compose": "Choose equal tracks for peer cards, custom widths for a sidebar and content, or responsive column counts when the available width changes.",
+    "check": "Verify that long content can shrink or wrap and that visual placement preserves logical keyboard order."
+  },
+  "aspectratio": {
+    "choose": "Use AspectRatio to reserve the dimensions of images or video before they load.",
+    "compose": "Put the media inside the frame and choose its fit behavior according to whether cropping is acceptable.",
+    "check": "Check the frame before loading and at narrow widths to verify that the surrounding layout stays stable."
+  },
+  "divider": {
+    "choose": "Use Divider between groups, VerticalDivider within a horizontal row and SectionDivider for a labeled boundary.",
+    "compose": "Keep the divider inside the group layout so its spacing follows neighboring elements. Mark a purely visual rule as decorative.",
+    "check": "Confirm the rule uses the theme border color and that a visible label aligns with the rule at normal zoom."
+  },
+  "direction": {
+    "choose": "Use Direction when the application or a named region reads right to left.",
+    "compose": "Set direction at the closest shared scope. Prefer start and end values and logical inline spacing for rows and overlays.",
+    "check": "Verify keyboard navigation, popup placement and input alignment in both directions."
+  },
+  "resizable": {
+    "choose": "Use ResizablePanelGroup when the reader needs to allocate space among adjacent panels.",
+    "compose": "Put ResizableHandle between panels. Give each panel a minimum that keeps its main task usable.",
+    "check": "Exercise the handle with pointer, touch and keyboard and check the smallest permitted sizes."
+  },
+  "scroll-area": {
+    "choose": "Use ScrollArea when a list, gallery or side panel needs its own scrolling region.",
+    "compose": "Give the region a useful name when it needs keyboard focus. Constrain its size in the parent and keep the content in normal document order.",
+    "check": "Verify keyboard scrolling and focus visibility, including items near the region edges."
+  },
+  "scrollindicator": {
+    "choose": "Use ScrollIndicator for progress through a long document. Use TableOfContents or MiniTOC when readers need direct navigation.",
+    "compose": "Bind the indicator to the page or panel that actually scrolls and use stable heading IDs as table of contents targets.",
+    "check": "Check the start and end of the actual scroll region and confirm each heading link lands at the expected section."
+  },
+  "animate": {
+    "choose": "Use Animate for an entrance and AnimateStagger for a short ordered reveal.",
+    "compose": "Apply the entrance at the content boundary. Keep structural layout, focus and primary actions available independently of motion.",
+    "check": "Verify the final state with reduced motion and ensure animation does not hide essential controls."
+  },
+  "affix": {
+    "choose": "Use Affix when a useful control must stay visible inside its scroll context.",
+    "compose": "Use StickyHeader for a heading or control bar and StickySidebar for a column. Set the offset relative to real persistent UI.",
+    "check": "Confirm the control stays visible inside the intended scroll container and does not cover focused content."
+  },
+  "footer": {
+    "choose": "Use Footer for site-level navigation and legal links or SimpleFooter for a short rights line and utility links.",
+    "compose": "Group real destinations by user task and provide an accessible name for icon links.",
+    "check": "Check links and reading order at mobile widths and verify that the bottom content has enough space."
+  }
+}

@@ -1,10 +1,10 @@
 import * as React from 'react'
+import { SpinnerIcon } from './SpinnerIcon'
 import { useIsMobile } from '../hooks/useResponsive'
+import { useReducedMotion } from '../hooks/useReducedMotion'
 import { Z_INDEX } from '../constants'
 
-// ============================================
 // WEBBA LOADER (Filled W with progressive reveal)
-// ============================================
 interface WebbaLoaderProps {
   size?: number
   color?: string
@@ -20,10 +20,12 @@ export function WebbaLoader({
 }: WebbaLoaderProps) {
   const uniqueId = React.useId()
   const svgRef = React.useRef<SVGSVGElement>(null)
+  const reduced = useReducedMotion()
+  const showStatic = complete || reduced
 
   // Restart animations when component mounts
   React.useEffect(() => {
-    if (complete) return
+    if (showStatic) return
     // Wait for next frame to ensure SVG is fully rendered
     const frame = requestAnimationFrame(() => {
       requestAnimationFrame(() => {
@@ -36,10 +38,10 @@ export function WebbaLoader({
       })
     })
     return () => cancelAnimationFrame(frame)
-  }, [complete])
+  }, [showStatic])
 
   // Static W when complete
-  if (complete) {
+  if (showStatic) {
     return (
       <svg
         width={size}
@@ -120,48 +122,9 @@ export function WebbaLoader({
   )
 }
 
-// ============================================
-// WEBBA THINKING (with label)
-// ============================================
-interface WebbaThinkingProps {
-  size?: number
-  color?: string
-  label?: string
-}
-
-export function WebbaThinking({
-  size = 32,
-  color = 'currentColor',
-  label
-}: WebbaThinkingProps) {
-  return (
-    <span
-      role="status"
-      aria-label={label || 'Loading'}
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: '0.75rem'
-      }}
-    >
-      <WebbaLoader size={size} color={color} />
-      {label && (
-        <span style={{
-          fontSize: '0.875rem',
-          color: 'var(--text-secondary)'
-        }}>
-          {label}
-        </span>
-      )}
-    </span>
-  )
-}
-
-// ============================================
 // SPINNER
-// ============================================
 
-interface SpinnerProps {
+export interface SpinnerProps extends React.HTMLAttributes<HTMLSpanElement> {
   size?: 'xs' | 'sm' | 'md' | 'lg'
   color?: string
   thickness?: number
@@ -177,54 +140,31 @@ const sizeMap = {
   lg: 32
 }
 
-export function Spinner({
+export const Spinner = React.forwardRef<HTMLSpanElement, SpinnerProps>(function Spinner({
   size = 'md',
-  color = 'var(--brand-primary)',
+  color = 'currentColor',
   thickness = 2,
   label,
   className,
-  style
-}: SpinnerProps) {
+  style, children, ...props
+}, ref) {
   const dimension = sizeMap[size]
 
   return (
     <span
       role="status"
       aria-label={label || 'Loading'}
+      {...props} ref={ref}
       className={className}
       style={{
         display: 'inline-flex',
+        verticalAlign: 'middle',
         alignItems: 'center',
         gap: '0.5rem',
         ...style
       }}
     >
-      <svg
-        width={dimension}
-        height={dimension}
-        viewBox="0 0 24 24"
-        fill="none"
-        style={{
-          animation: 'spin 0.8s linear infinite'
-        }}
-      >
-        <circle
-          cx="12"
-          cy="12"
-          r="10"
-          stroke="currentColor"
-          strokeWidth={thickness}
-          strokeOpacity={0.2}
-          fill="none"
-        />
-        <path
-          d="M12 2a10 10 0 0 1 10 10"
-          stroke={color}
-          strokeWidth={thickness}
-          strokeLinecap="round"
-          fill="none"
-        />
-      </svg>
+      <SpinnerIcon role="presentation" aria-hidden="true" width={dimension} height={dimension} thickness={thickness} style={{ color }}>{children}</SpinnerIcon>
       {label && (
         <span style={{
           fontSize: size === 'xs' ? '0.6875rem' : size === 'sm' ? '0.75rem' : '0.8125rem',
@@ -235,50 +175,9 @@ export function Spinner({
       )}
     </span>
   )
-}
+})
 
-// ============================================
-// LOADING OVERLAY
-// ============================================
-interface LoadingOverlayProps {
-  visible: boolean
-  label?: string
-  blur?: boolean
-}
-
-export function LoadingOverlay({ visible, label, blur = true }: LoadingOverlayProps) {
-  if (!visible) return null
-
-  return (
-    <div style={{
-      position: 'absolute',
-      inset: 0,
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: '0.75rem',
-      backgroundColor: blur ? 'rgba(0, 0, 0, 0.5)' : 'var(--bg-primary)',
-      backdropFilter: blur ? 'blur(2px)' : undefined,
-      borderRadius: 'inherit',
-      zIndex: 10
-    }}>
-      <Spinner size="lg" />
-      {label && (
-        <span style={{
-          fontSize: '0.875rem',
-          color: 'var(--text-secondary)'
-        }}>
-          {label}
-        </span>
-      )}
-    </div>
-  )
-}
-
-// ============================================
 // SPLASH SCREEN (Full screen loading)
-// ============================================
 interface SplashScreenProps {
   visible: boolean
   variant?: 'powered-by' | 'made-with' | 'built-with' | 'custom'
@@ -368,7 +267,7 @@ export function SplashScreen({
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor,
-        zIndex: Z_INDEX.overlay,
+        zIndex: Z_INDEX.blocking,
         opacity: fadeOut ? 0 : 1,
         transition: 'opacity 0.4s ease-out',
         padding: '1rem'
@@ -426,9 +325,7 @@ export function SplashScreen({
   )
 }
 
-// ============================================
 // WEBBA LOGO REST (the "ebba" part as SVG)
-// ============================================
 function WebbaLogoRest({ size = 36, color = 'currentColor' }: { size?: number; color?: string }) {
   // "ebba" extracted from the full Webba logo SVG
   // Original viewBox was "0 0 147 36", ebba starts around x=37
@@ -455,9 +352,7 @@ function WebbaLogoRest({ size = 36, color = 'currentColor' }: { size?: number; c
   )
 }
 
-// ============================================
 // LOGO SPLASH (W + brand name reveal)
-// ============================================
 interface LogoSplashProps {
   visible: boolean
   backgroundColor?: string
@@ -537,7 +432,7 @@ export function LogoSplash({
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor,
-        zIndex: Z_INDEX.overlay,
+        zIndex: Z_INDEX.blocking,
         opacity: fadeOut ? 0 : 1,
         transition: 'opacity 0.4s ease-out',
         padding: '1rem'
@@ -577,9 +472,7 @@ export function LogoSplash({
   )
 }
 
-// ============================================
 // MINIMAL SPLASH (Just logo + text)
-// ============================================
 interface MinimalSplashProps {
   visible: boolean
   logo?: React.ReactNode
@@ -636,7 +529,7 @@ export function MinimalSplash({
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: 'var(--bg-primary)',
-        zIndex: Z_INDEX.overlay,
+        zIndex: Z_INDEX.blocking,
         opacity: fadeOut ? 0 : 1,
         transition: 'opacity 0.3s ease-out',
         padding: '1rem'
@@ -647,7 +540,7 @@ export function MinimalSplash({
         flexDirection: 'column',
         alignItems: 'center',
         gap: isMobile ? '1rem' : '1.5rem',
-        animation: 'fadeIn 0.5s ease-out'
+        animation: 'var(--forge-motion-animation, fadeIn 0.5s ease-out)'
       }}>
         {logo || <WebbaLoader key={animKey} size={logoSize} color="var(--text-primary)" />}
 
@@ -676,13 +569,15 @@ export function MinimalSplash({
   )
 }
 
-// ============================================
 // BRANDED SPLASH (Full branding)
-// ============================================
 interface BrandedSplashProps {
   visible: boolean
   logo: React.ReactNode
   appName: string
+  /** Show the app logo alone above the shared publisher signature. */
+  variant?: 'default' | 'app'
+  /** Publisher in the app variant's automatic copyright footer. */
+  publisher?: string
   tagline?: string
   version?: string
   footer?: React.ReactNode
@@ -694,6 +589,8 @@ export function BrandedSplash({
   visible,
   logo,
   appName,
+  variant = 'default',
+  publisher = 'Webba Technologies',
   tagline,
   version,
   footer,
@@ -702,36 +599,41 @@ export function BrandedSplash({
 }: BrandedSplashProps) {
   const [show, setShow] = React.useState(visible)
   const [fadeOut, setFadeOut] = React.useState(false)
-  const [animKey, setAnimKey] = React.useState(0)
+  const reducedMotion = useReducedMotion()
+  const completeRef = React.useRef(onComplete)
+  React.useEffect(() => { completeRef.current = onComplete }, [onComplete])
 
   React.useEffect(() => {
-    if (visible) {
-      setShow(true)
-      setFadeOut(false)
-      setAnimKey(k => k + 1) // Reset animation
-      const timer = setTimeout(() => {
-        setFadeOut(true)
-        setTimeout(() => {
-          setShow(false)
-          onComplete?.()
-        }, 500)
-      }, duration)
-      return () => clearTimeout(timer)
+    if (!visible) return
+    setShow(true)
+    setFadeOut(false)
+    const fadeTimer = setTimeout(() => setFadeOut(true), duration)
+    const finishTimer = setTimeout(() => {
+      setShow(false)
+      completeRef.current?.()
+    }, duration + (reducedMotion ? 0 : 500))
+    return () => {
+      clearTimeout(fadeTimer)
+      clearTimeout(finishTimer)
     }
-  }, [visible, duration, onComplete])
+  }, [visible, duration, reducedMotion])
 
   const isMobile = useIsMobile()
 
-  if (!show) return null
+  if (!visible || !show) return null
 
   // Responsive sizes
   const appNameSize = isMobile ? '1.25rem' : '1.5rem'
   const taglineSize = isMobile ? '0.8125rem' : '0.875rem'
   const versionSize = isMobile ? '0.6875rem' : '0.75rem'
   const bottomPadding = isMobile ? '1.5rem' : '2rem'
+  const appVariant = variant === 'app'
+  const signature = footer ?? (appVariant && `© ${new Date().getFullYear()} ${publisher}`)
 
   return (
     <div
+      role={appVariant ? 'status' : undefined}
+      aria-label={appVariant ? appName : undefined}
       style={{
         position: 'fixed',
         inset: 0,
@@ -740,9 +642,9 @@ export function BrandedSplash({
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: 'var(--bg-primary)',
-        zIndex: Z_INDEX.overlay,
+        zIndex: Z_INDEX.blocking,
         opacity: fadeOut ? 0 : 1,
-        transition: 'opacity 0.5s ease-out',
+        transition: reducedMotion ? undefined : 'opacity 0.5s ease-out',
         padding: '1rem'
       }}
     >
@@ -751,11 +653,11 @@ export function BrandedSplash({
         flexDirection: 'column',
         alignItems: 'center',
         gap: isMobile ? '0.75rem' : '1rem',
-        animation: 'fadeInUp 0.6s ease-out'
+        animation: 'var(--forge-motion-animation, fadeInUp 0.6s ease-out)'
       }}>
-        <div key={animKey}>{logo}</div>
+        <div style={{ display: 'flex', justifyContent: 'center' }}>{logo}</div>
 
-        <div style={{
+        {!appVariant && <div style={{
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
@@ -780,9 +682,9 @@ export function BrandedSplash({
               {tagline}
             </span>
           )}
-        </div>
+        </div>}
 
-        {version && (
+        {!appVariant && version && (
           <span style={{
             fontSize: versionSize,
             color: 'var(--text-muted)',
@@ -793,18 +695,19 @@ export function BrandedSplash({
         )}
       </div>
 
-      {footer && (
+      {signature && (
         <div style={{
           position: 'absolute',
-          bottom: bottomPadding,
+          bottom: `calc(${bottomPadding} + env(safe-area-inset-bottom, 0px))`,
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           gap: '0.5rem',
-          animation: 'fadeIn 0.8s ease-out 0.3s both',
-          padding: '0 1rem'
+          animation: 'var(--forge-motion-animation, fadeIn 0.8s ease-out 0.3s both)',
+          padding: '0 1rem',
+          ...(appVariant && { color: 'var(--text-secondary)', fontSize: '0.8125rem', textAlign: 'center' })
         }}>
-          {footer}
+          {signature}
         </div>
       )}
     </div>

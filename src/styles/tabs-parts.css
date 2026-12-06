@@ -1,0 +1,30 @@
+[data-slot="tabs"] { display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
+[data-slot="tabs"][data-orientation="vertical"] { flex-direction: row; }
+[data-slot="tabs-list"], .forge-tabs-list { display: inline-flex; align-items: center; justify-content: center; width: fit-content; max-width: 100%; box-sizing: border-box; min-height: 2rem; padding: 3px; border-radius: var(--radius-sm); background: var(--bg-secondary); }
+[data-slot="tabs-list"]:is([data-orientation="vertical"], [aria-orientation="vertical"]) { flex-direction: column; align-self: flex-start; }
+[data-slot="tabs-list"][data-variant="line"], .forge-tabs-list-line { background: transparent; gap: .25rem; }
+:is([data-slot="tabs-list"][data-variant="line"], .forge-tabs-list-line):where(:not([aria-orientation="vertical"], [data-orientation="vertical"])) {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 0;
+  border-block-end: 1px solid var(--border-subtle);
+  border-radius: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+:is([data-slot="tabs-list"][data-variant="line"], .forge-tabs-list-line):where(:not([aria-orientation="vertical"], [data-orientation="vertical"])):is([data-line-fit], .forge-tabs-line-fit) { width: fit-content; }
+[data-slot="tabs-trigger"] { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: .375rem; flex: 1; min-height: 26px; padding: .125rem .375rem; border: 1px solid transparent; border-radius: var(--radius-xs); background: transparent; color: var(--text-secondary); font: inherit; font-size: .875rem; font-weight: 500; white-space: nowrap; cursor: pointer; }
+[data-slot="tabs-trigger"]:hover { color: var(--text-primary); background: var(--bg-hover); }
+[data-slot="tabs-trigger"][aria-selected="true"] { background: var(--bg-primary); color: var(--text-primary); }
+[data-slot="tabs-trigger"]:is(:focus-visible, [data-forge-keyboard-focus],[data-focus-visible]), [data-slot="tabs-content"]:focus-visible { outline: var(--forge-focus-outline, 2px solid var(--focus-ring)); outline-offset: -2px; }
+[data-slot="tabs-trigger"]:is(:disabled,[data-disabled],[aria-disabled="true"]) { opacity: .5; cursor: not-allowed; }
+[data-slot="tabs-list"]:is([data-orientation="vertical"], [aria-orientation="vertical"]) > [data-slot="tabs-trigger"] { width: 100%; justify-content: start; }
+:is([data-slot="tabs-list"][data-variant="line"], .forge-tabs-list-line) [data-slot="tabs-trigger"][aria-selected="true"] { background: transparent; }
+:is([data-slot="tabs-list"][data-variant="line"], .forge-tabs-list-line) [data-slot="tabs-trigger"][aria-selected="true"]::after { content: ''; position: absolute; inset-inline: 0; inset-block-end: -3px; height: 2px; background: currentColor; }
+:is([data-slot="tabs-list"][data-variant="line"], .forge-tabs-list-line):where(:not([aria-orientation="vertical"], [data-orientation="vertical"])) > [data-slot="tabs-trigger"] {
+  flex: 0 0 auto;
+  align-self: stretch;
+}
+:is([data-slot="tabs-list"][data-variant="line"], .forge-tabs-list-line):where(:not([aria-orientation="vertical"], [data-orientation="vertical"])) > [data-slot="tabs-trigger"][aria-selected="true"]::after { inset-block-end: -1px; }
+:is([data-slot="tabs-list"][data-variant="line"], .forge-tabs-list-line):is([data-orientation="vertical"], [aria-orientation="vertical"]) > [data-slot="tabs-trigger"][aria-selected="true"]::after { inset-inline-start: auto; inset-inline-end: -3px; inset-block: 0; width: 2px; height: auto; }
+[data-slot="tabs-content"] { flex: 1; min-width: 0; font-size: .875rem; }

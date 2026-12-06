@@ -1,0 +1,29 @@
+.forge-breadcrumb-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+}
+:is(a, button).forge-breadcrumb-link { cursor: pointer; }
+:is(a, button).forge-breadcrumb-link:hover,
+.forge-breadcrumb-link[aria-current="page"] { color: var(--text-primary); }
+.forge-breadcrumb-link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+.forge-breadcrumb-chevron:dir(rtl) { transform: scaleX(-1); }
+[data-slot="breadcrumb-item"] > [data-slot="breadcrumb-separator"] {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+[data-slot="breadcrumb-link"] > [aria-hidden="true"],
+[data-slot="breadcrumb-page"] > [aria-hidden="true"] { display: inline-flex; }

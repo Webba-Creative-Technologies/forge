@@ -1,0 +1,42 @@
+[data-forge-part="aria-checkbox"] { display: inline-flex; align-items: center; gap: .5rem; cursor: pointer; }
+[data-forge-part="primitive-checkbox"] { display: inline-grid; place-items: center; flex-shrink: 0; box-sizing: border-box; width: 1.125rem; height: 1.125rem; padding: 0; border: 2px solid var(--border-control); border-radius: var(--radius-xs); background: transparent; color: var(--bg-primary); cursor: pointer; }
+[data-forge-part="primitive-checkbox"]:is([aria-checked="true"], [aria-checked="mixed"], [data-selected]) { background: var(--text-primary); border-color: var(--text-primary); }
+[data-forge-part="checkbox-glyph"] { display: flex; }
+[data-forge-part="checkbox-glyph"] svg:last-child { display: none; }
+[data-forge-part="primitive-checkbox"]:is([data-indeterminate], [aria-checked="mixed"]) [data-forge-part="checkbox-glyph"] svg:first-child { display: none; }
+[data-forge-part="primitive-checkbox"]:is([data-indeterminate], [aria-checked="mixed"]) [data-forge-part="checkbox-glyph"] svg:last-child { display: block; }
+[data-forge-part="primitive-checkbox"]:is(:focus-visible, [data-forge-keyboard-focus]), [data-forge-part="aria-checkbox"]:is([data-focus-visible], :has([data-forge-keyboard-focus])) [data-forge-part="primitive-checkbox"] { outline: var(--forge-focus-outline, 2px solid var(--focus-ring)); outline-offset: 2px; }
+[data-forge-part="primitive-checkbox"]:is(:disabled,[aria-disabled="true"]), [data-forge-part="aria-checkbox"][data-disabled] { opacity: .5; cursor: not-allowed; }
+
+[data-forge-part="primitive-checkbox"]:is([data-invalid], [aria-invalid]:not([aria-invalid="false"])),
+[data-forge-part="aria-checkbox"][data-invalid] [data-forge-part="primitive-checkbox"] { border-color: var(--error-text); }
+
+/* Keeping both strokes mounted makes initial states static and lets CSS animate state changes. */
+[data-forge-part="checkbox-expressive-glyph"] {
+  display: block;
+  overflow: visible;
+  transform: scale(.78);
+  transition: var(--forge-checkbox-transition, var(--forge-motion-animation, transform 240ms cubic-bezier(.2, 1.8, .4, 1)));
+}
+[data-forge-part="checkbox-expressive-glyph"] path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  transition: var(--forge-checkbox-transition, var(--forge-motion-animation, stroke-dashoffset 175ms ease-out, opacity 75ms ease-out));
+}
+[data-animation="expressive"]:is([data-selected], [aria-checked="true"]):not([data-indeterminate], [aria-checked="mixed"]) [data-mark="check"],
+[data-animation="expressive"]:is([data-indeterminate], [aria-checked="mixed"]) [data-mark="mixed"] {
+  stroke-dashoffset: 0;
+  opacity: 1;
+}
+[data-animation="expressive"]:is([data-selected], [data-indeterminate], [aria-checked="true"], [aria-checked="mixed"]) > [data-forge-part="checkbox-expressive-glyph"] {
+  transform: scale(1);
+}
+[data-animation="expressive"]:is([data-disabled], :disabled, [aria-disabled="true"]) > svg,
+[data-animation="expressive"]:is([data-disabled], :disabled, [aria-disabled="true"]) > svg path { transition: none; }
+/* A primitive can be imported without either of the optional motion stylesheets. */
+[data-forge-reduce-motion="true"] { --forge-checkbox-transition: none; }
+[data-forge-reduce-motion="false"] { --forge-checkbox-transition: initial; }
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-forge-reduce-motion]), [data-forge-reduce-motion="auto"] { --forge-checkbox-transition: none; }
+}

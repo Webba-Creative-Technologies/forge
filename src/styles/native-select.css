@@ -1,0 +1,9 @@
+[data-slot="native-select-wrapper"] { position: relative; display: inline-flex; min-width: 0; max-width: 100%; vertical-align: middle; }
+[data-slot="native-select-wrapper"]:has(> select:disabled) { opacity: .55; }
+[data-slot="native-select"]:disabled { cursor: not-allowed; }
+[data-slot="native-select-icon"] { position: absolute; inset-inline-end: .625rem; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+[data-slot="native-select-option"], [data-slot="native-select-optgroup"] { background: Canvas; color: CanvasText; }
+[data-slot="native-select"] :is(option, optgroup):disabled { color: GrayText; }
+@media (forced-colors: active) {
+  [data-slot="native-select-icon"] { color: ButtonText; }
+}

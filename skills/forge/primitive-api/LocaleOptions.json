@@ -1,0 +1,1 @@
+{"calendar-locales":{"LocaleOptions":{"declaration":"export interface LocaleOptions extends WeekOptions, FirstWeekContainsDateOptions {\n}","variants":[],"signatures":[]}}}

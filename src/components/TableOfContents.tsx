@@ -1,9 +1,8 @@
 import { useState, useEffect, useRef, useLayoutEffect, useCallback, ReactNode } from 'react'
 import { ChevronRight12Regular } from '@fluentui/react-icons'
+import { useReducedMotion } from '../hooks/useReducedMotion'
 
-// ============================================
 // TYPES
-// ============================================
 export interface TOCItem {
   id: string
   title: string
@@ -11,9 +10,7 @@ export interface TOCItem {
   children?: TOCItem[]
 }
 
-// ============================================
-// useScrollSpy — shared hook for tracking active heading on scroll
-// ============================================
+// useScrollSpy; shared hook for tracking active heading on scroll
 // Handles:
 //   - Top-of-page fallback (first heading stays active until scrolled past it)
 //   - Bottom-of-page detection (last heading active when scrolled to end)
@@ -58,7 +55,7 @@ function useScrollSpy(
           return
         }
 
-        // Sort by actual position in the document — items array order is not reliable
+        // Sort by actual position in the document; items array order is not reliable
         const sorted = elements
           .map(el => ({ el, top: el.getBoundingClientRect().top }))
           .sort((a, b) => a.top - b.top)
@@ -114,9 +111,7 @@ function useScrollSpy(
   return { activeId, lock }
 }
 
-// ============================================
 // TABLE OF CONTENTS
-// ============================================
 interface TableOfContentsProps {
   items: TOCItem[]
   value?: string
@@ -171,10 +166,11 @@ export function TableOfContents({
   scrollOffset = 100,
   smooth = true
 }: TableOfContentsProps) {
+  const reduced = useReducedMotion()
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set())
   const [hasAnimated, setHasAnimated] = useState(false)
 
-  // Scroll spy — only engaged when uncontrolled and autoTrack is on
+  // Scroll spy; only engaged when uncontrolled and autoTrack is on
   const flatIds = flattenItems(items).map(i => i.id)
   const { activeId: trackedActiveId, lock: lockActive } = useScrollSpy(flatIds, {
     offset: scrollOffset,
@@ -222,12 +218,12 @@ export function TableOfContents({
       if (buttonRect.top < scrollRect.top + padding) {
         scrollable.scrollTo({
           top: scrollable.scrollTop + (buttonRect.top - scrollRect.top) - padding,
-          behavior: 'smooth'
+          behavior: smooth && !reduced ? 'smooth' : 'auto'
         })
       } else if (buttonRect.bottom > scrollRect.bottom - padding) {
         scrollable.scrollTo({
           top: scrollable.scrollTop + (buttonRect.bottom - scrollRect.bottom) + padding,
-          behavior: 'smooth'
+          behavior: smooth && !reduced ? 'smooth' : 'auto'
         })
       }
     }
@@ -237,7 +233,7 @@ export function TableOfContents({
   useLayoutEffect(() => {
     const timer = setTimeout(updateIndicator, 10)
     return () => clearTimeout(timer)
-  }, [activeId, variant, expandedIds])
+  }, [activeId, variant, expandedIds, smooth, reduced])
 
   // Re-sync indicator on resize
   useEffect(() => {
@@ -245,7 +241,7 @@ export function TableOfContents({
     const observer = new ResizeObserver(() => updateIndicator())
     observer.observe(containerRef.current)
     return () => observer.disconnect()
-  }, [activeId, variant])
+  }, [activeId, variant, smooth, reduced])
 
   const toggleExpand = (id: string) => {
     setExpandedIds(prev => {
@@ -270,7 +266,7 @@ export function TableOfContents({
 
     const element = document.getElementById(item.id)
     if (element) {
-      element.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' })
+      element.scrollIntoView({ behavior: smooth && !reduced ? 'smooth' : 'auto', block: 'start' })
     }
 
     onItemClick?.(item.id)
@@ -339,7 +335,7 @@ export function TableOfContents({
           {hasChildren && isExpanded && (
             <div style={{
               overflow: 'hidden',
-              animation: 'fadeIn 0.2s ease'
+              animation: 'var(--forge-motion-animation, fadeIn 0.2s ease)'
             }}>
               {renderItems(item.children!, depth + 1)}
             </div>
@@ -403,9 +399,7 @@ export function TableOfContents({
   )
 }
 
-// ============================================
 // MINI TOC (inline version)
-// ============================================
 interface MiniTOCProps {
   items: { id: string; title: string }[]
   value?: string
@@ -426,6 +420,7 @@ export function MiniTOC({
   scrollOffset = 100,
   smooth = true
 }: MiniTOCProps) {
+  const reduced = useReducedMotion()
   const containerRef = useRef<HTMLDivElement>(null)
   const buttonRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
   const [indicatorStyle, setIndicatorStyle] = useState({ left: 0, width: 0, opacity: 0 })
@@ -488,7 +483,7 @@ export function MiniTOC({
     lockActive(id)
     const element = document.getElementById(id)
     if (element) {
-      element.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' })
+      element.scrollIntoView({ behavior: smooth && !reduced ? 'smooth' : 'auto', block: 'start' })
     }
     onItemClick?.(id)
   }

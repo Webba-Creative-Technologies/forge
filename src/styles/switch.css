@@ -1,0 +1,121 @@
+@import "./motion-preference.css";
+
+/* Keep the original Forge field and track dimensions on every primitive. */
+:is([data-switch-control], [data-slot="switch-track"], [data-slot="switch"]) {
+  --switch-width: 40px;
+  --switch-height: 22px;
+  --switch-target-height: 40px;
+}
+:is([data-switch-control], [data-slot="switch-track"], [data-slot="switch"])[data-size="xs"] {
+  --switch-width: 26px; --switch-height: 14px; --switch-target-height: 24px;
+}
+:is([data-switch-control], [data-slot="switch-track"], [data-slot="switch"])[data-size="sm"] {
+  --switch-width: 32px; --switch-height: 18px; --switch-target-height: 32px;
+}
+:is([data-switch-control], [data-slot="switch-track"], [data-slot="switch"])[data-size="lg"] {
+  --switch-width: 48px; --switch-height: 26px; --switch-target-height: 48px;
+}
+:is([data-switch-control], [data-slot="switch-track"], [data-slot="switch"])[data-size="xl"] {
+  --switch-width: 56px; --switch-height: 30px; --switch-target-height: 56px;
+}
+[data-switch-control] { min-height: var(--switch-target-height); }
+
+:is([data-slot="switch-track"], [data-slot="switch"]) {
+  --thumb-size: calc(var(--switch-height) - 4px);
+  --thumb-width: var(--thumb-size);
+  position: relative;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  vertical-align: middle;
+  width: var(--switch-width);
+  height: var(--switch-height);
+  padding: 0;
+  border: 1px solid var(--border-control);
+  border-radius: 999px;
+  background: var(--bg-tertiary);
+  cursor: inherit;
+  transition: var(--forge-motion-animation, background-color .25s ease, box-shadow .25s ease);
+}
+[data-slot="switch"][role="switch"] { cursor: pointer; }
+[data-slot="switch"][role="switch"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: -1px;
+  inset-block-start: 50%;
+  height: max(24px, 100%);
+  transform: translateY(-50%);
+}
+[data-slot="switch-thumb"] {
+  position: absolute;
+  inset-inline-start: 1px;
+  width: var(--thumb-width);
+  height: var(--thumb-size);
+  border-radius: 999px;
+  background: white;
+  box-shadow: 0 0 0 1px var(--border-control), 0 1px 3px rgb(0 0 0 / 24%);
+  pointer-events: none;
+  transition: var(--forge-motion-animation, inset-inline-start .25s ease, width .18s ease);
+}
+input:checked + [data-slot="switch-track"],
+[data-slot="switch"]:is([data-checked], [data-state="checked"]),
+[data-slot="switch-label"][data-selected] > [data-slot="switch"] {
+  background: var(--switch-active-fill, var(--brand-primary));
+  border-color: transparent;
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 18%);
+}
+input:checked + [data-slot="switch-track"] > [data-slot="switch-thumb"],
+[data-slot="switch"]:is([data-checked], [data-state="checked"]) [data-slot="switch-thumb"],
+[data-slot="switch-label"][data-selected] [data-slot="switch-thumb"] {
+  inset-inline-start: calc(100% - var(--thumb-width) - 1px);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 24%);
+}
+input:enabled:active + [data-slot="switch-track"],
+[data-slot="switch"][role="switch"]:active:not(:disabled, [data-disabled], [aria-readonly="true"]),
+[data-slot="switch-label"][data-pressed]:not([data-disabled], [data-readonly]) > [data-slot="switch"] {
+  --thumb-width: calc(var(--thumb-size) + 4px);
+}
+[data-slot="switch-label"] {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  gap: .625rem;
+  cursor: pointer;
+  vertical-align: middle;
+}
+[data-slot="switch-label"][data-variant="card"] {
+  display: flex;
+  padding: var(--spacing-lg);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-tertiary);
+  justify-content: space-between;
+}
+[data-slot="switch-label"][data-variant="card"][data-selected] {
+  border-color: var(--text-secondary);
+}
+[data-slot="switch"]:is(:disabled, [data-disabled]),
+[data-slot="switch-label"][data-disabled] { opacity: .5; cursor: default; }
+[data-slot="switch-label"]:is([data-disabled], [data-readonly]) > [data-slot="switch"] { cursor: default; }
+input[role="switch"]:is(:focus-visible, [data-forge-keyboard-focus]) + [data-slot="switch-track"],
+[data-slot="switch"]:is(:focus-visible, [data-forge-keyboard-focus]),
+[data-slot="switch-label"]:is([data-focus-visible], :has([data-forge-keyboard-focus])) > [data-slot="switch"] {
+  outline: var(--forge-focus-outline, 2px solid var(--focus-ring));
+  outline-offset: 2px;
+}
+input[aria-invalid]:not([aria-invalid="false"]) + [data-slot="switch-track"],
+[data-slot="switch"]:is([aria-invalid="true"], [data-invalid]),
+[data-slot="switch-label"][data-invalid] > [data-slot="switch"] { border-color: var(--error-text); }
+
+@media (forced-colors: active) {
+  :is([data-slot="switch"], [data-slot="switch-track"]) { forced-color-adjust: none; background: Canvas !important; border-color: ButtonText !important; }
+  [data-slot="switch-thumb"] { background: ButtonText !important; }
+  [data-slot="switch"]:is([data-checked], [data-state="checked"]),
+  [data-slot="switch-label"][data-selected] > [data-slot="switch"],
+  input:checked + [data-slot="switch-track"] { background: Highlight !important; }
+  [data-slot="switch"]:is([data-checked], [data-state="checked"]) [data-slot="switch-thumb"],
+  [data-slot="switch-label"][data-selected] [data-slot="switch-thumb"],
+  input:checked + [data-slot="switch-track"] [data-slot="switch-thumb"] { background: HighlightText !important; }
+}

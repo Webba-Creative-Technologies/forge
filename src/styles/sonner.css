@@ -1,0 +1,6 @@
+@media (max-width: 600px) {
+  [data-sonner-toaster].forge-sonner-toaster {
+    /* Sonner offsets its mobile viewport but leaves its root at 100% width. */
+    width: calc(100% - var(--mobile-offset-left) - var(--mobile-offset-right));
+  }
+}

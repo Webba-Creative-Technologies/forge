@@ -1,26 +1,25 @@
-import { useRef, type CSSProperties, type ElementType, type ReactNode } from 'react'
-import { useParallax } from './hooks/useScroll'
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ElementType, type ReactNode } from 'react'
+import { useParallaxMeasurement } from './hooks/useScroll'
 import { useReducedMotion } from '../hooks/useReducedMotion'
 
-// ============================================
+const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
+
 // PARALLAX
-// ============================================
 // Translates its children based on scroll position. Positive speed moves
 // the content opposite to the scroll (classic parallax feel), negative
 // speed moves with the scroll (overshoot).
 //
-// Respects useReducedMotion — falls back to the natural position.
+// Respects useReducedMotion; falls back to the natural position.
 
 export interface ParallaxProps {
   children: ReactNode
   /**
-   * How much the child moves per scroll pixel. 0 = none, 0.3 = subtle,
-   * 0.6 = strong, 1 = match scroll, negative reverses.
+   * Multiplier for the element's vertical distance from viewport centre. Negative values reverse the effect.
    * @default 0.3
    */
   speed?: number
   /**
-   * Axis of motion.
+   * Axis that receives the translation as the page scrolls vertically.
    * @default 'y'
    */
   axis?: 'x' | 'y'
@@ -46,8 +45,13 @@ export function Parallax({
   className
 }: ParallaxProps) {
   const ref = useRef<HTMLDivElement>(null)
+  const appliedY = useRef(0)
   const reduced = useReducedMotion()
-  const offset = useParallax(ref, speed)
+  const offset = useParallaxMeasurement(ref, speed, appliedY)
+  const ownsTransform = !style || !Object.prototype.hasOwnProperty.call(style, 'transform')
+  useBrowserLayoutEffect(() => {
+    appliedY.current = !reduced && ownsTransform && axis === 'y' ? offset : 0
+  }, [axis, offset, ownsTransform, reduced])
 
   const transform = reduced
     ? 'none'

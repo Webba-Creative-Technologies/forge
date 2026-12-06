@@ -1,20 +1,24 @@
-import { ReactNode } from 'react'
-import { useInteractionState } from '../hooks/useInteractionState'
+import '../styles/label.css'
+import '../styles/kbd.css'
+import { createElement, ReactNode, forwardRef, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type HTMLAttributes, type LabelHTMLAttributes } from 'react'
+import { ArrowUpRight12Regular } from '@fluentui/react-icons'
+import { composeInteractionBindings, useInteractionState } from '../hooks/useInteractionState'
+import { resolveResponsiveValue, useLayoutBreakpoint, type ResponsiveValue } from '../hooks/useResponsive'
 
-// ============================================
 // HEADING
-// ============================================
 type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6
 
-interface HeadingProps {
+export interface HeadingProps extends HTMLAttributes<HTMLElement> {
   children: ReactNode
   level?: HeadingLevel
   as?: 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'p' | 'span'
-  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl'
-  weight?: 'normal' | 'medium' | 'semibold' | 'bold'
+  size?: ResponsiveValue<'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl'>
+  weight?: ResponsiveValue<'normal' | 'medium' | 'semibold' | 'bold'>
   color?: 'primary' | 'secondary' | 'muted' | 'brand' | 'success' | 'warning' | 'error' | string
-  align?: 'left' | 'center' | 'right'
-  truncate?: boolean
+  align?: ResponsiveValue<'left' | 'center' | 'right' | 'start' | 'end'>
+  wrap?: ResponsiveValue<'wrap' | 'nowrap' | 'pretty' | 'balance'>
+  /** Use true for one line, or a positive integer to clamp multiple lines. */
+  truncate?: boolean | number
   className?: string
   style?: React.CSSProperties
 }
@@ -50,13 +54,13 @@ const COLOR_MAP: Record<string, string> = {
   primary: 'var(--text-primary)',
   secondary: 'var(--text-secondary)',
   muted: 'var(--text-muted)',
-  brand: 'var(--brand-primary)',
-  success: 'var(--success)',
-  warning: 'var(--warning)',
-  error: 'var(--error)'
+  brand: 'var(--brand-text, var(--brand-primary))',
+  success: 'var(--success-text, var(--success))',
+  warning: 'var(--warning-text, var(--warning))',
+  error: 'var(--error-text, var(--error))',
 }
 
-export function Heading({
+export const Heading = forwardRef<HTMLElement, HeadingProps>(function Heading({
   children,
   level = 2,
   as,
@@ -64,39 +68,43 @@ export function Heading({
   weight = 'semibold',
   color = 'primary',
   align,
+  wrap,
   truncate,
   className,
-  style
-}: HeadingProps) {
-  const Component = as || (`h${level}` as keyof JSX.IntrinsicElements)
-  const resolvedSize = size || LEVEL_DEFAULTS[level]
-
-  return (
-    <Component
-      className={className}
-      style={{
+  style,
+  ...nativeProps
+}, ref) {
+  const Component = as ?? (`h${level}` as const)
+  const responsive = typeof size === 'object' || typeof weight === 'object' || typeof align === 'object' || typeof wrap === 'object'
+  const breakpoint = useLayoutBreakpoint(responsive)
+  const defaultSize = LEVEL_DEFAULTS[level]
+  const resolvedSize = resolveResponsiveValue(size ?? defaultSize, defaultSize, breakpoint)
+  const lines = truncate === true ? 1 : typeof truncate === 'number' && Number.isFinite(truncate) ? Math.floor(truncate) : 0
+  return createElement(Component, {
+      ...nativeProps, ref, className,
+      style: {
         margin: 0,
         ...HEADING_SIZES[resolvedSize],
-        fontWeight: WEIGHT_MAP[weight],
+        fontWeight: WEIGHT_MAP[resolveResponsiveValue(weight, 'semibold', breakpoint)],
         color: COLOR_MAP[color] || color,
-        textAlign: align,
-        ...(truncate ? {
+        textAlign: resolveResponsiveValue(align, undefined, breakpoint),
+        textWrap: lines === 1 ? 'nowrap' : lines > 1 ? 'wrap' : resolveResponsiveValue(wrap, undefined, breakpoint),
+        ...(lines === 1 ? {
           overflow: 'hidden',
           textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap'
+          minWidth: 0, maxWidth: '100%',
+          ...(Component === 'span' && { display: 'inline-block' }),
+        } : lines > 1 ? {
+          overflow: 'hidden', display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: lines,
+          minWidth: 0, maxWidth: '100%',
         } : {}),
         ...style
-      }}
-    >
-      {children}
-    </Component>
-  )
-}
+      },
+    }, children)
+})
 
-// ============================================
 // TEXT
-// ============================================
-interface TextProps {
+interface TextProps extends HTMLAttributes<HTMLElement> {
   children: ReactNode
   as?: 'p' | 'span' | 'div' | 'label'
   size?: 'xs' | 'sm' | 'md' | 'lg'
@@ -132,25 +140,34 @@ export function Text({
   strikethrough,
   uppercase,
   className,
-  style
+  style,
+  ...nativeProps
 }: TextProps) {
-  const truncateStyles: React.CSSProperties = truncate === true
+  const lines = truncate === true ? 1 : typeof truncate === 'number' && Number.isFinite(truncate) ? Math.floor(truncate) : 0
+  const truncateStyles: React.CSSProperties = lines === 1
     ? {
+        ...(Component === 'span' || Component === 'label' ? { display: 'inline-block' } : {}),
+        minWidth: 0,
+        maxWidth: '100%',
         overflow: 'hidden',
         textOverflow: 'ellipsis',
         whiteSpace: 'nowrap'
       }
-    : typeof truncate === 'number'
+    : lines > 1
       ? {
+          minWidth: 0,
+          maxWidth: '100%',
+          whiteSpace: 'normal',
           overflow: 'hidden',
           display: '-webkit-box',
-          WebkitLineClamp: truncate,
+          WebkitLineClamp: lines,
           WebkitBoxOrient: 'vertical'
         }
       : {}
 
   return (
     <Component
+      {...nativeProps}
       className={className}
       style={{
         margin: 0,
@@ -159,7 +176,7 @@ export function Text({
         color: COLOR_MAP[color] || color,
         textAlign: align,
         fontStyle: italic ? 'italic' : undefined,
-        textDecoration: underline ? 'underline' : strikethrough ? 'line-through' : undefined,
+        textDecoration: [underline && 'underline', strikethrough && 'line-through'].filter(Boolean).join(' ') || undefined,
         textTransform: uppercase ? 'uppercase' : undefined,
         letterSpacing: uppercase ? '0.05em' : undefined,
         ...truncateStyles,
@@ -171,63 +188,35 @@ export function Text({
   )
 }
 
-// ============================================
 // LABEL
-// ============================================
-interface LabelProps {
-  children: ReactNode
-  htmlFor?: string
+export interface LabelProps extends LabelHTMLAttributes<HTMLLabelElement> {
+  /** Show the required marker next to the visible label. Set required on the associated control too. */
   required?: boolean
   size?: 'sm' | 'md'
-  className?: string
-  style?: React.CSSProperties
 }
 
-export function Label({
-  children,
-  htmlFor,
-  required,
-  size = 'md',
-  className,
-  style
-}: LabelProps) {
-  return (
-    <label
-      htmlFor={htmlFor}
-      className={className}
-      style={{
-        display: 'block',
-        fontSize: size === 'sm' ? '0.75rem' : '0.8125rem',
-        fontWeight: 500,
-        color: 'var(--text-primary)',
-        marginBottom: '0.375rem',
-        ...style
-      }}
-    >
-      {children}
-      {required && (
-        <span style={{ color: 'var(--error)', marginLeft: '0.25rem' }}>*</span>
-      )}
-    </label>
-  )
-}
+export const Label = forwardRef<HTMLLabelElement, LabelProps>(function Label({ children, required, size = 'md', ...props }, ref) {
+  return <label {...props} ref={ref} data-slot="label" data-size={size}>
+    {children}{required && <span data-forge-required-marker="" aria-hidden="true">*</span>}
+  </label>
+})
 
-// ============================================
 // LINK
-// ============================================
-interface LinkProps {
+type LinkElement = HTMLAnchorElement | HTMLButtonElement
+
+export interface LinkProps extends Omit<AnchorHTMLAttributes<LinkElement>, 'type'> {
   children: ReactNode
-  href?: string
-  onClick?: () => void
   variant?: 'default' | 'muted' | 'brand' | 'underline'
   size?: 'xs' | 'sm' | 'md' | 'lg'
   external?: boolean
   disabled?: boolean
-  className?: string
-  style?: React.CSSProperties
+  type?: ButtonHTMLAttributes<HTMLButtonElement>['type']
+  name?: string
+  value?: string | number | readonly string[]
+  form?: string
 }
 
-export function Link({
+export const Link = forwardRef<LinkElement, LinkProps>(function Link({
   children,
   href,
   onClick,
@@ -236,31 +225,44 @@ export function Link({
   external,
   disabled,
   className,
-  style
-}: LinkProps) {
+  style,
+  type,
+  name,
+  value,
+  form,
+  target,
+  rel,
+  download,
+  hrefLang,
+  media,
+  ping,
+  referrerPolicy,
+  ...props
+}, ref) {
   const { hovered, bind } = useInteractionState({ enabled: !disabled })
 
   const getVariantColors = (variant: string, isHovered: boolean) => {
     switch (variant) {
       case 'default':
         return {
-          color: isHovered ? 'var(--brand-hover)' : 'var(--brand-primary)',
-          textDecoration: isHovered ? 'underline' : 'none'
+          color: isHovered ? 'var(--text-primary)' : 'var(--text-secondary)',
+          textDecoration: 'underline',
+          textUnderlineOffset: '2px'
         }
       case 'muted':
         return {
-          color: isHovered ? 'var(--brand-primary)' : 'var(--text-secondary)',
+          color: isHovered ? 'var(--text-primary)' : 'var(--text-secondary)',
           textDecoration: isHovered ? 'underline' : 'none'
         }
       case 'brand':
         return {
-          color: isHovered ? 'var(--brand-hover)' : 'var(--brand-primary)',
+          color: 'var(--brand-text)',
           textDecoration: isHovered ? 'underline' : 'none',
           fontWeight: 500
         }
       case 'underline':
         return {
-          color: isHovered ? 'var(--brand-primary)' : 'var(--text-primary)',
+          color: 'var(--text-primary)',
           textDecoration: 'underline',
           textUnderlineOffset: '2px'
         }
@@ -269,88 +271,65 @@ export function Link({
     }
   }
 
-  const variantStyles = getVariantColors(variant, hovered && !disabled)
-
-  const Component = href ? 'a' : 'button'
-
-  return (
-    <Component
-      href={href}
-      onClick={disabled ? undefined : onClick}
-      target={external ? '_blank' : undefined}
-      rel={external ? 'noopener noreferrer' : undefined}
-      className={className}
-      style={{
-        ...TEXT_SIZES[size],
-        ...variantStyles,
-        display: 'inline',
-        background: 'none',
-        border: 'none',
-        padding: 0,
-        cursor: disabled ? 'not-allowed' : 'pointer',
-        opacity: disabled ? 0.5 : 1,
-        transition: 'color 0.15s ease, text-decoration 0.15s ease',
-        ...style
-      }}
-      {...bind}
-    >
+  const commonProps = {
+    ...props,
+    ...composeInteractionBindings(bind, props),
+    onClick: disabled ? undefined : onClick,
+    className,
+    style: {
+      ...TEXT_SIZES[size],
+      ...getVariantColors(variant, hovered && !disabled),
+      display: 'inline',
+      background: 'none',
+      border: 'none',
+      padding: 0,
+      cursor: disabled ? 'not-allowed' : 'pointer',
+      opacity: disabled ? 0.5 : 1,
+      transition: 'color 0.15s ease, text-decoration 0.15s ease',
+      ...style
+    } as React.CSSProperties
+  }
+  const content = (
+    <>
       {children}
-      {external && (
-        <span style={{ marginLeft: '0.25rem', fontSize: '0.75em' }}>↗</span>
-      )}
-    </Component>
+      {external && <ArrowUpRight12Regular aria-hidden="true" style={{ marginInlineStart: '0.25em', verticalAlign: 'baseline' }} />}
+    </>
   )
-}
 
-// ============================================
+  if (href) {
+    const opensNewTab = external || target === '_blank'
+    const safeRel = opensNewTab ? [...new Set([...(rel?.split(/\s+/).filter(Boolean) ?? []), 'noopener', 'noreferrer'])].join(' ') : rel
+    return <a {...commonProps} ref={ref as React.Ref<HTMLAnchorElement>} href={disabled ? undefined : href}
+      onClick={disabled ? event => { event.preventDefault(); event.stopPropagation() } : onClick}
+      role={commonProps.role ?? (disabled ? 'link' : undefined)}
+      aria-disabled={disabled || commonProps['aria-disabled']}
+      tabIndex={disabled ? -1 : commonProps.tabIndex}
+      target={external ? '_blank' : target} rel={safeRel}
+      download={download} hrefLang={hrefLang} media={media} ping={ping} referrerPolicy={referrerPolicy}
+    >{content}</a>
+  }
+  return <button {...commonProps} ref={ref as React.Ref<HTMLButtonElement>} type={type} name={name}
+    value={value} form={form} disabled={disabled}
+  >{content}</button>
+})
+
 // KBD (Keyboard shortcut)
-// ============================================
-interface KbdProps {
-  children: ReactNode
+export interface KbdProps extends HTMLAttributes<HTMLElement> {
   size?: 'sm' | 'md'
   variant?: 'default' | 'outline'
-  className?: string
-  style?: React.CSSProperties
 }
 
-export function Kbd({
-  children,
-  size = 'md',
-  variant = 'default',
-  className,
-  style
-}: KbdProps) {
-  const sizeStyles = {
-    sm: { fontSize: '0.625rem', padding: '0.125rem 0.375rem', minWidth: 18 },
-    md: { fontSize: '0.75rem', padding: '0.25rem 0.5rem', minWidth: 24 }
-  }
+export const Kbd = forwardRef<HTMLElement, KbdProps>(function Kbd({ size = 'md', variant = 'default', ...props }, ref) {
+  const named = props['aria-label'] || props['aria-labelledby']
+  return <kbd role={named ? 'img' : undefined} data-forge-part="kbd" data-size={size} data-variant={variant} ref={ref} {...props} />
+})
 
-  return (
-    <kbd
-      className={className}
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        fontFamily: 'inherit',
-        fontWeight: 500,
-        ...sizeStyles[size],
-        backgroundColor: variant === 'default' ? 'var(--bg-tertiary)' : 'transparent',
-        border: '1px solid var(--border-color)',
-        borderRadius: 'var(--radius-xs)',
-        color: 'var(--text-secondary)',
-        boxShadow: variant === 'default' ? '0 1px 0 var(--border-color)' : 'none',
-        ...style
-      }}
-    >
-      {children}
-    </kbd>
-  )
-}
+export const KbdGroup = forwardRef<HTMLElement, HTMLAttributes<HTMLElement>>(function KbdGroup(props, ref) {
+  const named = props['aria-label'] || props['aria-labelledby']
+  return <kbd role={named ? 'group' : undefined} ref={ref} data-forge-part="kbd-group" {...props} />
+})
 
-// ============================================
 // SHORTCUT (Multiple keys)
-// ============================================
 interface ShortcutProps {
   keys: string[]
   size?: 'sm' | 'md'
@@ -360,7 +339,7 @@ interface ShortcutProps {
 
 export function Shortcut({ keys, size = 'md', className, style }: ShortcutProps) {
   return (
-    <span className={className} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', ...style }}>
+    <KbdGroup className={className} style={style}>
       {keys.map((key, i) => (
         <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
           <Kbd size={size}>{key}</Kbd>
@@ -369,6 +348,6 @@ export function Shortcut({ keys, size = 'md', className, style }: ShortcutProps)
           )}
         </span>
       ))}
-    </span>
+    </KbdGroup>
   )
 }

@@ -1,0 +1,23 @@
+.forge-input-otp { display: inline-flex; align-items: center; gap: .5rem; max-width: 100%; }
+.forge-input-otp:has(input[dir="rtl"]) { direction: rtl; }
+.forge-input-otp:has(input[dir="ltr"]) { direction: ltr; }
+.forge-input-otp:has([data-size="lg"]) { gap: .375rem; }
+.forge-input-otp:has(:disabled) { opacity: .5; cursor: not-allowed; }
+[data-slot="input-otp-group"] { display: flex; align-items: center; min-width: 0; }
+[data-slot="input-otp-slot"] {
+  box-sizing: border-box; position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 0;
+  width: 2rem; height: 2rem; color: var(--text-primary); background: var(--field-surface, var(--bg-secondary));
+  border: 1px solid var(--border-color); border-inline-start-width: 0; font-size: .875rem; font-variant-numeric: tabular-nums;
+}
+[data-slot="input-otp-slot"]:first-child { border-inline-start-width: 1px; border-start-start-radius: var(--radius-sm); border-end-start-radius: var(--radius-sm); }
+[data-slot="input-otp-slot"]:last-child { border-start-end-radius: var(--radius-sm); border-end-end-radius: var(--radius-sm); }
+[data-slot="input-otp-slot"][data-active="true"] { outline: var(--forge-focus-outline, 2px solid var(--focus-ring)); outline-offset: -1px; z-index: 1; }
+.forge-input-otp:has([aria-invalid="true"]) [data-slot="input-otp-slot"], [data-slot="input-otp-slot"][aria-invalid="true"] { border-color: var(--error-text); }
+[data-slot="input-otp-slot"][data-size="lg"] { width: var(--otp-slot-width, 2.75rem); height: 3rem; font-size: 1.25rem; }
+[data-slot="input-otp-separator"] { display: flex; align-items: center; justify-content: center; flex: none; color: var(--text-secondary); }
+[data-slot="input-otp-caret"] { position: absolute; width: 1px; height: 1.1em; background: currentColor; pointer-events: none; animation: var(--forge-motion-animation, forge-otp-caret 1s step-end infinite); }
+@keyframes forge-otp-caret { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { [data-slot="input-otp-caret"] { animation: none; } }
+
+/* Painted slots stay visible while the native OTP proxy receives the browser's code. */
+input[data-slot="input-otp"]:is(:autofill, :-webkit-autofill) { opacity: 0 !important; }

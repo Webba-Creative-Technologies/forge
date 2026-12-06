@@ -1,17 +1,33 @@
-import { useState, useRef, useEffect } from 'react'
+import { forwardRef, useState, useRef, useEffect } from 'react'
 import { Add20Regular, Subtract20Regular } from '@fluentui/react-icons'
 import { useInteractionState } from '../hooks/useInteractionState'
+import { mergeDescriptions, useFieldIds, useNativeReset } from '../hooks/useFieldControl'
 
-// ============================================
 // NUMBER INPUT
-// ============================================
-interface NumberInputProps {
-  value: number | ''
-  onChange: (value: number | '') => void
+export interface NumberInputProps {
+  /** Current number for a controlled field. Use the empty string for a blank field. */
+  value?: number | ''
+  /** Initial number for an uncontrolled field, restored by native form reset. */
+  defaultValue?: number | ''
+  /** Called with the updated number or an empty string, without a DOM event. */
+  onValueChange?: (value: number | '') => void
+  onBlur?: React.FocusEventHandler<HTMLInputElement>
+  id?: string
+  name?: string
+  form?: string
+  'aria-label'?: string
+  'aria-labelledby'?: string
+  'aria-describedby'?: string
+  'aria-invalid'?: React.AriaAttributes['aria-invalid']
+  'aria-required'?: boolean | 'true' | 'false'
+  /** Lower bound enforced when committing a value or using a step control. */
   min?: number
+  /** Upper bound enforced when committing a value or using a step control. */
   max?: number
+  /** Amount added or subtracted by each step. Fractional steps are supported. */
   step?: number
-  precision?: number // Decimal places
+  /** Decimal places used to round the committed number. */
+  precision?: number
   label?: string
   hint?: string
   error?: string
@@ -20,18 +36,31 @@ interface NumberInputProps {
   disabled?: boolean
   readOnly?: boolean
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'
+  /** Choose the presentation of the field and its step controls. */
   variant?: 'default' | 'stepper' | 'inline'
+  /** Display the increment and decrement buttons. */
   showButtons?: boolean
+  /** Keep cleared input empty when the field loses focus. */
   allowEmpty?: boolean
+  /** Display a unit or currency before the value. The submitted value stays numeric. */
   prefix?: string
+  /** Display a unit after the value. The submitted value stays numeric. */
   suffix?: string
   className?: string
   style?: React.CSSProperties
 }
 
-export function NumberInput({
-  value,
-  onChange,
+export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(function NumberInput({
+  value: controlledValue,
+  defaultValue = '',
+  onValueChange,
+  onBlur,
+  id, name, form,
+  'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledBy,
+  'aria-describedby': ariaDescribedBy,
+  'aria-invalid': ariaInvalid,
+  'aria-required': ariaRequired,
   min,
   max,
   step = 1,
@@ -42,7 +71,7 @@ export function NumberInput({
   required,
   placeholder = '0',
   disabled,
-  readOnly,
+  readOnly: isReadOnly,
   size = 'md',
   variant = 'default',
   showButtons = true,
@@ -51,13 +80,40 @@ export function NumberInput({
   suffix,
   className,
   style
-}: NumberInputProps) {
+}, forwardedRef) {
+  const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue)
+  const value = controlledValue ?? uncontrolledValue
+  const readOnly = isReadOnly || (controlledValue !== undefined && !onValueChange)
   const { focused, bind: focusBind } = useInteractionState()
   const [localValue, setLocalValue] = useState(value === '' ? '' : String(value))
-  const inputRef = useRef<HTMLInputElement>(null)
-  const intervalRef = useRef<NodeJS.Timeout | null>(null)
+  const formRef = useRef<HTMLInputElement>(null)
+  const currentValue = useRef(value)
+  const fieldIds = useFieldIds(id)
+  const feedbackId = error ? fieldIds.errorId : hint ? fieldIds.hintId : undefined
+  const describedBy = mergeDescriptions(ariaDescribedBy, feedbackId)
+  const groupProps = {
+    id: fieldIds.id, role: 'group', 'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledBy ?? (label ? fieldIds.labelId : undefined),
+    'aria-describedby': describedBy,
+    'aria-invalid': error ? true : ariaInvalid
+  }
+  const formValue = <input ref={formRef} type="hidden" name={name} form={form} value={value} disabled={disabled} />
+
+  function onChange(next: number | '') {
+    if (Object.is(currentValue.current, next)) return
+    currentValue.current = next
+    if (controlledValue === undefined) setUncontrolledValue(next)
+    onValueChange?.(next)
+  }
+
+  useNativeReset(formRef, () => {
+    const resetValue = controlledValue ?? defaultValue
+    if (controlledValue === undefined) setUncontrolledValue(resetValue)
+    setLocalValue(String(resetValue))
+  })
 
   useEffect(() => {
+    currentValue.current = value
     setLocalValue(value === '' ? '' : String(value))
   }, [value])
 
@@ -83,15 +139,13 @@ export function NumberInput({
 
   const increment = () => {
     if (disabled || readOnly) return
-    const currentValue = value === '' ? 0 : value
-    const newValue = clamp(currentValue + step)
+    const newValue = clamp((currentValue.current || 0) + step)
     onChange(newValue)
   }
 
   const decrement = () => {
     if (disabled || readOnly) return
-    const currentValue = value === '' ? 0 : value
-    const newValue = clamp(currentValue - step)
+    const newValue = clamp((currentValue.current || 0) - step)
     onChange(newValue)
   }
 
@@ -99,9 +153,9 @@ export function NumberInput({
     const inputVal = e.target.value
 
     // Allow empty
-    if (inputVal === '' && allowEmpty) {
+    if (inputVal === '') {
       setLocalValue('')
-      onChange('')
+      if (allowEmpty) onChange('')
       return
     }
 
@@ -118,13 +172,13 @@ export function NumberInput({
     }
   }
 
-  const handleBlur = () => {
+  const handleBlur = (event: React.FocusEvent<HTMLInputElement>) => {
     focusBind.onBlur?.()
-    if (localValue === '' && !allowEmpty) {
+    if (!disabled && !readOnly && localValue === '' && !allowEmpty && !required) {
       const defaultVal = min !== undefined ? min : 0
       setLocalValue(String(defaultVal))
       onChange(defaultVal)
-    } else if (localValue !== '' && localValue !== '-') {
+    } else if (!disabled && !readOnly && localValue !== '' && localValue !== '-') {
       const parsed = parseFloat(localValue)
       if (!isNaN(parsed)) {
         const clamped = clamp(parsed)
@@ -132,9 +186,11 @@ export function NumberInput({
         onChange(clamped)
       }
     }
+    onBlur?.(event)
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (disabled || readOnly) return
     if (e.key === 'ArrowUp') {
       e.preventDefault()
       increment()
@@ -144,36 +200,26 @@ export function NumberInput({
     }
   }
 
-  const startContinuous = (action: () => void) => {
-    action()
-    intervalRef.current = setInterval(action, 100)
-  }
-
-  const stopContinuous = () => {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current)
-      intervalRef.current = null
-    }
-  }
-
-  const canDecrement = min === undefined || (value !== '' && value > min)
-  const canIncrement = max === undefined || (value !== '' && value < max)
+  const boundValue = value === '' ? clamp(0) : value
+  const canDecrement = min === undefined || boundValue > min
+  const canIncrement = max === undefined || boundValue < max
 
   // Inline stepper variant
   if (variant === 'inline') {
     return (
-      <div className={className} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, ...style }}>
+      <div {...groupProps} className={className} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, ...style }}>
+        {formValue}
         {label && (
-          <span style={{ fontSize: styles.fontSize, color: 'var(--text-secondary)' }}>
+          <span id={fieldIds.labelId} style={{ fontSize: styles.fontSize, color: 'var(--text-secondary)' }}>
             {label}
-            {required && <span style={{ color: 'var(--error)', marginLeft: 4 }}>*</span>}
+            {required && <span style={{ color: 'var(--error-text)', marginLeft: 4 }}>*</span>}
           </span>
         )}
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
           <button
             type="button"
             onClick={decrement}
-            disabled={disabled || !canDecrement}
+            disabled={disabled || readOnly || !canDecrement}
             aria-label="Decrement"
             style={{
               display: 'flex',
@@ -183,7 +229,8 @@ export function NumberInput({
               height: styles.buttonSize,
               border: '1px solid var(--border-color)',
               borderRadius: 'var(--radius-sm)',
-              backgroundColor: 'var(--bg-secondary)',
+              backgroundColor: 'var(--field-surface, var(--bg-secondary))',
+              outlineColor: 'var(--focus-ring)',
               color: disabled || !canDecrement ? 'var(--text-muted)' : 'var(--text-primary)',
               cursor: disabled || !canDecrement ? 'not-allowed' : 'pointer',
               transition: 'all 0.15s ease'
@@ -198,12 +245,12 @@ export function NumberInput({
             fontWeight: 500,
             color: 'var(--text-primary)'
           }}>
-            {prefix}{value === '' ? '—' : value}{suffix}
+            {prefix}{value === '' ? '-' : value}{suffix}
           </span>
           <button
             type="button"
             onClick={increment}
-            disabled={disabled || !canIncrement}
+            disabled={disabled || readOnly || !canIncrement}
             aria-label="Increment"
             style={{
               display: 'flex',
@@ -213,7 +260,8 @@ export function NumberInput({
               height: styles.buttonSize,
               border: '1px solid var(--border-color)',
               borderRadius: 'var(--radius-sm)',
-              backgroundColor: 'var(--bg-secondary)',
+              backgroundColor: 'var(--field-surface, var(--bg-secondary))',
+              outlineColor: 'var(--focus-ring)',
               color: disabled || !canIncrement ? 'var(--text-muted)' : 'var(--text-primary)',
               cursor: disabled || !canIncrement ? 'not-allowed' : 'pointer',
               transition: 'all 0.15s ease'
@@ -222,6 +270,7 @@ export function NumberInput({
             <Add20Regular style={{ fontSize: 16 }} />
           </button>
         </div>
+        {(hint || error) && <span id={feedbackId} style={{ color: error ? 'var(--error-text)' : 'var(--text-muted)', fontSize: '0.75rem' }}>{error || hint}</span>}
       </div>
     )
   }
@@ -229,9 +278,10 @@ export function NumberInput({
   // Stepper variant (buttons only, no input)
   if (variant === 'stepper') {
     return (
-      <div className={className} style={style}>
+      <div {...groupProps} className={className} style={style}>
+        {formValue}
         {label && (
-          <label style={{
+          <span id={fieldIds.labelId} style={{
             display: 'block',
             fontSize: '0.8125rem',
             fontWeight: 500,
@@ -239,8 +289,8 @@ export function NumberInput({
             marginBottom: '0.375rem'
           }}>
             {label}
-            {required && <span style={{ color: 'var(--error)', marginLeft: 4 }}>*</span>}
-          </label>
+            {required && <span style={{ color: 'var(--error-text)', marginLeft: 4 }}>*</span>}
+          </span>
         )}
         <div style={{
           display: 'inline-flex',
@@ -248,15 +298,13 @@ export function NumberInput({
           border: '1px solid var(--border-color)',
           borderRadius: 'var(--radius-md)',
           overflow: 'hidden',
-          backgroundColor: 'var(--bg-secondary)'
+          backgroundColor: 'var(--field-surface, var(--bg-secondary))'
         }}>
           <button
             type="button"
             onClick={decrement}
-            onMouseDown={() => startContinuous(decrement)}
-            onMouseUp={stopContinuous}
-            onMouseLeave={stopContinuous}
-            disabled={disabled || !canDecrement}
+            disabled={disabled || readOnly || !canDecrement}
+            aria-label="Decrement"
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -266,6 +314,8 @@ export function NumberInput({
               border: 'none',
               borderRight: '1px solid var(--border-color)',
               backgroundColor: 'transparent',
+              outlineColor: 'var(--focus-ring)',
+              outlineOffset: -2,
               color: disabled || !canDecrement ? 'var(--text-muted)' : 'var(--text-primary)',
               cursor: disabled || !canDecrement ? 'not-allowed' : 'pointer',
               transition: 'background-color 0.15s ease'
@@ -286,10 +336,8 @@ export function NumberInput({
           <button
             type="button"
             onClick={increment}
-            onMouseDown={() => startContinuous(increment)}
-            onMouseUp={stopContinuous}
-            onMouseLeave={stopContinuous}
-            disabled={disabled || !canIncrement}
+            disabled={disabled || readOnly || !canIncrement}
+            aria-label="Increment"
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -299,6 +347,8 @@ export function NumberInput({
               border: 'none',
               borderLeft: '1px solid var(--border-color)',
               backgroundColor: 'transparent',
+              outlineColor: 'var(--focus-ring)',
+              outlineOffset: -2,
               color: disabled || !canIncrement ? 'var(--text-muted)' : 'var(--text-primary)',
               cursor: disabled || !canIncrement ? 'not-allowed' : 'pointer',
               transition: 'background-color 0.15s ease'
@@ -308,10 +358,10 @@ export function NumberInput({
           </button>
         </div>
         {(hint || error) && (
-          <p style={{
+          <p id={feedbackId} style={{
             margin: '0.375rem 0 0',
             fontSize: '0.75rem',
-            color: error ? 'var(--error)' : 'var(--text-muted)'
+            color: error ? 'var(--error-text)' : 'var(--text-muted)'
           }}>
             {error || hint}
           </p>
@@ -323,8 +373,9 @@ export function NumberInput({
   // Default variant (input with optional buttons)
   return (
     <div className={className} style={style}>
+      {formValue}
       {label && (
-        <label style={{
+        <label htmlFor={fieldIds.id} style={{
           display: 'block',
           fontSize: '0.8125rem',
           fontWeight: 500,
@@ -332,28 +383,27 @@ export function NumberInput({
           marginBottom: '0.375rem'
         }}>
           {label}
-          {required && <span style={{ color: 'var(--error)', marginLeft: 4 }}>*</span>}
+          {required && <span aria-hidden="true" style={{ color: 'var(--error-text)', marginLeft: 4 }}>*</span>}
         </label>
       )}
       <div style={{
         display: 'flex',
         alignItems: 'center',
         height: styles.height,
-        border: `1px solid ${error ? 'var(--error)' : focused ? 'var(--brand-primary)' : 'var(--border-color)'}`,
+        border: `1px solid ${error ? 'var(--error-text)' : 'var(--border-color)'}`,
+        outline: focused ? 'var(--forge-focus-outline, 2px solid var(--focus-ring))' : undefined,
+        outlineOffset: 2,
         borderRadius: 'var(--radius-md)',
-        backgroundColor: disabled ? 'var(--bg-tertiary)' : 'var(--bg-secondary)',
-        boxShadow: focused ? '0 0 0 3px rgba(163, 91, 255, 0.1)' : 'none',
-        transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
+        backgroundColor: disabled ? 'var(--bg-tertiary)' : 'var(--field-surface, var(--bg-secondary))',
+        transition: 'border-color 0.15s ease',
         overflow: 'hidden'
       }}>
         {showButtons && (
           <button
             type="button"
             onClick={decrement}
-            onMouseDown={() => startContinuous(decrement)}
-            onMouseUp={stopContinuous}
-            onMouseLeave={stopContinuous}
-            disabled={disabled || !canDecrement}
+            disabled={disabled || readOnly || !canDecrement}
+            aria-label="Decrement"
             tabIndex={-1}
             style={{
               display: 'flex',
@@ -381,7 +431,9 @@ export function NumberInput({
         )}
 
         <input
-          ref={inputRef}
+          ref={forwardedRef}
+          id={fieldIds.id}
+          form={form}
           type="text"
           inputMode="decimal"
           role="spinbutton"
@@ -393,12 +445,15 @@ export function NumberInput({
           placeholder={placeholder}
           disabled={disabled}
           readOnly={readOnly}
-          aria-label={label}
+          required={required}
+          aria-label={ariaLabel}
+          aria-labelledby={ariaLabelledBy}
+          aria-describedby={describedBy}
           aria-valuenow={typeof value === 'number' ? value : undefined}
           aria-valuemin={min}
           aria-valuemax={max}
-          aria-invalid={error ? true : undefined}
-          aria-required={required || undefined}
+          aria-invalid={error ? true : ariaInvalid}
+          aria-required={required || ariaRequired}
           style={{
             flex: 1,
             height: '100%',
@@ -423,10 +478,8 @@ export function NumberInput({
           <button
             type="button"
             onClick={increment}
-            onMouseDown={() => startContinuous(increment)}
-            onMouseUp={stopContinuous}
-            onMouseLeave={stopContinuous}
-            disabled={disabled || !canIncrement}
+            disabled={disabled || readOnly || !canIncrement}
+            aria-label="Increment"
             tabIndex={-1}
             style={{
               display: 'flex',
@@ -448,14 +501,14 @@ export function NumberInput({
         )}
       </div>
       {(hint || error) && (
-        <p style={{
+        <p id={feedbackId} style={{
           margin: '0.375rem 0 0',
           fontSize: '0.75rem',
-          color: error ? 'var(--error)' : 'var(--text-muted)'
+          color: error ? 'var(--error-text)' : 'var(--text-muted)'
         }}>
           {error || hint}
         </p>
       )}
     </div>
   )
-}
+})

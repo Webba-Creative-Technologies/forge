@@ -1,18 +1,15 @@
-// ============================================
 // Z-INDEX SCALE
-// ============================================
 // Clean scale with unique values per concern. Stacking order is semantic:
 // base < raised < floating < overlays (dropdown/popover/tooltip) < drawer <
 // modal stack < notifications < toasts < tour < cookie < blocking.
-// Every "historic" key is kept as an alias so existing imports keep working.
 export const Z_INDEX = {
   // ---- Page content layers ----
   base: 0,
-  raised: 10,          // NEW — content lifted above the page (non-sticky)
+  raised: 10,
 
   // ---- Sticky / floating in-flow elements ----
   sticky: 100,         // sticky headers, sticky sidebars, Affix
-  floating: 100,       // NEW — FAB, float buttons, scroll-to-top
+  floating: 100,
 
   // ---- Contextual overlays (dropdowns, popovers, tooltips) ----
   dropdown: 200,
@@ -26,36 +23,21 @@ export const Z_INDEX = {
   drawer: 300,
   modalBackdrop: 400,
   modal: 410,
-  commandBar: 420,     // Ctrl+K palette, above regular modals
 
   // ---- Top-of-app feedback ----
-  notification: 500,   // NEW — top-right notification cards
+  notification: 500,
   toast: 510,          // bottom snackbars (above notifications so confirmations are visible)
 
   // ---- App-level overlays ----
   tour: 600,
   cookieConsent: 700,
-  blocking: 800,       // NEW — blocking loading overlays, full-screen spinners
+  blocking: 800,
 
   // ---- Absolute ceiling ----
-  max: 999,
-
-  // ============================================
-  // LEGACY ALIASES (backward compatible)
-  // Keep importing them, they map onto the new scale.
-  // ============================================
-  above: 1,            // deprecated, use `raised`
-  elevated: 2,         // deprecated, use `raised`
-  high: 5,             // deprecated
-  higher: 10,          // deprecated, use `raised`
-  highest: 20,         // deprecated, use `raised`
-  floatButton: 100,    // → floating
-  overlay: 800         // → blocking
+  max: 999
 } as const
 
-// ============================================
 // SEMANTIC COLORS
-// ============================================
 export const COLORS = {
   // Status colors
   success: '#10b981',
@@ -64,7 +46,7 @@ export const COLORS = {
   info: '#3b82f6',
 
   // Brand colors
-  brandPrimary: '#A35BFF',
+  brandPrimary: '#8b5cf6',
   brandSecondary: '#FD9173',
 
   // Palette colors
@@ -99,17 +81,13 @@ export const COLORS = {
   }
 } as const
 
-// ============================================
 // AVATAR COLORS (for string-to-color)
-// ============================================
 export const AVATAR_COLORS = [
   '#A35BFF', '#FD9173', '#10b981', '#3b82f6',
   '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'
 ] as const
 
-// ============================================
 // STATUS COLORS (for Avatar status indicator)
-// ============================================
 export const STATUS_COLORS = {
   online: '#10b981',
   offline: '#6b7280',
@@ -117,9 +95,7 @@ export const STATUS_COLORS = {
   busy: '#ef4444'
 } as const
 
-// ============================================
 // CHART COLORS
-// ============================================
 export const CHART_COLORS = [
   '#A35BFF',
   '#10b981',
@@ -129,9 +105,7 @@ export const CHART_COLORS = [
   '#8b5cf6'
 ] as const
 
-// ============================================
 // CODE SYNTAX COLORS
-// ============================================
 export const SYNTAX_COLORS = {
   comment: '#6b7280',
   string: '#10b981',
@@ -149,9 +123,7 @@ export const SYNTAX_COLORS = {
   variable: '#06b6d4'
 } as const
 
-// ============================================
 // SHADOWS
-// ============================================
 // Size scale: xs, sm, md, lg, xl, 2xl
 // Hardness: soft (blur), medium, hard (sharp)
 

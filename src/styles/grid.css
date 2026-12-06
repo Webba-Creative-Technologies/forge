@@ -1,0 +1,2 @@
+/* The shorthand stays in the cascade when a responsive row or column override disappears. */
+[data-forge-grid], [data-forge-hstack], [data-forge-vstack] { gap: var(--forge-layout-gap); }

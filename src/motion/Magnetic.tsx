@@ -5,9 +5,7 @@ import {
 } from './hooks/useCursorPosition'
 import { useReducedMotion } from '../hooks/useReducedMotion'
 
-// ============================================
 // MAGNETIC
-// ============================================
 
 export interface MagneticProps {
   children: ReactNode

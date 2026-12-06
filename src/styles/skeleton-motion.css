@@ -1,0 +1,25 @@
+/* === Skeleton Animations === */
+@keyframes skeletonPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+@keyframes skeletonWave {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.skeleton-pulse {
+  animation: var(--forge-motion-animation, skeletonPulse 1.5s ease-in-out infinite);
+}
+
+.skeleton-wave {
+  background: linear-gradient(
+    90deg,
+    var(--bg-tertiary) 0%,
+    color-mix(in srgb, var(--text-primary) 9%, var(--bg-tertiary)) 50%,
+    var(--bg-tertiary) 100%
+  );
+  background-size: 200% 100%;
+  animation: var(--forge-motion-animation, skeletonWave 1.5s ease-in-out infinite);
+}

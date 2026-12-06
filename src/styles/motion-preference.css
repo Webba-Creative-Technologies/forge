@@ -1,0 +1,17 @@
+[data-forge-reduce-motion="true"] {
+  --forge-motion-animation: none;
+  --forge-motion-scroll: auto;
+}
+
+[data-forge-reduce-motion="false"] {
+  --forge-motion-animation: initial;
+  --forge-motion-scroll: initial;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-forge-reduce-motion]),
+  [data-forge-reduce-motion="auto"] {
+    --forge-motion-animation: none;
+    --forge-motion-scroll: auto;
+  }
+}

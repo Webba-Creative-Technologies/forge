@@ -1,0 +1,20 @@
+[data-forge-part="chart-container"] { width: 100%; min-width: 0; aspect-ratio: 16 / 9; color: var(--text-primary); font-size: .75rem; }
+/* Recharts 3.11 repeats its default tick color in an inline style. Keep custom tick fills intact. */
+[data-forge-part="chart-container"] :is(.recharts-cartesian-axis-tick, .recharts-cartesian-axis-tick-label)
+  text[fill="#666"]:is(:not([style*="fill:"]), [style*="fill: rgb(102, 102, 102)"], [style*="fill: #666;"]) {
+  fill: var(--text-secondary) !important;
+}
+[data-forge-part="chart-container"] .recharts-cartesian-grid line { stroke: var(--border-subtle); }
+/* Theme the engine's default cursor while preserving custom cursor colors. */
+[data-forge-part="chart-container"] .recharts-tooltip-cursor[fill="#ccc"] { fill: color-mix(in srgb, var(--text-secondary) 12%, transparent); }
+[data-forge-part="chart-container"] .recharts-tooltip-cursor[stroke="#ccc"] { stroke: color-mix(in srgb, var(--text-secondary) 35%, transparent); }
+[data-forge-part="chart-container"] .recharts-rectangle.recharts-tooltip-cursor[stroke="#ccc"] { stroke: none; }
+[data-forge-part="chart-tooltip"] { display: grid; gap: .375rem; padding: .625rem .75rem; background: var(--bg-dropdown); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); }
+[data-forge-part="chart-tooltip-row"], [data-forge-part="chart-legend"], [data-forge-part="chart-legend"] > span { display: flex; align-items: center; gap: .375rem; }
+[data-forge-part="chart-tooltip-row"] > strong { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+[data-forge-part="chart-tooltip-row"] [data-indicator="dot"], [data-forge-part="chart-legend"] i { height: .625rem; width: .625rem; background: currentColor; border-radius: var(--radius-xs); }
+[data-forge-part="chart-tooltip-row"] [data-indicator="line"] { border-inline-start: 3px solid; height: 1rem; }
+[data-forge-part="chart-tooltip-row"] [data-indicator="dashed"] { border-inline-start: 2px dashed; height: 1rem; }
+[data-forge-part="chart-legend"] { justify-content: center; flex-wrap: wrap; column-gap: 1rem; }
+[data-forge-part="chart-legend"][data-align="bottom"] { padding-block-start: .5rem; }
+[data-forge-part="chart-legend"][data-align="top"] { padding-block-end: .5rem; }

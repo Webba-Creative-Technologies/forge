@@ -3,9 +3,7 @@ import { useReducedMotion } from '../../hooks/useReducedMotion'
 import { useCursorPosition, useTilt } from '../hooks/useCursorPosition'
 import { EASINGS } from '../tokens'
 
-// ============================================
 // SPIN CARD
-// ============================================
 // A 3D card with front/back faces. On hover it tilts subtly. On drag
 // it rotates toward the other side but SNAPS to the nearest face
 // (0deg or 180deg) on release, like a magnet.

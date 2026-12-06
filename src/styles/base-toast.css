@@ -1,0 +1,36 @@
+[data-forge-part="toast-viewport"] {
+  position: fixed;
+  z-index: 10000;
+  inset-inline-end: 1rem;
+  bottom: 1rem;
+  width: min(380px, calc(100vw - 2rem));
+  pointer-events: none;
+  outline: 0;
+}
+[data-forge-part="toast"] {
+  position: absolute;
+  bottom: 0;
+  inset-inline-end: 0;
+  width: 100%;
+  pointer-events: auto;
+  transform-origin: center bottom;
+  z-index: calc(100 - var(--toast-index));
+  transform: translate(var(--toast-swipe-movement-x, 0px), calc(var(--toast-swipe-movement-y, 0px) - var(--toast-index) * .625rem))
+    scale(calc(1 - var(--toast-index) * .035));
+}
+[data-forge-part="toast"][data-expanded] {
+  transform: translate(var(--toast-swipe-movement-x, 0px), calc(var(--toast-swipe-movement-y, 0px) - var(--toast-offset-y) - var(--toast-index) * .5rem));
+}
+[data-forge-part="toast"]:not([data-expanded]):has([data-forge-part="toast-content"][data-behind]) {
+  height: var(--toast-frontmost-height);
+}
+[data-forge-part="toast-content"][data-behind]:not([data-expanded]),
+[data-forge-part="toast"][data-limited] {
+  opacity: 0;
+  pointer-events: none;
+}
+[data-forge-part="toast"][data-starting-style], [data-forge-part="toast"][data-ending-style] { opacity: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-forge-part="toast"] { transition: opacity 150ms, transform 180ms ease-out; }
+}

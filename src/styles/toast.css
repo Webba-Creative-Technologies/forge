@@ -1,0 +1,44 @@
+[data-forge-toast-surface], [data-forge-part="toast"] {
+  box-sizing: border-box;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border-inline-start: 4px solid var(--forge-toast-accent, var(--border-color));
+  box-shadow: var(--shadow-toast);
+}
+:is([data-forge-toast-surface], [data-forge-part="toast"])[data-type="success"] { --forge-toast-accent: var(--success-text); }
+:is([data-forge-toast-surface], [data-forge-part="toast"])[data-type="info"] { --forge-toast-accent: var(--info-text); }
+:is([data-forge-toast-surface], [data-forge-part="toast"])[data-type="warning"] { --forge-toast-accent: var(--warning-text); }
+:is([data-forge-toast-surface], [data-forge-part="toast"])[data-type="error"] { --forge-toast-accent: var(--error-text); }
+
+[data-forge-toast-body], [data-forge-part="toast-content"] {
+  display: flex;
+  align-items: flex-start;
+  gap: .75rem;
+  padding: .875rem 1rem;
+}
+[data-toast-icon] { display: flex; flex: none; color: var(--forge-toast-accent, var(--text-secondary)); }
+[data-toast-copy] { flex: 1; min-width: 0; display: grid; gap: .25rem; overflow-wrap: anywhere; }
+[data-forge-part="toast-title"] { margin: 0; font-size: .875rem; font-weight: 500; line-height: 1.4; }
+[data-forge-part="toast-description"] { margin: 0; font-size: .8125rem; line-height: 1.4; color: var(--text-muted); }
+[data-forge-toast-actions] { display: flex; flex-wrap: wrap; gap: .375rem; margin-top: .25rem; }
+[data-toast-copy] > button { justify-self: start; margin-top: .25rem; }
+[data-forge-toast-actions] > button, [data-toast-copy] > button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+:is([data-forge-toast-body], [data-forge-part="toast-content"]):not(:has([data-forge-part="toast-title"] ~ [data-forge-part="toast-description"])) {
+  align-items: center;
+
+  & > [data-toast-copy] { display: contents; }
+  & > [data-toast-copy] > :is([data-forge-part="toast-title"], [data-forge-part="toast-description"]) {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  & > [data-toast-copy] > :is(button, [data-forge-toast-actions]) {
+    max-width: 40%;
+    margin-top: 0;
+  }
+}

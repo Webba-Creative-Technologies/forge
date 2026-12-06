@@ -1,0 +1,187 @@
+{
+  "spinner": {
+    "choose": "Use Spinner when work is underway and the amount completed is unknown. Use Button's loading prop when the wait belongs to a button.",
+    "compose": "Give a standalone spinner an accessible label. Use SpinnerIcon as a decorative slot when adjacent copy already explains the wait.",
+    "check": "Submit twice while the operation is pending and verify the loading Button prevents a duplicate request."
+  },
+  "skeleton": {
+    "choose": "Use Skeleton when the incoming content has a predictable shape, such as a table or a set of cards.",
+    "compose": "Match the final layout's widths, media aspect ratios and avatar sizes. Mark the containing region busy while the placeholders are visible.",
+    "check": "Resolve the request at a narrow width and verify the skeleton preserves the loaded layout's space. Check reduced motion and keyboard access once loading ends."
+  },
+  "tooltip": {
+    "choose": "Use Tooltip for a brief supplementary hint or shortcut. Use Popover for interactive content.",
+    "compose": "Give the trigger its own accessible name. For an unavailable control whose explanation must be keyboard accessible, put the tooltip on a focusable wrapper.",
+    "check": "Open the hint with the keyboard and dismiss with Escape. Verify focus stays on the trigger and the control still makes sense when the hint is closed."
+  },
+  "alert": {
+    "choose": "Use an inline Alert for a status tied to a visible part of the current view.",
+    "compose": "Provide AlertTitle and optional AlertDescription. Group related actions in AlertAction. Use polite announcement for non-urgent updates and keep one main action.",
+    "check": "Check the status announcement and action order in context. Verify the default immediate presentation before opting into an entrance."
+  },
+  "sonner": {
+    "choose": "Use Sonner when the app has chosen the Sonner queue or needs to track one async result from pending through completion.",
+    "compose": "Mount a Toaster inside ForgeProvider and import toast from wss3-forge/sonner. Feed toast.promise the operation and messages for all three outcomes.",
+    "check": "Resolve and reject the operation separately. Verify each outcome updates the original toast. Press Alt+T, then Tab, to reach a toast action."
+  },
+  "toast": {
+    "choose": "Use Toast for lightweight feedback after an action, including an optional brief Undo.",
+    "compose": "Mount the documented Base UI Toaster inside ForgeProvider and keep the producer on the same toast manager, or use Toaster and toast from the Sonner entry.",
+    "check": "Trigger the success and failure states. Confirm announcements are proportionate to urgency and a keyboard user can reach Undo before the message expires."
+  },
+  "notification": {
+    "choose": "Use Notification inline when a status belongs to a view. Use the viewport queue when the message must appear independently of the current content.",
+    "compose": "Render Notification in the view or mount NotificationProvider and call notify from a child. Pass duration: null to notify when a queued action needs to remain available.",
+    "check": "Verify that focusing or hovering the queued notification pauses dismissal. Exercise its action and close behavior separately."
+  },
+  "splashscreen": {
+    "choose": "Use a splash screen while an application starts, with BrandedSplash when each product has its own identity within a suite.",
+    "compose": "For the app variant, provide the product logo and appName and keep the shared publisher signature or supply a custom footer.",
+    "check": "Tie the presentation to readiness. Verify the product name is available to assistive technology and the interface becomes usable as soon as startup completes."
+  },
+  "progress": {
+    "choose": "Use Progress for a meaningful completion measure. Use indeterminate progress during work with no reliable completion value.",
+    "compose": "Name the indicator and pass value, min and max in the same unit. Use Progress for a compact track or ProgressRing for a compact percentage ring.",
+    "check": "Verify zero, the midpoint and completion. Confirm the selected backend's indeterminate state omits a numeric value and follows reduced motion."
+  },
+  "areachart": {
+    "choose": "Use AreaChart for an ordered trend whose filled area communicates magnitude.",
+    "compose": "Keep categories ordered and use matching row and series keys. Use a zero baseline for magnitude and preserve missing readings as null.",
+    "check": "Verify the plot and tooltip distinguish a measured zero from a gap. Add an exact-value table if the user needs to compare individual readings."
+  },
+  "chart": {
+    "choose": "Use a native Forge chart for its standard data model or the Recharts adapter when the plot needs custom marks, axes or tooltips.",
+    "compose": "For Recharts, give ChartContainer a height or aspect ratio. Match dataKey, config and data. Enable accessibilityLayer and give the plot an accessible name.",
+    "check": "Inspect the plot at a narrow width, with keyboard focus and across both themes. Verify the label and summary communicate the trend independently of color."
+  },
+  "cartesianchart": {
+    "choose": "Use CartesianChart for bar, line or area series on a shared category axis and unit family.",
+    "compose": "Supply a row per category with stable series keys and use null for missing measurements. Provide a title, a meaningful summary and an axis formatter for the units.",
+    "check": "Use arrow keys and Home or End to inspect categories. Verify grouped, stacked or percent presentation fits the comparison and exposes exact values when needed."
+  },
+  "composedchart": {
+    "choose": "Use ComposedChart when one category comparison needs a distinct mark for the measurements and their target or trend.",
+    "compose": "Assign each series a mark. Use matching units on the shared axis. For percent bars, express overlaid line or area values and thresholds in percentage points.",
+    "check": "Compare the readout with source data, including missing values. Verify that positive and negative shares are understood separately in percent mode."
+  },
+  "piechart": {
+    "choose": "Use PieChart for mutually exclusive categories that sum to a meaningful total. Choose its donut variant when a center opening helps the presentation.",
+    "compose": "Provide category labels and values. Use the legend and summary to explain the total and enable showTable when readers need all rows.",
+    "check": "Check that positive values form the distribution and that a zero reads as zero percent. Inspect a segment by keyboard and touch."
+  },
+  "radarchart": {
+    "choose": "Use RadarChart to compare profiles across measures that share a meaningful scale.",
+    "compose": "Choose a consistent spoke order and pass an explicit domain when the measures have known bounds. Keep missing scores null.",
+    "check": "Verify domains and spoke order match across compared plots. Provide exact values when overlapping profiles make visual comparison difficult."
+  },
+  "radialbarchart": {
+    "choose": "Use RadialBarChart for several independent values on a common scale. Use ProgressRing for a single completion percentage.",
+    "compose": "Use explicit bounds when comparing multiple charts or progress against the same target. Use a signed domain for gains and losses.",
+    "check": "Verify the common zero and range are clear. Provide a table when a precise reading or a missing measurement matters."
+  },
+  "scatterchart": {
+    "choose": "Use ScatterChart to relate measurements on two independent numeric axes.",
+    "compose": "Provide two coordinates per point, stable IDs for changing data and axis names with units. Keep incomplete readings with null in the missing coordinate.",
+    "check": "Verify overlapping and out-of-domain points can still be found in the optional data table and that the summary describes the visible relationship."
+  },
+  "barchart": {
+    "choose": "Use BarChart to compare category values and GroupedBarChart when each category has several values to compare side by side.",
+    "compose": "Choose an orientation that preserves label readability. Keep the numeric scale and formatting consistent when comparing multiple charts.",
+    "check": "Inspect long labels at the mobile width and verify the tooltip values and unit match the data."
+  },
+  "linechart": {
+    "choose": "Use LineChart for a trend across ordered readings, MultiLineChart for comparing trends and Sparkline for an inline summary.",
+    "compose": "Provide consistent labels and series positions. Choose dots and tooltips independently according to how the user reads the plot.",
+    "check": "Confirm the visual trend follows the source order and inspect a tooltip with the dots hidden if the design uses that combination."
+  },
+  "sparkline": {
+    "choose": "Use Sparkline to add a small trend next to a KPI or in a table cell that already names the measurement.",
+    "compose": "Use matching labels for each point and enable the tooltip where there is room. Keep the value and trend summary available in the surrounding content.",
+    "check": "At the narrowest cell width, verify that the trend remains legible and that the tooltip snaps to the correct period and value."
+  },
+  "stackedareachart": {
+    "choose": "Use StackedAreaChart for parts that add up at each time point. Use normalized mode when share of the total is the comparison.",
+    "compose": "Provide aligned series and period labels. Use ChartLegend when there is a separate legend with values.",
+    "check": "Check a known total in absolute mode and verify the same period's shares against source values in normalized mode."
+  },
+  "stackedbar": {
+    "choose": "Use StackedBar when one breakdown should read as a single horizontal bar, such as a budget split.",
+    "compose": "Supply the segments and set valueFormatter for a unit other than percentages. Use one legend, either the built-in legend or a separate one.",
+    "check": "Verify that colors, legend labels and formatted values describe the same segments, including very small segments."
+  },
+  "chartlegend": {
+    "choose": "Use ChartLegend when a chart needs a separate key or formatted totals beside the series names.",
+    "compose": "Match each item's color and shape to the mark it describes. Use the dash shape or a line with matching strokeDasharray for a reference line.",
+    "check": "Check wrapping in a narrow plot card and confirm series remain identifiable by their text labels."
+  },
+  "hover-card": {
+    "choose": "Use HoverCard to give a focusable destination or trigger a short preview that adds optional context.",
+    "compose": "Use a real link for navigation and keep essential instructions or actions on the destination. Set opening and closing delays to suit reading and pointer movement.",
+    "check": "Focus the trigger, move the pointer into the preview and open the destination on touch. Verify access to the destination in each case."
+  },
+  "empty": {
+    "choose": "Use Empty for a view that loaded successfully and has no content or no matching results.",
+    "compose": "Use EmptyHeader with title and cause, then EmptyContent for a relevant next action or filter reset. Use EmptyMedia only when it clarifies the state.",
+    "check": "Test both an untouched empty collection and a filter with zero results. Verify the action addresses the cause displayed."
+  },
+  "dialog": {
+    "choose": "Use Dialog for a focused form, settings task, or reading surface with actions.",
+    "compose": "Use DialogTrigger, DialogTitle, DialogBody for long content and DialogFooter for actions. Provide one dismiss control. Associate an external submit button with the form ID.",
+    "check": "Verify keyboard opening, submission, Escape and focus return. On a narrow screen, long content should scroll while the footer stays visible."
+  },
+  "alert-dialog": {
+    "choose": "Use AlertDialog when the user must explicitly acknowledge an important message or make a consequential decision.",
+    "compose": "Name the affected object and consequence. Put one Cancel and the confirming action in the footer. For asynchronous work, keep the prompt open until success.",
+    "check": "Confirm initial focus goes to Cancel for a decision. Test Escape, the backdrop, a pending confirmation and a failed confirmation before testing success."
+  },
+  "drawer": {
+    "choose": "Use Drawer when dragging, swiping or settling into multiple snap positions forms part of the interaction.",
+    "compose": "Set the edge on Drawer and the surface treatment on DrawerContent. Pair snap points with keyboard-operable controls and provide one visible close action.",
+    "check": "Verify gesture and button control reach the same snap states. Confirm outside interaction follows modal mode and that the floating variant retains its gutter."
+  },
+  "sheet": {
+    "choose": "Use Sheet for a stable edge panel that opens and closes with controls.",
+    "compose": "Choose the side and width on SheetContent. Put long content in SheetBody and keep footer actions reachable. Use one header or footer close control.",
+    "check": "Try the configured width on a small screen. Verify body scrolling leaves actions usable and closing returns focus to the opener."
+  },
+  "popover": {
+    "choose": "Use Popover for compact settings or context that stays anchored to a nearby trigger.",
+    "compose": "Supply a named trigger and label the floating panel through its title or accessible name. Keep a longer or high-stakes task in Dialog.",
+    "check": "Open with Enter or Space, exercise the first control and dismiss with Escape. Check focus return and placement near a viewport edge."
+  },
+  "command": {
+    "choose": "Use Command for searching and running a set of actions or navigating project destinations through a command palette.",
+    "compose": "Choose the matching backend's item identifiers and activation callbacks. Group items, add searchable aliases where supported and connect each displayed shortcut to an actual handler.",
+    "check": "Try filtering, arrow navigation, activation and Escape. Verify the command runs once and the palette closes only when the workflow calls for it."
+  },
+  "dropdown-menu": {
+    "choose": "Use DropdownMenu for actions opened by a visible trigger. Choose Select for a named form value.",
+    "compose": "Group related commands. Use checkbox items for independent settings and radio items for one choice. Use the current backend's compound parts for submenus.",
+    "check": "Open via keyboard, move among enabled items and dismiss with Escape. Verify that a destructive item is distinguishable and that labels match actual actions."
+  },
+  "context-menu": {
+    "choose": "Use ContextMenu for commands tied to the selected item or target surface and opened at the pointer.",
+    "compose": "Bind useContextMenu to a focusable target for data-driven commands and render ContextMenuComponent nearby. Expose a visible button when discovery matters.",
+    "check": "Test right-click, touch long press and Shift+F10. Confirm commands affect the resolved target and Escape restores focus."
+  },
+  "cookieconsent": {
+    "choose": "Use CookieConsent to collect and revisit a choice about optional browser storage.",
+    "compose": "Mount one notice and share its storageKey with useCookieConsent. Gate each corresponding integration on the stored category choice.",
+    "check": "Test first visit, rejection, reload and later changes from settings. Verify each optional integration follows the chosen preferences."
+  },
+  "tour": {
+    "choose": "Use Tour for a short walkthrough whose steps are tied to controls the user can recognize and operate.",
+    "compose": "Start from an explicit action and point each targeted step at a mounted control. Reserve a centered step for an introduction and use useTour to remember completion.",
+    "check": "Verify that step targets exist at narrow widths. Test skipping and reopening separately from completing the tour."
+  },
+  "errorboundary": {
+    "choose": "Use ErrorBoundary to keep neighboring UI available if one recoverable part of a view fails while rendering.",
+    "compose": "Wrap the smallest useful recovery region. Supply a reset that clears the failed state and use the view's own handlers for rejected requests.",
+    "check": "Force a descendant render failure, confirm navigation stays available and verify a valid reset or replacement selection restores the view."
+  },
+  "navigationmenu": {
+    "choose": "Use NavigationMenu for a group of navigational links and direct destinations. Use Navbar for the complete site header.",
+    "compose": "Give the navigation landmark a name and mark the active page with aria-current. Connect each link through the selected backend's router composition.",
+    "check": "Reach a direct link and a submenu destination using the keyboard. Verify Escape returns focus to its trigger and the current page is announced."
+  }
+}

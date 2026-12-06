@@ -1,154 +1,49 @@
-import { CSSProperties, ReactNode, useState } from 'react'
+import { forwardRef, type AnchorHTMLAttributes, type HTMLAttributes, type ReactNode, type RefCallback, type Ref } from 'react'
 import { Dismiss12Regular } from '@fluentui/react-icons'
-import { useInteractionState } from '../hooks/useInteractionState'
+import { useForwardedElement } from '../hooks/useForwardedElement'
+import type { BadgeVariant } from '../types'
+import '../styles/badge.css'
 
-type BadgeVariant = 'default' | 'primary' | 'success' | 'warning' | 'error' | 'info'
-type BadgeSize = 'sm' | 'md' | 'lg'
-
-interface BadgeProps {
-  children: ReactNode
-  variant?: BadgeVariant
+export type BadgeSize = 'sm' | 'md' | 'lg'
+export interface BadgeProps extends AnchorHTMLAttributes<HTMLElement> {
+  children?: ReactNode
+  variant?: BadgeVariant | null
   size?: BadgeSize
   dot?: boolean
   onClose?: () => void
-  onClick?: () => void
-  style?: CSSProperties
+  /** Accessible name for the separate remove button. Defaults to Remove followed by the text label. */
+  closeLabel?: string
+  /** Compose the badge with a router link or a custom element. Forward the supplied attributes and children. */
+  render?: (props: HTMLAttributes<HTMLElement> & { ref: RefCallback<HTMLElement> }) => ReactNode
 }
 
-const variantStyles: Record<BadgeVariant, CSSProperties> = {
-  default: {
-    backgroundColor: 'var(--bg-tertiary)',
-    color: 'var(--text-secondary)'
-  },
-  primary: {
-    backgroundColor: 'color-mix(in srgb, var(--brand-primary) 15%, transparent)',
-    color: 'var(--brand-primary)'
-  },
-  success: {
-    backgroundColor: 'color-mix(in srgb, var(--success) 20%, transparent)',
-    color: 'var(--success)'
-  },
-  warning: {
-    backgroundColor: 'color-mix(in srgb, var(--warning) 20%, transparent)',
-    color: 'var(--warning)'
-  },
-  error: {
-    backgroundColor: 'color-mix(in srgb, var(--error) 20%, transparent)',
-    color: 'var(--error)'
-  },
-  info: {
-    backgroundColor: 'color-mix(in srgb, var(--info) 20%, transparent)',
-    color: 'var(--info)'
+export const Badge = forwardRef<HTMLElement, BadgeProps>(function Badge({
+  children, variant = 'default', size = 'md', dot, onClose, closeLabel, render, href,
+  onClick, target, rel, download, className, style, ...props
+}, ref) {
+  const { attach: setElement } = useForwardedElement(ref)
+  const appearance = { 'data-forge-part': 'badge', 'data-variant': variant, 'data-size': size, className, style }
+  const content = dot ? <><span data-badge-dot="" aria-hidden="true" />{children}</> : children
+  const surface = {
+    ...props, ...(onClose ? { 'data-badge-label': '' } : appearance), onClick, children: content,
   }
-}
-
-const sizeStyles: Record<BadgeSize, { paddingBlock: string; paddingInline: string; fontSize: string }> = {
-  sm: {
-    paddingBlock: '0.125rem',
-    paddingInline: '0.375rem',
-    fontSize: '0.625rem'
-  },
-  md: {
-    paddingBlock: '0.25rem',
-    paddingInline: '0.5rem',
-    fontSize: '0.75rem'
-  },
-  lg: {
-    paddingBlock: '0.375rem',
-    paddingInline: '0.75rem',
-    fontSize: '0.8125rem'
+  let label: ReactNode
+  if (render) label = render({ ...surface, ref: setElement })
+  else if (href !== undefined) {
+    label = <a {...surface} href={href} target={target} rel={rel} download={download} ref={ref as Ref<HTMLAnchorElement>} />
+  } else if (onClick) {
+    label = <button {...surface} type="button" ref={ref as Ref<HTMLButtonElement>} />
+  } else {
+    label = <span {...surface} ref={ref as Ref<HTMLSpanElement>} />
   }
-}
-
-const removeButtonStyles: Record<BadgeSize, { size: number; btnSize: number }> = {
-  sm: { size: 10, btnSize: 14 },
-  md: { size: 12, btnSize: 18 },
-  lg: { size: 14, btnSize: 22 }
-}
-
-const btnHoverBg: Record<BadgeVariant, string> = {
-  default: 'var(--bg-active)',
-  primary: 'color-mix(in srgb, var(--brand-primary) 30%, transparent)',
-  success: 'color-mix(in srgb, var(--success) 30%, transparent)',
-  warning: 'color-mix(in srgb, var(--warning) 30%, transparent)',
-  error: 'color-mix(in srgb, var(--error) 30%, transparent)',
-  info: 'color-mix(in srgb, var(--info) 30%, transparent)'
-}
-
-export function Badge({ children, variant = 'default', size = 'md', dot, onClose, onClick, style }: BadgeProps) {
-  const isInteractive = !!(onClick || onClose)
-  const { hovered, pressed, bind } = useInteractionState({ enabled: isInteractive })
-  const [removeBtnHovered, setRemoveBtnHovered] = useState(false)
-  const removeStyle = removeButtonStyles[size]
-
-  return (
-    <span
-      onClick={onClick}
-      {...bind}
-      className={onClose ? 'animate-scaleIn' : undefined}
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        flex: '0 0 auto',
-        width: 'fit-content',
-        maxWidth: 'fit-content',
-        gap: '0.25rem',
-        borderRadius: 'var(--radius-full)',
-        fontWeight: 500,
-        whiteSpace: 'nowrap',
-        cursor: onClick ? 'pointer' : 'default',
-        transition: 'all 0.15s ease',
-        transform: pressed ? 'scale(0.95)' : hovered && isInteractive ? 'translateY(-1px)' : 'scale(1)',
-        boxShadow: hovered && isInteractive ? '0 2px 8px rgba(0, 0, 0, 0.15)' : 'none',
-        filter: hovered && isInteractive ? 'brightness(1.1)' : 'none',
-        ...variantStyles[variant],
-        fontSize: sizeStyles[size].fontSize,
-        paddingBlock: sizeStyles[size].paddingBlock,
-        paddingLeft: sizeStyles[size].paddingInline,
-        paddingRight: onClose ? '0.25rem' : sizeStyles[size].paddingInline,
-        ...style
-      }}>
-      {dot && (
-        <span style={{
-          width: 6,
-          height: 6,
-          borderRadius: 'var(--radius-full)',
-          backgroundColor: 'currentColor'
-        }} />
-      )}
-      {children}
-      {onClose && (
-        <button
-          onClick={e => { e.stopPropagation(); onClose() }}
-          onMouseEnter={() => setRemoveBtnHovered(true)}
-          onMouseLeave={() => setRemoveBtnHovered(false)}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: removeStyle.btnSize,
-            height: removeStyle.btnSize,
-            background: removeBtnHovered ? btnHoverBg[variant] : 'transparent',
-            border: 'none',
-            borderRadius: 'var(--radius-full)',
-            color: 'currentColor',
-            cursor: 'pointer',
-            padding: 0,
-            marginLeft: '0.125rem',
-            opacity: removeBtnHovered ? 1 : 0.7,
-            transition: 'all 0.15s ease',
-            transform: removeBtnHovered ? 'scale(1.1)' : 'scale(1)'
-          }}
-        >
-          <Dismiss12Regular style={{ fontSize: removeStyle.size }} />
-        </button>
-      )}
-    </span>
-  )
-}
-
-/** @deprecated Use Badge with onClose prop instead */
-export const Tag = Badge
+  if (!onClose) return <>{label}</>
+  const text = typeof children === 'string' || typeof children === 'number' ? String(children) : props['aria-label']
+  return <span {...appearance} data-dismissible="">
+    {label}
+    <button type="button" data-badge-dismiss="" aria-label={closeLabel ?? (text ? 'Remove ' + text : 'Remove badge')}
+      onClick={event => { event.stopPropagation(); onClose() }}><Dismiss12Regular aria-hidden="true" /></button>
+  </span>
+})
 
 // Status Badge (with semantic colors)
 type StatusType = 'active' | 'inactive' | 'pending' | 'completed' | 'error' | 'draft'
@@ -160,11 +55,11 @@ interface StatusBadgeProps {
 
 const statusConfig: Record<StatusType, { variant: BadgeVariant; label: string }> = {
   active: { variant: 'success', label: 'Active' },
-  inactive: { variant: 'default', label: 'Inactive' },
+  inactive: { variant: 'secondary', label: 'Inactive' },
   pending: { variant: 'warning', label: 'Pending' },
   completed: { variant: 'success', label: 'Completed' },
   error: { variant: 'error', label: 'Error' },
-  draft: { variant: 'default', label: 'Draft' }
+  draft: { variant: 'secondary', label: 'Draft' }
 }
 
 export function StatusBadge({ status, label, onClick }: StatusBadgeProps & { onClick?: () => void }) {
@@ -184,7 +79,7 @@ interface PriorityBadgeProps {
 }
 
 const priorityConfig: Record<PriorityType, { variant: BadgeVariant; label: string }> = {
-  low: { variant: 'default', label: 'Low' },
+  low: { variant: 'secondary', label: 'Low' },
   medium: { variant: 'info', label: 'Medium' },
   high: { variant: 'warning', label: 'High' },
   urgent: { variant: 'error', label: 'Urgent' }
@@ -210,8 +105,8 @@ export function CountBadge({ count, max = 99 }: CountBadgeProps) {
       height: 18,
       padding: '0 0.375rem',
       borderRadius: 'var(--radius-lg)',
-      backgroundColor: 'var(--brand-primary)',
-      color: 'white',
+      backgroundColor: 'var(--brand-fill)',
+      color: 'var(--brand-on-primary)',
       fontSize: '0.6875rem',
       fontWeight: 600,
       display: 'inline-flex',

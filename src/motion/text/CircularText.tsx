@@ -1,8 +1,6 @@
 import type { CSSProperties } from 'react'
 
-// ============================================
 // CIRCULAR TEXT
-// ============================================
 // Renders text along a circular SVG path. Optionally spins
 // continuously via CSS animation.
 
@@ -59,7 +57,7 @@ export function CircularText({
     width: size,
     height: size,
     ...(spin ? {
-      animation: `forge-orbital-spin ${speed}s linear infinite ${direction === 'cw' ? 'normal' : 'reverse'}`
+      animation: `var(--forge-motion-animation, forge-orbital-spin ${speed}s linear infinite ${direction === 'cw' ? 'normal' : 'reverse'})`
     } : {}),
     ...style
   }

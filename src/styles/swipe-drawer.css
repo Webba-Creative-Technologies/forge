@@ -1,0 +1,28 @@
+[data-forge-part="drawer-overlay"] { position:fixed; inset:0; z-index:1000; background:rgb(0 0 0 / 45%); }
+[data-forge-part="drawer-viewport"] { position:fixed; inset:0; z-index:1001; pointer-events:none; }
+/* A partially expanded drawer extends beyond the visible snap point. Preserve its outer gutter during the swipe. */
+[data-forge-part="drawer-viewport"][data-floating-snaps] { clip-path:inset(.75rem round var(--radius-md)); }
+[data-forge-part="drawer-panel"] { --forge-panel-gutter:0px; position:fixed; z-index:1001; pointer-events:auto; box-sizing:border-box; display:flex; flex-direction:column; min-width:0; max-width:calc(100% - 2 * var(--forge-panel-gutter)); min-height:0; overflow:hidden; outline:0; background:var(--bg-secondary); color:var(--text-primary); border:1px solid var(--border-color); }
+[data-forge-part="drawer-panel"]:is([data-side="right"],[data-side="left"]) { inset-block:var(--forge-panel-gutter); width:min(24rem,90vw); }
+[data-forge-part="drawer-panel"][data-side="right"] { right:var(--forge-panel-gutter); border-right:0; }
+[data-forge-part="drawer-panel"][data-side="left"] { left:var(--forge-panel-gutter); border-left:0; }
+[data-forge-part="drawer-panel"]:is([data-side="top"],[data-side="bottom"]) { inset-inline:var(--forge-panel-gutter); margin-inline:auto; max-height:min(90dvh,calc(100dvh - 2 * var(--forge-panel-gutter))); }
+[data-forge-part="drawer-panel"][data-side="bottom"] { bottom:var(--forge-panel-gutter); border-bottom:0; border-radius:var(--radius-md) var(--radius-md) 0 0; padding-bottom:env(safe-area-inset-bottom); }
+[data-forge-part="drawer-panel"][data-side="top"] { top:var(--forge-panel-gutter); border-top:0; border-radius:0 0 var(--radius-md) var(--radius-md); }
+[data-forge-part="drawer-panel"][data-snaps]:is([data-side="bottom"],[data-side="top"]) { height:calc(100dvh - 2 * var(--forge-panel-gutter)); max-height:calc(100dvh - 2 * var(--forge-panel-gutter)); }
+[data-forge-part="drawer-panel"][data-variant="floating"] { --forge-panel-gutter:.75rem; --initial-transform:calc(100% + var(--forge-panel-gutter)); border:1px solid var(--border-color); border-radius:var(--radius-md); box-shadow:var(--shadow-modal); }
+[data-forge-part="drawer-inner"] { min-height:0; flex:1; display:flex; flex-direction:column; overflow:hidden; }
+[data-forge-part="drawer-header"] { padding:1rem; display:flex; flex-direction:column; gap:.25rem; }
+[data-forge-part="drawer-title"] { font-size:1.125rem; line-height:1.35; font-weight:600; margin:0; }
+[data-forge-part="drawer-description"] { font-size:.875rem; line-height:1.5; color:var(--text-secondary); margin:0; }
+[data-forge-part="drawer-body"] { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:0 1rem 1rem; }
+[data-forge-part="drawer-footer"] { display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:.5rem; margin-top:auto; padding:1rem; }
+[data-forge-part="drawer-handle"] { align-self:center; flex:none; width:2.5rem; height:5px; border-radius:3px; margin:.6rem auto .2rem; background:var(--border-color); cursor:grab; touch-action:none; }
+[data-base-drawer] { transform:translate(var(--drawer-swipe-movement-x,0px),calc(var(--drawer-snap-point-offset,0px) + var(--drawer-swipe-movement-y,0px))); }
+[data-base-drawer]:not([data-swiping]) { transition:transform .22s ease-out; }
+[data-base-drawer][data-side="top"] { transform:translateY(calc(-1 * var(--drawer-snap-point-offset,0px) + var(--drawer-swipe-movement-y,0px))); }
+[data-base-drawer][data-side="bottom"]:is([data-starting-style],[data-ending-style]) { transform:translateY(calc(100% + var(--forge-panel-gutter))); }
+[data-base-drawer][data-side="top"]:is([data-starting-style],[data-ending-style]) { transform:translateY(calc(-100% - var(--forge-panel-gutter))); }
+[data-base-drawer][data-side="left"]:is([data-starting-style],[data-ending-style]) { transform:translateX(calc(-100% - var(--forge-panel-gutter))); }
+[data-base-drawer][data-side="right"]:is([data-starting-style],[data-ending-style]) { transform:translateX(calc(100% + var(--forge-panel-gutter))); }
+@media(prefers-reduced-motion:reduce) { [data-forge-part="drawer-panel"], [data-forge-part="drawer-overlay"] { animation-duration:0.01ms!important; transition-duration:0.01ms!important; } }

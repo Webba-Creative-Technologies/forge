@@ -1,0 +1,1 @@
+{"calendar-locales":{"FormatDistanceFnOptions":{"declaration":"export interface FormatDistanceFnOptions {\n    addSuffix?: boolean;\n    comparison?: -1 | 0 | 1;\n}","variants":[],"signatures":[]}}}

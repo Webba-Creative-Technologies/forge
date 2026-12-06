@@ -1,11 +1,9 @@
-import { CSSProperties, ReactNode, ButtonHTMLAttributes, useState } from 'react'
-import { COLORS, SHADOWS } from '../constants'
-import { Tooltip } from './Tooltip'
-import { useInteractionState } from '../hooks/useInteractionState'
+import { CSSProperties, ReactNode, AnchorHTMLAttributes, ButtonHTMLAttributes, type HTMLAttributes, type Ref, forwardRef, isValidElement } from 'react'
+import type { ButtonVariant } from '../types'
+import { SpinnerIcon } from './SpinnerIcon'
+import { composeInteractionBindings, useInteractionState } from '../hooks/useInteractionState'
 
-// ============================================
 // SIZE STANDARDS (consistent heights across app)
-// ============================================
 // Height values reference var(--size-*) tokens (injected by ForgeProvider)
 // so a <Button size="md" /> and an <Input size="md" /> render with the same
 // exact height. `xs` / `xl` are fully supported across the form/controls family.
@@ -17,10 +15,11 @@ export const SIZES = {
   xl: { height: 'var(--size-xl)', fontSize: '1rem',      padding: '0 1.625rem', gap: '0.5rem',   borderRadius: 'var(--radius-md)', iconSize: 22, spinner: 20 }
 }
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'outline' | 'link'
-export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl'
+export type ControlSize = keyof typeof SIZES
+export type ButtonSize = ControlSize | 'default' | 'icon' | 'icon-xs' | 'icon-sm' | 'icon-lg' | 'icon-xl'
+export type ButtonTone = 'default' | 'danger'
 
-const COMPACT_PADDING: Record<ButtonSize, string> = {
+const COMPACT_PADDING: Record<ControlSize, string> = {
   xs: '0 0.375rem',
   sm: '0 0.5rem',
   md: '0 0.75rem',
@@ -28,56 +27,74 @@ const COMPACT_PADDING: Record<ButtonSize, string> = {
   xl: '0 1.25rem'
 }
 
-// ============================================
 // BUTTON (Subtle Depth design)
-// ============================================
-interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: ButtonVariant
-  size?: ButtonSize
+export interface ButtonAppearanceProps {
+  /** @default 'primary' */
+  variant?: ButtonVariant | null
+  /** Semantic tone. When omitted, danger and destructive use the danger tone. */
+  tone?: ButtonTone
+  /** @default 'md' */
+  size?: ButtonSize | null
+  /** @default false */
   loading?: boolean
+  /** Side of the label where the spinner replaces the icon while loading. @default 'start' */
+  loadingPosition?: 'start' | 'end'
   icon?: ReactNode
   rightIcon?: ReactNode
   fullWidth?: boolean
   compact?: boolean
+  /** @default false */
   gradient?: boolean
-  children: ReactNode
+  children?: ReactNode
 }
 
-export function Button({
-  variant = 'primary',
-  size = 'md',
-  loading = false,
-  icon,
-  rightIcon,
-  fullWidth,
-  compact,
-  gradient = false,
-  children,
-  disabled,
-  className,
-  style,
-  ...props
-}: ButtonProps) {
-  const { hovered, pressed, bind } = useInteractionState()
-  const [focused, setFocused] = useState(false)
-  const isDisabled = disabled || loading
+export interface ButtonProps extends ButtonAppearanceProps, Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {}
+export interface ButtonLinkProps extends ButtonAppearanceProps, Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'children'> {
+  href: string
+  disabled?: boolean
+}
 
-  const s = SIZES[size]
+interface SurfaceProps extends ButtonProps {
+  render?: (attributes: ButtonHTMLAttributes<HTMLButtonElement>) => ReactNode
+}
+
+/** Shares theme and interaction styling with native and third-party button elements. */
+export function getButtonPresentation({
+  variant: selectedVariant, tone, size: selectedSize, loading = false, loadingPosition = 'start', icon, rightIcon,
+  fullWidth, compact, gradient = false, children,
+}: ButtonAppearanceProps, interaction: { hovered: boolean; pressed: boolean; disabled: boolean }) {
+  const size = selectedSize ?? 'md'
+  const variant = selectedVariant ?? 'primary'
+  const { hovered, pressed, disabled: isDisabled } = interaction
+  const destructive = variant === 'danger' || variant === 'destructive' || tone === 'danger'
+  const appearance = variant === 'default' || variant === 'destructive' || variant === 'danger' ? 'primary' : variant
+  const toneText = destructive ? 'var(--error-text)' : 'var(--brand-text)'
+
+  const iconOnly = size === 'icon' || size.startsWith('icon-')
+  const dimension = size === 'default' || size === 'icon' ? 'md' : iconOnly ? size.slice(5) as ControlSize : size as ControlSize
+  const s = SIZES[dimension]
+  const spinner = loading && <SpinnerIcon width={s.spinner} height={s.spinner} aria-hidden="true" role="presentation" />
+  const fillBorder = hovered && !isDisabled ? '1px solid color-mix(in srgb, currentColor 26%, transparent)' : '1px solid rgba(0,0,0,0.1)'
+  const elevation = hovered && !isDisabled ? 'var(--shadow-button-hover)' : 'var(--shadow-button)'
+  const fillShadow = pressed && !isDisabled ? 'inset 0 1px 3px rgba(0,0,0,0.2)' : elevation
+  const surfaceTint = isDisabled ? 0 : pressed ? 32 : hovered ? 20 : 0
+  function surfaceColor(fill: string, shade: string) {
+    return surfaceTint ? `color-mix(in srgb, ${fill}, var(${shade}, black) ${surfaceTint}%)` : fill
+  }
 
   const getVariantStyle = (): CSSProperties => {
     const base: CSSProperties = {}
 
-    switch (variant) {
+    switch (appearance) {
       case 'primary':
         Object.assign(base, {
-          backgroundColor: 'var(--brand-primary)',
-          color: 'white',
-          border: '1px solid rgba(0,0,0,0.1)',
-          boxShadow: pressed && !isDisabled
-            ? 'inset 0 1px 3px rgba(0,0,0,0.2)'
-            : '0 1px 2px rgba(0,0,0,0.05), inset 0 1px 0 rgba(255,255,255,0.08)',
-          fontWeight: 600,
-          filter: hovered && !isDisabled && !pressed ? 'brightness(1.15)' : 'none'
+          backgroundColor: destructive
+            ? surfaceColor('var(--danger-button-fill, #b91c1c)', '--button-danger-shade')
+            : surfaceColor('var(--brand-fill)', '--button-primary-shade'),
+          color: destructive ? '#fff' : 'var(--brand-on-primary)',
+          border: fillBorder,
+          boxShadow: fillShadow,
+          fontWeight: 600
         })
         break
 
@@ -88,11 +105,11 @@ export function Button({
             : hovered && !isDisabled
               ? 'color-mix(in srgb, var(--text-primary) 7%, var(--bg-primary))'
               : 'color-mix(in srgb, var(--text-primary) 3%, var(--bg-primary))',
-          color: 'var(--text-primary)',
+          color: destructive ? toneText : 'var(--text-primary)',
           border: '1px solid var(--border-color)',
           boxShadow: pressed && !isDisabled
             ? 'inset 0 1px 3px rgba(0,0,0,0.1)'
-            : '0 1px 2px rgba(0,0,0,0.04)',
+            : elevation,
           fontWeight: 500
         })
         break
@@ -100,8 +117,8 @@ export function Button({
       case 'outline':
         Object.assign(base, {
           backgroundColor: 'transparent',
-          color: hovered && !isDisabled ? 'var(--brand-primary)' : 'var(--text-secondary)',
-          border: `1px solid ${hovered && !isDisabled ? 'var(--brand-primary)' : 'var(--border-color)'}`,
+          color: destructive || (hovered && !isDisabled) ? toneText : 'var(--text-secondary)',
+          border: `1px solid ${destructive ? toneText : hovered && !isDisabled ? 'var(--focus-ring)' : 'var(--border-color)'}`,
           boxShadow: pressed && !isDisabled
             ? 'inset 0 1px 3px rgba(0,0,0,0.08)'
             : 'none'
@@ -110,26 +127,13 @@ export function Button({
 
       case 'ghost':
         // Uses --bg-subtle (neutral white/4%) for hover so a ghost Button
-        // sitting inside a Card variant="subtle" does NOT merge visually —
+        // sitting inside a Card variant="subtle" does NOT merge visually -
         // the two surfaces have distinct backgrounds.
         Object.assign(base, {
-          backgroundColor: hovered && !isDisabled ? 'var(--bg-subtle)' : 'transparent',
-          color: hovered && !isDisabled ? 'var(--text-primary)' : 'var(--text-secondary)',
+          backgroundColor: hovered && !isDisabled ? 'var(--bg-subtle)' : 'var(--button-ghost-bg, transparent)',
+          color: destructive ? toneText : hovered && !isDisabled ? 'var(--text-primary)' : 'var(--text-secondary)',
           border: '1px solid transparent',
           boxShadow: 'none'
-        })
-        break
-
-      case 'danger':
-        Object.assign(base, {
-          backgroundColor: COLORS.error,
-          color: 'white',
-          border: '1px solid rgba(0,0,0,0.1)',
-          boxShadow: pressed && !isDisabled
-            ? 'inset 0 1px 3px rgba(0,0,0,0.2)'
-            : '0 1px 2px rgba(0,0,0,0.05), inset 0 1px 0 rgba(255,255,255,0.08)',
-          fontWeight: 600,
-          filter: hovered && !isDisabled && !pressed ? 'brightness(1.1)' : 'none'
         })
         break
 
@@ -140,7 +144,7 @@ export function Button({
         // Card body). Click area follows the label + icon natural size.
         Object.assign(base, {
           backgroundColor: 'transparent',
-          color: 'var(--brand-primary)',
+          color: toneText,
           border: '1px solid transparent',
           boxShadow: 'none',
           textDecoration: hovered && !isDisabled ? 'underline' : 'none',
@@ -157,8 +161,11 @@ export function Button({
 
   const variantStyle = getVariantStyle()
 
-  const gradientBg = 'linear-gradient(135deg, var(--brand-primary) 0%, var(--brand-secondary) 100%)'
-  const gradientActive = gradient && (variant === 'primary' || variant === 'outline' || variant === 'ghost')
+  const gradientBg = appearance === 'primary'
+    ? `linear-gradient(135deg in srgb-linear, ${surfaceColor('var(--brand-gradient-from)', '--button-gradient-start-shade')}, ${surfaceColor('var(--brand-gradient-to)', '--button-gradient-end-shade')})`
+    : 'linear-gradient(135deg in srgb-linear, var(--brand-gradient-from), var(--brand-gradient-to))'
+  const gradientText = 'linear-gradient(135deg in srgb-linear, var(--brand-text), var(--brand-gradient-text-to))'
+  const gradientActive = gradient && !destructive && (appearance === 'primary' || appearance === 'outline' || appearance === 'ghost')
   const useGradientText = gradientActive && (variant === 'ghost' || (variant === 'outline' && !(hovered && !isDisabled)))
 
   if (gradientActive) {
@@ -167,18 +174,17 @@ export function Button({
         Object.assign(variantStyle, {
           background: gradientBg,
           backgroundColor: undefined,
-          color: 'white',
+          color: 'var(--brand-on-primary)',
           border: '1px solid transparent',
-          boxShadow: pressed ? 'inset 0 1px 3px rgba(0,0,0,0.2)' : SHADOWS.glow.lg,
+          boxShadow: fillShadow,
           fontWeight: 600,
-          filter: pressed ? 'none' : 'brightness(1.1)',
           textDecoration: 'none'
         })
       } else {
         Object.assign(variantStyle, {
           background: `linear-gradient(var(--bg-primary), var(--bg-primary)) padding-box, ${gradientBg} border-box`,
           backgroundColor: undefined,
-          color: 'var(--brand-primary)',
+          color: 'var(--brand-text)',
           border: '1px solid transparent',
           boxShadow: 'none',
           fontWeight: 600,
@@ -188,7 +194,7 @@ export function Button({
     } else if (variant === 'ghost') {
       Object.assign(variantStyle, {
         backgroundColor: hovered && !isDisabled ? 'var(--bg-subtle)' : 'transparent',
-        color: 'var(--brand-primary)',
+        color: 'var(--brand-text)',
         border: '1px solid transparent',
         boxShadow: 'none',
         fontWeight: 600
@@ -197,67 +203,41 @@ export function Button({
       Object.assign(variantStyle, {
         background: gradientBg,
         backgroundColor: undefined,
-        color: 'white',
-        border: '1px solid rgba(0,0,0,0.1)',
-        boxShadow: pressed && !isDisabled
-          ? 'inset 0 1px 3px rgba(0,0,0,0.2)'
-          : hovered && !isDisabled
-            ? SHADOWS.glow.lg
-            : SHADOWS.glow.md,
+        color: 'var(--brand-on-primary)',
+        border: fillBorder,
+        boxShadow: fillShadow,
         fontWeight: 600,
-        filter: hovered && !isDisabled && !pressed ? 'brightness(1.1)' : 'none',
         textDecoration: 'none'
       })
     }
   }
 
-  return (
-    <button
-      {...props}
-      disabled={isDisabled}
-      aria-busy={loading || undefined}
-      className={className || ''}
-      {...bind}
-      onFocus={(e) => { if (e.target.matches(':focus-visible')) setFocused(true); props.onFocus?.(e) }}
-      onBlur={(e) => { setFocused(false); props.onBlur?.(e) }}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: s.gap,
-        borderRadius: s.borderRadius,
-        fontWeight: (variantStyle.fontWeight as number) || 500,
-        fontFamily: 'inherit',
-        cursor: isDisabled ? 'not-allowed' : 'pointer',
-        opacity: isDisabled ? 0.5 : 1,
-        transition: 'all 0.2s ease',
-        width: fullWidth ? '100%' : 'fit-content',
-        boxSizing: 'border-box',
-        lineHeight: 1,
-        height: s.height,
-        padding: compact ? COMPACT_PADDING[size] : s.padding,
-        fontSize: s.fontSize,
-        outline: focused ? '2px solid var(--brand-primary)' : 'none',
-        outlineOffset: focused ? 2 : 0,
-        ...variantStyle,
-        ...style
-      }}
-    >
-      {loading ? (
-        <span style={{
-          width: s.spinner,
-          height: s.spinner,
-          border: '2px solid currentColor',
-          borderTopColor: 'transparent',
-          borderRadius: 'var(--radius-full)',
-          animation: 'spin 1s linear infinite'
-        }} />
-      ) : icon && (
+  return {
+    style: {
+      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: s.gap,
+      borderRadius: s.borderRadius, fontWeight: variantStyle.fontWeight || 500, fontFamily: 'inherit',
+      cursor: isDisabled ? 'not-allowed' : 'pointer', opacity: isDisabled ? 0.5 : 1,
+      transition: 'background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease',
+      width: fullWidth ? '100%' : 'fit-content', boxSizing: 'border-box', lineHeight: 1,
+      height: s.height, padding: compact ? COMPACT_PADDING[dimension] : s.padding, fontSize: s.fontSize,
+      ...variantStyle,
+      ...(iconOnly && { width: s.height, height: s.height, padding: 0, flexShrink: 0, justifyContent: 'center' }),
+    } satisfies CSSProperties,
+    children: iconOnly && loading ? <>
+      {spinner}
+      <span style={{ position: 'absolute', width: 1, height: 1, clipPath: 'inset(50%)', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+        {[icon, children, rightIcon].map((node, slot) => {
+          if (!node || (isValidElement<HTMLAttributes<HTMLElement>>(node) && String(node.props['aria-hidden']) === 'true')) return null
+          return <span key={slot}>{node}</span>
+        })}
+      </span>
+    </> : <>
+      {loading && loadingPosition === 'start' ? spinner : icon && (
         <span style={{ display: 'flex', fontSize: s.iconSize }}>{icon}</span>
       )}
       {useGradientText ? (
         <span style={{
-          background: gradientBg,
+          background: gradientText,
           WebkitBackgroundClip: 'text',
           backgroundClip: 'text',
           WebkitTextFillColor: 'transparent',
@@ -266,120 +246,49 @@ export function Button({
           {children}
         </span>
       ) : children}
-      {rightIcon && (
+      {loading && loadingPosition === 'end' ? spinner : rightIcon && (
         <span style={{ display: 'flex', fontSize: s.iconSize }}>{rightIcon}</span>
       )}
-    </button>
-  )
+    </>,
+  }
 }
 
-// ============================================
-// ICON BUTTON
-// ============================================
-interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  icon: ReactNode
-  size?: ButtonSize
-  variant?: 'ghost' | 'subtle' | 'danger' | 'inverted'
-  tooltip?: string
-  loading?: boolean
-}
-
-export function IconButton({
-  icon,
-  size = 'md',
-  variant = 'ghost',
-  tooltip,
-  loading,
-  disabled,
-  className,
-  style,
-  ...props
-}: IconButtonProps) {
+export const ButtonSurface = forwardRef<HTMLButtonElement, SurfaceProps>(function ButtonSurface({
+  variant, tone, size, loading, loadingPosition, icon, rightIcon, fullWidth, compact, gradient, children, disabled,
+  render, style, ...props
+}, ref) {
   const { hovered, pressed, bind } = useInteractionState()
-
-  const sizeStyles: Record<ButtonSize, { width: string; height: string; fontSize: number; borderRadius: string }> = {
-    xs: { width: 'var(--size-xs)', height: 'var(--size-xs)', fontSize: 14, borderRadius: 'var(--radius-sm)' },
-    sm: { width: 'var(--size-sm)', height: 'var(--size-sm)', fontSize: 16, borderRadius: 'var(--radius-md)' },
-    md: { width: 'var(--size-md)', height: 'var(--size-md)', fontSize: 18, borderRadius: 'var(--radius-md)' },
-    lg: { width: 'var(--size-lg)', height: 'var(--size-lg)', fontSize: 20, borderRadius: 'var(--radius-md)' },
-    xl: { width: 'var(--size-xl)', height: 'var(--size-xl)', fontSize: 22, borderRadius: 'var(--radius-md)' }
-  }
-
-  const s = sizeStyles[size]
-
-  // Variant styles
-  const variantStyles: Record<string, { bg: string; bgHover: string; bgPress: string; color: string }> = {
-    ghost: {
-      bg: 'transparent',
-      bgHover: 'var(--bg-subtle)',
-      bgPress: 'var(--bg-hover)',
-      color: 'var(--text-muted)'
+  const interaction = composeInteractionBindings(bind, props)
+  const inactive = !!(disabled || loading)
+  const view = getButtonPresentation({ variant, tone, size, loading, loadingPosition, icon, rightIcon, fullWidth, compact, gradient, children },
+    { hovered, pressed, disabled: inactive })
+  const attributes: ButtonHTMLAttributes<HTMLButtonElement> & { 'data-forge-focus-control': string } = {
+    'data-forge-focus-control': '',
+    ...props, ...interaction, disabled: inactive, 'aria-busy': loading || props['aria-busy'],
+    onKeyDown: event => {
+      props.onKeyDown?.(event)
+      if (!inactive && !event.defaultPrevented && (event.key === 'Enter' || (event.key === ' ' && !event.currentTarget.matches('a[href]')))) bind.onMouseDown()
     },
-    subtle: {
-      bg: 'var(--bg-subtle)',
-      bgHover: 'var(--bg-hover)',
-      bgPress: 'var(--bg-active)',
-      color: 'var(--text-muted)'
+    onKeyUp: event => {
+      if (event.key === 'Enter' || event.key === ' ') bind.onMouseUp()
+      props.onKeyUp?.(event)
     },
-    danger: {
-      bg: 'transparent',
-      bgHover: `${COLORS.error}1a`,
-      bgPress: `${COLORS.error}30`,
-      color: COLORS.error
-    },
-    inverted: {
-      bg: 'rgba(255, 255, 255, 0.1)',
-      bgHover: 'rgba(255, 255, 255, 0.2)',
-      bgPress: 'rgba(255, 255, 255, 0.3)',
-      color: 'white'
-    }
+    style: { ...view.style, ...style }, children: view.children,
   }
+  return render ? <>{render(attributes)}</> : <button {...attributes} ref={ref} />
+})
 
-  const v = variantStyles[variant]
-  const isDisabled = disabled || loading
-
-  const button = (
-    <button
-      {...props}
-      disabled={isDisabled}
-      aria-busy={loading || undefined}
-      aria-label={props['aria-label'] || tooltip}
-      className={className || ''}
-      {...bind}
-      style={{
-        width: s.width,
-        height: s.height,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: isDisabled ? v.bg : pressed ? v.bgPress : hovered ? v.bgHover : v.bg,
-        border: 'none',
-        borderRadius: s.borderRadius,
-        color: v.color,
-        fontSize: s.fontSize,
-        cursor: isDisabled ? 'not-allowed' : 'pointer',
-        opacity: isDisabled ? 0.5 : 1,
-        transition: 'all 0.2s ease',
-        ...style
-      }}
-    >
-      {loading ? (
-        <span style={{
-          width: s.fontSize * 0.85,
-          height: s.fontSize * 0.85,
-          border: '2px solid currentColor',
-          borderTopColor: 'transparent',
-          borderRadius: '50%',
-          animation: 'spin 1s linear infinite'
-        }} />
-      ) : icon}
-    </button>
-  )
-
-  if (tooltip && !isDisabled) {
-    return <Tooltip content={tooltip}>{button}</Tooltip>
-  }
-
-  return button
+export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonProps | ButtonLinkProps>(function Button(props, ref) {
+  if (!('href' in props)) return <ButtonSurface {...props} ref={ref as Ref<HTMLButtonElement>} />
+  const { href, target, rel, download, hrefLang, referrerPolicy, ping, media, type, onClick, ...rest } = props
+  return <ButtonSurface {...rest as ButtonProps} render={({ disabled, ...attributes }) => <a
+    {...attributes as HTMLAttributes<HTMLAnchorElement>} ref={ref as Ref<HTMLAnchorElement>}
+    href={disabled ? undefined : href} target={target} rel={rel} download={download} hrefLang={hrefLang}
+    referrerPolicy={referrerPolicy} ping={ping} media={media} type={type}
+    role={disabled ? 'link' : props.role} aria-disabled={disabled || props['aria-disabled']}
+    tabIndex={disabled ? -1 : props.tabIndex} style={{ textDecoration: 'none', ...attributes.style }}
+    onClick={disabled ? event => { event.preventDefault(); event.stopPropagation() } : onClick} />} />
+}) as {
+  (props: ButtonLinkProps & React.RefAttributes<HTMLAnchorElement>): React.ReactElement
+  (props: ButtonProps & React.RefAttributes<HTMLButtonElement>): React.ReactElement
 }
-

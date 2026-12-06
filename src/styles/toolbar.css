@@ -1,0 +1,39 @@
+[data-slot="toolbar"] {
+  --toolbar-control: 34px;
+  --toolbar-icon: 18px;
+  display: inline-flex;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem;
+  padding: 3px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+[data-slot="toolbar"][data-size="sm"] { --toolbar-control: 28px; --toolbar-icon: 16px; }
+[data-slot="toolbar"][data-size="lg"] { --toolbar-control: 40px; --toolbar-icon: 20px; }
+[data-slot="toolbar"][data-variant="ghost"] { background: transparent; border-color: transparent; }
+[data-slot="toolbar"][data-variant="floating"] { border-radius: var(--radius-lg); box-shadow: var(--shadow-popover); }
+[data-slot="toolbar"][aria-orientation="vertical"] { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+[data-slot="toolbar"][aria-orientation="horizontal"][data-has-spacer] { width: 100%; }
+[data-slot="toolbar-icon"] { display: inline-flex; }
+[data-slot="toolbar-icon"] svg { width: var(--toolbar-icon); height: var(--toolbar-icon); }
+[data-slot="toolbar-spacer"] { flex: 1; }
+[data-slot="toolbar-separator"] { flex: none; background: var(--border-color); }
+[data-slot="toolbar-separator"][aria-orientation="vertical"] { width: 1px; height: calc(var(--toolbar-control) * .6); margin-inline: .125rem; }
+[data-slot="toolbar-separator"][aria-orientation="horizontal"] { height: 1px; align-self: stretch; margin: .125rem .375rem; }
+[data-slot="toolbar-group"] { display: inline-flex; align-items: center; gap: .125rem; background: var(--bg-tertiary); border-radius: var(--radius-sm); padding: 2px; }
+[data-slot="toolbar"][aria-orientation="vertical"] > [data-slot="toolbar-group"] { flex-direction: column; }
+
+[data-slot="toolbar"] [data-forge-toggle-group][data-toolbar-toggles] { --forge-group-item-height: var(--toolbar-control); }
+
+/* Filled selection remains visible against the toolbar surface after focus moves. */
+[data-forge-toggle-group][data-toolbar-managed] [data-slot="toggle-group-item"] {
+  --forge-group-item-selected: var(--text-primary);
+  --forge-group-item-selected-hover: color-mix(in srgb, var(--text-primary) 92%, var(--bg-primary));
+  --forge-group-selected-ink: var(--bg-primary);
+  --forge-group-selected-border: transparent;
+}

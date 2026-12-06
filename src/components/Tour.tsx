@@ -1,603 +1,248 @@
-import { useState, useEffect, useCallback, ReactNode } from 'react'
-import { Dismiss20Regular, ArrowLeft20Regular, ArrowRight20Regular } from '@fluentui/react-icons'
+import { useId, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
+import { Dismiss16Regular } from '@fluentui/react-icons'
+import { Button } from './Button'
+import { Card } from './Card'
+import { useOptionalDirection } from './Direction'
 import { Z_INDEX } from '../constants'
+import { ModalLayerContext, useModalLayer } from '../hooks/useModalLayer'
+import { useBrowserLayoutEffect } from '../hooks/useOverlayPosition'
+import { useReducedMotion } from '../hooks/useReducedMotion'
+import '../styles/tour.css'
 
-// ============================================
-// TYPES
-// ============================================
+export { useTour } from './useTour'
+
+type Side = 'top' | 'bottom' | 'left' | 'right'
 export interface TourStep {
-  target: string // CSS selector
+  /** A missing target displays the step in the center of the viewport. */
+  target?: string | HTMLElement | null | (() => HTMLElement | null)
   title: string
   content: ReactNode
-  placement?: 'top' | 'bottom' | 'left' | 'right' | 'auto'
+  placement?: Side | 'auto' | 'center'
   spotlightPadding?: number
   disableInteraction?: boolean
 }
 
-// ============================================
-// TOUR
-// ============================================
-interface TourProps {
-  steps: TourStep[]
+export interface TourProps {
+  steps: readonly TourStep[]
   open: boolean
   onClose: () => void
   onComplete?: () => void
+  /** @default 0 */
   startAt?: number
+  /** Controlled zero-based step index. */
+  current?: number
+  onChange?: (index: number) => void
+  /** @default true */
   showSkip?: boolean
+  /** @default 'Next' */
   nextLabel?: string
+  /** @default 'Previous' */
+  previousLabel?: string
+  /** @default 'Done' */
   doneLabel?: string
+  /** @default 'Skip' */
   skipLabel?: string
+  /** @default 'Close tour' */
+  closeLabel?: string
 }
 
-const TOOLTIP_WIDTH = 320
-const TOOLTIP_MARGIN = 16
-const TOOLTIP_OFFSET = 12
+type Labels = Pick<TourProps, 'showSkip' | 'nextLabel' | 'previousLabel' | 'doneLabel' | 'skipLabel' | 'closeLabel'>
 
-export function Tour({
-  steps,
-  open,
-  onClose,
-  onComplete,
-  startAt = 0,
-  showSkip = true,
-  nextLabel = 'Next',
-  doneLabel = 'Done',
-  skipLabel = 'Skip'
-}: TourProps) {
-  const [currentStep, setCurrentStep] = useState(startAt)
-  const [targetRect, setTargetRect] = useState<DOMRect | null>(null)
-  const [isVisible, setIsVisible] = useState(false)
-
-  const step = steps[currentStep]
-  const isFirst = currentStep === 0
-  const isLast = currentStep === steps.length - 1
-
-  const updateTargetRect = useCallback(() => {
-    if (!step) return
-    const element = document.querySelector(step.target)
-    if (element) {
-      const rect = element.getBoundingClientRect()
-      setTargetRect(rect)
-
-      // Scroll into view if needed
-      const isInViewport = rect.top >= 0 &&
-        rect.left >= 0 &&
-        rect.bottom <= window.innerHeight &&
-        rect.right <= window.innerWidth
-
-      if (!isInViewport) {
-        element.scrollIntoView({ behavior: 'smooth', block: 'center' })
-        setTimeout(() => {
-          setTargetRect(element.getBoundingClientRect())
-        }, 300)
-      }
-    }
-  }, [step])
-
-  useEffect(() => {
-    if (open) {
-      setIsVisible(true)
-      document.body.style.overflow = 'hidden'
-      updateTargetRect()
-
-      const handleResize = () => updateTargetRect()
-      window.addEventListener('resize', handleResize)
-      window.addEventListener('scroll', handleResize, true)
-
-      return () => {
-        window.removeEventListener('resize', handleResize)
-        window.removeEventListener('scroll', handleResize, true)
-      }
-    } else {
-      setIsVisible(false)
-      document.body.style.overflow = ''
-    }
-  }, [open, currentStep, updateTargetRect])
-
-  const handleNext = () => {
-    if (isLast) {
-      onComplete?.()
-      onClose()
-    } else {
-      setCurrentStep(prev => prev + 1)
-    }
-  }
-
-  const handlePrev = () => {
-    if (!isFirst) {
-      setCurrentStep(prev => prev - 1)
-    }
-  }
-
-  const handleSkip = () => {
-    onClose()
-  }
-
-  if (!open || !step || !targetRect) return null
-
-  const padding = step.spotlightPadding ?? 8
-  const spotlightRect = {
-    top: targetRect.top - padding,
-    left: targetRect.left - padding,
-    width: targetRect.width + padding * 2,
-    height: targetRect.height + padding * 2
-  }
-
-  // Calculate best placement
-  const tooltipPosition = calculateTooltipPosition(spotlightRect, step.placement || 'auto')
-
-  return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: Z_INDEX.tour,
-        opacity: isVisible ? 1 : 0,
-        transition: 'opacity 0.2s ease'
-      }}
-    >
-      {/* Overlay with spotlight cutout */}
-      <svg
-        style={{
-          position: 'absolute',
-          inset: 0,
-          width: '100%',
-          height: '100%'
-        }}
-      >
-        <defs>
-          <mask id="tour-mask">
-            <rect x="0" y="0" width="100%" height="100%" fill="white" />
-            <rect
-              x={spotlightRect.left}
-              y={spotlightRect.top}
-              width={spotlightRect.width}
-              height={spotlightRect.height}
-              rx="8"
-              fill="black"
-            />
-          </mask>
-        </defs>
-        <rect
-          x="0"
-          y="0"
-          width="100%"
-          height="100%"
-          fill="rgba(0, 0, 0, 0.75)"
-          mask="url(#tour-mask)"
-        />
-      </svg>
-
-      {/* Spotlight border */}
-      <div
-        style={{
-          position: 'absolute',
-          top: spotlightRect.top,
-          left: spotlightRect.left,
-          width: spotlightRect.width,
-          height: spotlightRect.height,
-          borderRadius: 'var(--radius-md)',
-          boxShadow: '0 0 0 2px var(--brand-primary), 0 0 0 6px rgba(163, 91, 255, 0.2)',
-          pointerEvents: step.disableInteraction ? 'auto' : 'none'
-        }}
-      />
-
-      {/* Tooltip */}
-      <div
-        style={{
-          position: 'absolute',
-          ...tooltipPosition,
-          width: TOOLTIP_WIDTH,
-          backgroundColor: 'var(--bg-secondary)',
-          borderRadius: 'var(--radius-lg)',
-          boxShadow: 'var(--shadow-popover)',
-          overflow: 'hidden'
-        }}
-      >
-        {/* Header */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '1rem 1rem 0.75rem'
-        }}>
-          <h3 style={{
-            margin: 0,
-            fontSize: '1rem',
-            fontWeight: 600,
-            color: 'var(--text-primary)'
-          }}>
-            {step.title}
-          </h3>
-          <button
-            onClick={handleSkip}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: 28,
-              height: 28,
-              border: 'none',
-              borderRadius: 'var(--radius-sm)',
-              backgroundColor: 'transparent',
-              color: 'var(--text-muted)',
-              cursor: 'pointer'
-            }}
-            className="interactive-icon"
-          >
-            <Dismiss20Regular style={{ fontSize: 18 }} />
-          </button>
-        </div>
-
-        {/* Content */}
-        <div style={{
-          padding: '0 1rem 1rem',
-          fontSize: '0.875rem',
-          color: 'var(--text-secondary)',
-          lineHeight: 1.5
-        }}>
-          {step.content}
-        </div>
-
-        {/* Footer */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '1rem',
-          borderTop: '1px solid var(--border-subtle)'
-        }}>
-          {/* Progress dots */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            {steps.length > 1 && steps.map((_, index) => (
-              <button
-                key={index}
-                onClick={() => setCurrentStep(index)}
-                style={{
-                  width: index === currentStep ? 16 : 6,
-                  height: 6,
-                  borderRadius: 'var(--radius-xs)',
-                  border: 'none',
-                  backgroundColor: index === currentStep ? 'var(--brand-primary)' : 'var(--border-color)',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                  padding: 0
-                }}
-              />
-            ))}
-          </div>
-
-          {/* Navigation buttons */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            {showSkip && !isLast && (
-              <button
-                onClick={handleSkip}
-                style={{
-                  padding: '0.5rem 0.75rem',
-                  border: 'none',
-                  borderRadius: 'var(--radius-sm)',
-                  backgroundColor: 'transparent',
-                  color: 'var(--text-muted)',
-                  fontSize: '0.8125rem',
-                  cursor: 'pointer'
-                }}
-              >
-                {skipLabel}
-              </button>
-            )}
-            {!isFirst && (
-              <button
-                onClick={handlePrev}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: 32,
-                  height: 32,
-                  border: 'none',
-                  borderRadius: 'var(--radius-sm)',
-                  backgroundColor: 'var(--bg-tertiary)',
-                  color: 'var(--text-primary)',
-                  cursor: 'pointer'
-                }}
-              >
-                <ArrowLeft20Regular style={{ fontSize: 16 }} />
-              </button>
-            )}
-            <button
-              onClick={handleNext}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.25rem',
-                padding: '0.5rem 1rem',
-                border: 'none',
-                borderRadius: 'var(--radius-sm)',
-                backgroundColor: 'var(--brand-primary)',
-                color: 'white',
-                fontSize: '0.8125rem',
-                fontWeight: 500,
-                cursor: 'pointer'
-              }}
-            >
-              {isLast ? doneLabel : nextLabel}
-              {!isLast && <ArrowRight20Regular style={{ fontSize: 16 }} />}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function calculateTooltipPosition(
-  spotlight: { top: number; left: number; width: number; height: number },
-  preferredPlacement: 'top' | 'bottom' | 'left' | 'right' | 'auto'
-): React.CSSProperties {
-  const viewportWidth = window.innerWidth
-  const viewportHeight = window.innerHeight
-  const estimatedTooltipHeight = 220
-
-  // Calculate available space in each direction
-  const spaceTop = spotlight.top - TOOLTIP_MARGIN
-  const spaceBottom = viewportHeight - (spotlight.top + spotlight.height) - TOOLTIP_MARGIN
-  const spaceLeft = spotlight.left - TOOLTIP_MARGIN
-  const spaceRight = viewportWidth - (spotlight.left + spotlight.width) - TOOLTIP_MARGIN
-
-  // Determine best placement
-  let placement = preferredPlacement
-  if (placement === 'auto') {
-    // Prefer bottom, then top, then right, then left
-    if (spaceBottom >= estimatedTooltipHeight) {
-      placement = 'bottom'
-    } else if (spaceTop >= estimatedTooltipHeight) {
-      placement = 'top'
-    } else if (spaceRight >= TOOLTIP_WIDTH + TOOLTIP_MARGIN) {
-      placement = 'right'
-    } else if (spaceLeft >= TOOLTIP_WIDTH + TOOLTIP_MARGIN) {
-      placement = 'left'
-    } else {
-      // Not enough space anywhere - pick the direction with most space
-      const maxSpace = Math.max(spaceBottom, spaceTop, spaceRight, spaceLeft)
-      if (maxSpace === spaceBottom) placement = 'bottom'
-      else if (maxSpace === spaceTop) placement = 'top'
-      else if (maxSpace === spaceRight) placement = 'right'
-      else placement = 'left'
-    }
-  }
-
-  // Calculate initial position based on placement
-  let top: number
-  let left: number
-
-  switch (placement) {
-    case 'top':
-      top = spotlight.top - estimatedTooltipHeight - TOOLTIP_OFFSET
-      left = spotlight.left + spotlight.width / 2 - TOOLTIP_WIDTH / 2
-      break
-    case 'bottom':
-      top = spotlight.top + spotlight.height + TOOLTIP_OFFSET
-      left = spotlight.left + spotlight.width / 2 - TOOLTIP_WIDTH / 2
-      break
-    case 'left':
-      top = spotlight.top + spotlight.height / 2 - estimatedTooltipHeight / 2
-      left = spotlight.left - TOOLTIP_WIDTH - TOOLTIP_OFFSET
-      break
-    case 'right':
-      top = spotlight.top + spotlight.height / 2 - estimatedTooltipHeight / 2
-      left = spotlight.left + spotlight.width + TOOLTIP_OFFSET
-      break
-  }
-
-  // Clamp to viewport bounds - always stay visible
-  left = Math.max(TOOLTIP_MARGIN, Math.min(left, viewportWidth - TOOLTIP_WIDTH - TOOLTIP_MARGIN))
-  top = Math.max(TOOLTIP_MARGIN, Math.min(top, viewportHeight - estimatedTooltipHeight - TOOLTIP_MARGIN))
-
-  return { top, left }
-}
-
-// ============================================
-// TOUR TOOLTIP STATIC (for documentation/preview)
-// ============================================
-interface TourTooltipStaticProps {
+export interface TourTooltipStaticProps extends Labels {
   title: string
   content: ReactNode
   currentStep?: number
   totalSteps?: number
-  nextLabel?: string
-  skipLabel?: string
-  doneLabel?: string
-  showSkip?: boolean
   isLast?: boolean
   isFirst?: boolean
 }
 
-export function TourTooltipStatic({
-  title,
-  content,
-  currentStep = 0,
-  totalSteps = 3,
-  nextLabel = 'Next',
-  skipLabel = 'Skip',
-  doneLabel = 'Done',
-  showSkip = true,
-  isLast = false,
-  isFirst = true
-}: TourTooltipStaticProps) {
-  return (
-    <div
-      style={{
-        width: 320,
-        backgroundColor: 'var(--bg-secondary)',
-        borderRadius: 'var(--radius-lg)',
-        boxShadow: 'var(--shadow-modal)',
-        overflow: 'hidden'
-      }}
-    >
-      {/* Header */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '1rem 1rem 0.75rem'
-      }}>
-        <h3 style={{
-          margin: 0,
-          fontSize: '1rem',
-          fontWeight: 600,
-          color: 'var(--text-primary)'
-        }}>
-          {title}
-        </h3>
-        <button
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: 28,
-            height: 28,
-            border: 'none',
-            borderRadius: 'var(--radius-sm)',
-            backgroundColor: 'transparent',
-            color: 'var(--text-muted)',
-            cursor: 'pointer'
-          }}
-          className="interactive-icon"
-        >
-          <Dismiss20Regular style={{ fontSize: 18 }} />
-        </button>
-      </div>
-
-      {/* Content */}
-      <div style={{
-        padding: '0 1rem 1rem',
-        fontSize: '0.875rem',
-        color: 'var(--text-secondary)',
-        lineHeight: 1.5
-      }}>
-        {content}
-      </div>
-
-      {/* Footer */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '1rem',
-        borderTop: '1px solid var(--border-subtle)'
-      }}>
-        {/* Progress dots */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          {totalSteps > 1 && Array.from({ length: totalSteps }).map((_, index) => (
-            <div
-              key={index}
-              style={{
-                width: index === currentStep ? 16 : 6,
-                height: 6,
-                borderRadius: 'var(--radius-xs)',
-                backgroundColor: index === currentStep ? 'var(--brand-primary)' : 'var(--border-color)',
-                transition: 'all 0.15s ease'
-              }}
-            />
-          ))}
-        </div>
-
-        {/* Navigation buttons */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          {showSkip && !isLast && (
-            <button
-              style={{
-                padding: '0.5rem 0.75rem',
-                border: 'none',
-                borderRadius: 'var(--radius-sm)',
-                backgroundColor: 'transparent',
-                color: 'var(--text-muted)',
-                fontSize: '0.8125rem',
-                cursor: 'pointer'
-              }}
-            >
-              {skipLabel}
-            </button>
-          )}
-          {!isFirst && (
-            <button
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                width: 32,
-                height: 32,
-                border: 'none',
-                borderRadius: 'var(--radius-sm)',
-                backgroundColor: 'var(--bg-tertiary)',
-                color: 'var(--text-primary)',
-                cursor: 'pointer'
-              }}
-            >
-              <ArrowLeft20Regular style={{ fontSize: 16 }} />
-            </button>
-          )}
-          <button
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.25rem',
-              padding: '0.5rem 1rem',
-              border: 'none',
-              borderRadius: 'var(--radius-sm)',
-              backgroundColor: 'var(--brand-primary)',
-              color: 'white',
-              fontSize: '0.8125rem',
-              fontWeight: 500,
-              cursor: 'pointer'
-            }}
-          >
-            {isLast ? doneLabel : nextLabel}
-            {!isLast && <ArrowRight20Regular style={{ fontSize: 16 }} />}
-          </button>
-        </div>
-      </div>
-    </div>
-  )
+interface TourCardProps extends TourTooltipStaticProps {
+  titleId?: string
+  descriptionId?: string
+  onNext?: () => void
+  onPrevious?: () => void
+  onDismiss?: () => void
+  onStep?: (index: number) => void
 }
 
-// ============================================
-// TOUR HOOK
-// ============================================
-export function useTour(key: string) {
-  const [open, setOpen] = useState(false)
-  const [hasCompleted, setHasCompleted] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return localStorage.getItem(`tour-${key}`) === 'completed'
-    }
-    return false
-  })
+function TourCard({
+  title, content, currentStep = 0, totalSteps = 3, isFirst = currentStep === 0,
+  isLast = currentStep === totalSteps - 1, titleId, descriptionId, showSkip = true,
+  nextLabel = 'Next', previousLabel = 'Previous', doneLabel = 'Done', skipLabel = 'Skip', closeLabel = 'Close tour',
+  onNext, onPrevious, onDismiss, onStep,
+}: TourCardProps) {
+  const footerDismiss = showSkip && !isLast
+  return <Card variant="raised" padding="none" data-slot="tour-card" style={{ width: '100%' }}>
+    <div data-slot="tour-header">
+      <div>
+        <span data-slot="tour-counter">Step {currentStep + 1} of {totalSteps}</span>
+        <h3 id={titleId}>{title}</h3>
+      </div>
+      {!footerDismiss && <Button type="button" variant="ghost" size="icon-sm" aria-label={closeLabel}
+        disabled={!onDismiss} onClick={onDismiss}><Dismiss16Regular aria-hidden="true" /></Button>}
+    </div>
+    <div id={descriptionId} data-slot="tour-description">{content}</div>
+    {totalSteps > 1 && <div data-slot="tour-progress" role="group" aria-label="Tour progress">
+      {Array.from({ length: totalSteps }, (_, index) => <button key={index} type="button"
+        aria-label={`Go to step ${index + 1}`} aria-current={index === currentStep ? 'step' : undefined}
+        disabled={!onStep} onClick={() => onStep?.(index)}><span /></button>)}
+    </div>}
+    <div data-slot="tour-footer">
+      {footerDismiss && <Button type="button" size="sm" compact variant="secondary" disabled={!onDismiss} onClick={onDismiss}>{skipLabel}</Button>}
+      {!isFirst && <Button type="button" size="sm" compact variant="secondary" disabled={!onPrevious} onClick={onPrevious}>{previousLabel}</Button>}
+      <Button type="button" size="sm" compact variant="primary" disabled={!onNext} onClick={onNext}>{isLast ? doneLabel : nextLabel}</Button>
+    </div>
+  </Card>
+}
 
-  const start = useCallback(() => {
-    setOpen(true)
-  }, [])
+export function TourTooltipStatic(props: TourTooltipStaticProps) {
+  return <div data-slot="tour-sample"><TourCard {...props} /></div>
+}
 
-  const close = useCallback(() => {
-    setOpen(false)
-  }, [])
-
-  const complete = useCallback(() => {
-    setHasCompleted(true)
-    localStorage.setItem(`tour-${key}`, 'completed')
-    close()
-  }, [key, close])
-
-  const reset = useCallback(() => {
-    setHasCompleted(false)
-    localStorage.removeItem(`tour-${key}`)
-  }, [key])
-
-  return {
-    open,
-    hasCompleted,
-    start,
-    close,
-    complete,
-    reset
+function resolveTarget(target: TourStep['target']) {
+  if (typeof target === 'function') return target()
+  if (typeof target !== 'string') return target ?? null
+  try {
+    return document.querySelector<HTMLElement>(target)
+  } catch {
+    // Invalid selectors use the same centered fallback as an unavailable element.
+    return null
   }
+}
+
+type Bounds = { top: number; left: number; width: number; height: number }
+const sides: Side[] = ['bottom', 'top', 'right', 'left']
+const opposite: Record<Side, Side> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' }
+const gap = 12
+const margin = 12
+const clamp = (value: number, lower: number, upper: number) => Math.max(lower, Math.min(upper, value))
+
+function placeCard(spot: Bounds | null, preferred: TourStep['placement'], card: DOMRect, width: number, height: number) {
+  if (!spot || preferred === 'center') return { top: (height - card.height) / 2, left: (width - card.width) / 2, side: 'center' }
+  const right = spot.left + spot.width
+  const bottom = spot.top + spot.height
+  const room = {
+    bottom: height - bottom - card.height,
+    top: spot.top - card.height,
+    right: width - right - card.width,
+    left: spot.left - card.width,
+  }
+  const choices = !preferred || preferred === 'auto' ? sides : [preferred, opposite[preferred], ...sides]
+  const side = choices.find(candidate => room[candidate] >= gap + margin)
+    ?? choices.reduce((best, candidate) => room[candidate] > room[best] ? candidate : best)
+  const left = side === 'left' ? spot.left - gap - card.width : side === 'right' ? right + gap : spot.left + (spot.width - card.width) / 2
+  const top = side === 'top' ? spot.top - gap - card.height : side === 'bottom' ? bottom + gap : spot.top + (spot.height - card.height) / 2
+  return { side, left: clamp(left, margin, width - margin - card.width), top: clamp(top, margin, height - margin - card.height) }
+}
+
+function useTourGeometry(step: TourStep, index: number, cardRef: RefObject<HTMLDivElement>) {
+  const reduced = useReducedMotion()
+  const revealed = useRef<{ index: number; element: HTMLElement }>()
+  const [geometry, setGeometry] = useState<{
+    target: HTMLElement | null; spot: Bounds | null; position: ReturnType<typeof placeCard>
+  }>()
+  useBrowserLayoutEffect(() => {
+    const card = cardRef.current
+    if (!card) return
+    let tracked: HTMLElement | null = null
+    let frame = 0
+    const resize = new ResizeObserver(schedule)
+    function update() {
+      if (!card) return
+      const resolved = resolveTarget(step.target)
+      const target = resolved?.isConnected && resolved.getClientRects().length ? resolved : null
+      if (tracked !== target) {
+        if (tracked) resize.unobserve(tracked)
+        if (target) resize.observe(target)
+        tracked = target
+      }
+      if (target && (revealed.current?.index !== index || revealed.current.element !== target)) {
+        revealed.current = { index, element: target }
+        target.scrollIntoView({ behavior: reduced ? 'instant' : 'smooth', block: 'nearest', inline: 'nearest' })
+      }
+      const rect = target?.getBoundingClientRect()
+      const padding = Math.max(0, step.spotlightPadding ?? 8)
+      const spot = rect ? { top: rect.top - padding, left: rect.left - padding, width: rect.width + padding * 2, height: rect.height + padding * 2 } : null
+      const position = placeCard(spot, step.placement, card.getBoundingClientRect(), document.documentElement.clientWidth, document.documentElement.clientHeight)
+      setGeometry(old => old && old.target === target && old.spot?.left === spot?.left && old.spot?.top === spot?.top &&
+        old.spot?.width === spot?.width && old.spot?.height === spot?.height && old.position.side === position.side &&
+        old.position.top === position.top && old.position.left === position.left ? old : { target, spot, position })
+    }
+    function schedule() {
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; update() })
+    }
+    update()
+    resize.observe(card)
+    const changes = new MutationObserver(schedule)
+    changes.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style', 'id', 'hidden'] })
+    window.addEventListener('resize', schedule)
+    window.addEventListener('scroll', schedule, true)
+    return () => {
+      cancelAnimationFrame(frame)
+      resize.disconnect()
+      changes.disconnect()
+      window.removeEventListener('resize', schedule)
+      window.removeEventListener('scroll', schedule, true)
+    }
+  }, [step.target, step.placement, step.spotlightPadding, index, cardRef, reduced])
+  return geometry
+}
+
+export function Tour(props: TourProps) {
+  if (!props.open || !props.steps.length || typeof document === 'undefined') return null
+  return createPortal(<ActiveTour {...props} />, document.body)
+}
+
+function ActiveTour({ steps, onClose, onComplete, startAt = 0, current, onChange, ...labels }: TourProps) {
+  const [local, setLocal] = useState(startAt)
+  const requested = current ?? local
+  const index = clamp(Number.isFinite(requested) ? Math.trunc(requested) : 0, 0, steps.length - 1)
+  const step = steps[index]
+  const cardRef = useRef<HTMLDivElement>(null)
+  const geometry = useTourGeometry(step, index, cardRef)
+  const external = !step.disableInteraction ? geometry?.target : null
+  const layer = useModalLayer({ open: true, onClose, initialFocus: cardRef, external, panelZIndex: Z_INDEX.tour }, cardRef)
+  const direction = useOptionalDirection()
+  const titleId = useId()
+  const descriptionId = useId()
+
+  function go(next: number) {
+    if (next === index) return
+    if (current === undefined) setLocal(next)
+    onChange?.(next)
+  }
+  function next() {
+    if (index < steps.length - 1) go(index + 1)
+    else { onComplete?.(); onClose() }
+  }
+  useBrowserLayoutEffect(() => { cardRef.current?.focus({ preventScroll: true }) }, [index])
+
+  const spot = geometry?.spot
+  const position = geometry?.position
+  const shield: CSSProperties = spot
+    ? { top: spot.top, left: spot.left, width: spot.width, height: spot.height }
+    : { inset: 0 }
+  // Only the target itself accepts pointer input, including when its parent is clickable.
+  const padding = Math.max(0, step.spotlightPadding ?? 8)
+  let mask = `M0 0 H${window.innerWidth} V${window.innerHeight} H0 Z`
+  if (external && spot) {
+    mask += ` M${spot.left + padding} ${spot.top + padding} h${spot.width - padding * 2} v${spot.height - padding * 2} H${spot.left + padding} Z`
+  }
+  return <ModalLayerContext.Provider value={layer.id}>
+    <div ref={layer.boundaryRef} data-slot="tour" dir={direction} style={{ zIndex: `calc(${Z_INDEX.tour} + var(--forge-modal-layer-offset, 0))` }}>
+      <div data-slot="tour-spotlight" aria-hidden="true" data-target={spot ? '' : undefined} style={shield} />
+      <svg data-slot="tour-shield" aria-hidden="true" focusable="false" width="100%" height="100%">
+        <path d={mask} fill="transparent" fillRule="evenodd" pointerEvents="fill" />
+      </svg>
+      <div ref={layer.attachDialog} data-slot="tour-panel" role="dialog" aria-modal={external ? undefined : true} tabIndex={-1}
+        aria-labelledby={titleId} aria-describedby={descriptionId} data-side={position?.side}
+        style={{ top: position?.top ?? '50%', left: position?.left ?? '50%' }}>
+        <TourCard {...labels} title={step.title} content={step.content} titleId={titleId} descriptionId={descriptionId}
+          currentStep={index} totalSteps={steps.length} onNext={next} onPrevious={() => go(index - 1)}
+          onDismiss={onClose} onStep={go} />
+      </div>
+    </div>
+  </ModalLayerContext.Provider>
 }

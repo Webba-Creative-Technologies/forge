@@ -1,22 +1,28 @@
-import { useRef, useCallback, type RefObject } from 'react'
+import { useRef, useCallback, useEffect, type RefObject } from 'react'
 import { DURATIONS, EASINGS } from '../tokens'
 import type { DurationKey, EasingKey } from '../tokens'
 import type { MotionProperties } from '../Motion'
+import { useReducedMotion } from '../../hooks/useReducedMotion'
 
-// ============================================
 // TYPES
-// ============================================
 
 export interface AnimateOptions {
+  /** Duration token or milliseconds. Defaults to fast (150 ms). */
   duration?: DurationKey | number
+  /** Easing token or CSS easing string. Defaults to standard. */
   easing?: EasingKey | string
+  /** Delay in milliseconds. Defaults to zero. */
   delay?: number
 }
 
 export interface AnimationControls {
+  /** Pause currently running animations. */
   pause: () => void
+  /** Resume paused animations without replaying completed steps. */
   resume: () => void
+  /** Cancel playback and discard this run's animation effects. */
   cancel: () => void
+  /** Resolves after playback and rejects with AbortError on active cancellation. */
   finished: Promise<void>
 }
 
@@ -37,9 +43,7 @@ interface AnimateFunction {
   (sequence: SequenceItem[]): AnimationControls
 }
 
-// ============================================
 // HELPERS
-// ============================================
 
 function resolveDurationMs(value: DurationKey | number | undefined): number {
   if (value === undefined) return DURATIONS.fast
@@ -79,20 +83,21 @@ function buildKeyframes(props: MotionProperties): Keyframe[] {
     if (Array.isArray(v) && v.length > steps) steps = v.length
   }
 
-  // Web Animations API needs at least 2 keyframes (from → to).
-  // When all values are scalars (steps === 1), prepend an identity keyframe.
-  const needsIdentityStart = steps === 1
-  const totalSteps = needsIdentityStart ? 2 : steps
+  // An empty start keyframe lets WAAPI interpolate from the underlying style.
+  const needsImplicitStart = steps === 1
+  const totalSteps = needsImplicitStart ? 2 : steps
 
   const keyframes: Keyframe[] = []
   for (let i = 0; i < totalSteps; i++) {
-    const valueIndex = needsIdentityStart ? Math.max(0, i - 1) : i
-    const isIdentity = needsIdentityStart && i === 0
+    if (needsImplicitStart && i === 0) {
+      keyframes.push({})
+      continue
+    }
+    const valueIndex = needsImplicitStart ? 0 : i
     const kf: Keyframe = {}
 
     // Build transform string for this step
     const pick = (key: keyof MotionProperties, fallback?: number) => {
-      if (isIdentity) return fallback
       const v = props[key]
       if (v === undefined) return fallback
       if (Array.isArray(v)) return v[Math.min(valueIndex, v.length - 1)] as number
@@ -123,11 +128,13 @@ function buildKeyframes(props: MotionProperties): Keyframe[] {
     // Direct CSS properties
     for (const dk of directKeys) {
       const v = props[dk as keyof MotionProperties]
-      if (v === undefined || isIdentity) continue
+      if (v === undefined) continue
       const resolved = Array.isArray(v)
         ? v[Math.min(valueIndex, v.length - 1)]
         : v
-      ;(kf as Record<string, unknown>)[dk] = resolved
+      ;(kf as Record<string, unknown>)[dk] = dk === 'borderRadius' && typeof resolved === 'number'
+        ? `${resolved}px`
+        : resolved
     }
 
     keyframes.push(kf)
@@ -159,25 +166,86 @@ function resolveElements(
 
 function noop() {}
 
+function pauseRunning(animations: Animation[]) {
+  animations.forEach(animation => {
+    if (animation.playState === 'running') animation.pause()
+  })
+}
+
+function resumePaused(animations: Animation[]) {
+  animations.forEach(animation => {
+    if (animation.playState === 'paused') animation.play()
+  })
+}
+
 function createControls(animations: Animation[]): AnimationControls {
   const finished = animations.length > 0
     ? Promise.all(animations.map((a) => a.finished)).then(noop)
     : Promise.resolve()
+  void finished.catch(noop)
 
   return {
-    pause: () => animations.forEach((a) => a.pause()),
-    resume: () => animations.forEach((a) => a.play()),
+    pause: () => pauseRunning(animations),
+    resume: () => resumePaused(animations),
     cancel: () => animations.forEach((a) => a.cancel()),
     finished,
   }
 }
 
-// ============================================
 // HOOK
-// ============================================
 
-export function useAnimate(): [RefObject<HTMLElement | null>, AnimateFunction] {
-  const scope = useRef<HTMLElement | null>(null)
+/**
+ * Start a scoped manual animation or an ordered animation sequence. Use the
+ * returned controls to pause animation playback, resume it, or cancel it.
+ * String targets search the scope. Explicit elements and refs are used as supplied.
+ * Tuple steps run sequentially, with each step animating its matched elements together.
+ */
+export function useAnimate<T extends HTMLElement = HTMLElement>(): [RefObject<T | null>, AnimateFunction] {
+  const scope = useRef<T | null>(null)
+  const reduced = useReducedMotion()
+  const policy = useRef(reduced)
+  const owned = useRef(new Set<Animation>())
+  const activeSequences = useRef(new Set<() => void>())
+
+  useEffect(() => {
+    policy.current = reduced
+    if (reduced) {
+      owned.current.forEach(animation => {
+        if (animation.playState !== 'idle' && animation.playState !== 'finished') animation.finish()
+      })
+    }
+  }, [reduced])
+
+  useEffect(() => {
+    const animations = owned.current
+    const sequences = activeSequences.current
+    return () => {
+      sequences.forEach(cancel => cancel())
+      sequences.clear()
+      animations.forEach(animation => animation.cancel())
+      animations.clear()
+    }
+  }, [])
+
+  const start = useCallback((elements: Element[], props: MotionProperties, options?: AnimateOptions) => {
+    const keyframes = buildKeyframes(props)
+    return elements.map(element => {
+      const animation = element.animate(keyframes, {
+        duration: policy.current ? 0 : resolveDurationMs(options?.duration),
+        easing: resolveEasingStr(options?.easing),
+        delay: policy.current ? 0 : options?.delay ?? 0,
+        fill: 'forwards',
+      })
+      const animations = owned.current
+      animations.add(animation)
+      const remove = () => { animations.delete(animation) }
+      animation.addEventListener('cancel', remove, { once: true })
+      animation.addEventListener('remove', remove, { once: true })
+      void animation.finished.catch(remove)
+      if (policy.current) animation.finish()
+      return animation
+    })
+  }, [])
 
   const animate = useCallback(
     (
@@ -193,40 +261,34 @@ export function useAnimate(): [RefObject<HTMLElement | null>, AnimateFunction] {
       ) {
         const sequence = targetOrSequence as SequenceItem[]
         const allAnimations: Animation[] = []
+        let currentAnimations: Animation[] = []
         let aborted = false
+        const cancel = () => {
+          aborted = true
+          allAnimations.forEach(animation => animation.cancel())
+        }
 
         const finished = (async () => {
           for (const [seqTarget, seqProps, seqOpts] of sequence) {
-            if (aborted) break
+            if (aborted) throw new DOMException('Animation canceled', 'AbortError')
             const elements = resolveElements(seqTarget, scope.current)
-            const kf = buildKeyframes(seqProps)
-            const dur = resolveDurationMs(seqOpts?.duration)
-            const ease = resolveEasingStr(seqOpts?.easing)
-            const delay = seqOpts?.delay ?? 0
-
-            const stepAnims = elements.map((el) =>
-              el.animate(kf, {
-                duration: dur,
-                easing: ease,
-                delay,
-                fill: 'forwards',
-              }),
-            )
-            allAnimations.push(...stepAnims)
+            currentAnimations = start(elements, seqProps, seqOpts)
+            allAnimations.push(...currentAnimations)
             // Wait for this step to finish before proceeding
-            if (stepAnims.length > 0) {
-              await Promise.all(stepAnims.map((a) => a.finished))
+            if (currentAnimations.length > 0) {
+              await Promise.all(currentAnimations.map((a) => a.finished))
             }
           }
         })()
+        const sequences = activeSequences.current
+        sequences.add(cancel)
+        const remove = () => { sequences.delete(cancel) }
+        void finished.then(remove, remove)
 
         return {
-          pause: () => allAnimations.forEach((a) => a.pause()),
-          resume: () => allAnimations.forEach((a) => a.play()),
-          cancel: () => {
-            aborted = true
-            allAnimations.forEach((a) => a.cancel())
-          },
+          pause: () => pauseRunning(currentAnimations),
+          resume: () => resumePaused(currentAnimations),
+          cancel,
           finished,
         }
       }
@@ -238,23 +300,9 @@ export function useAnimate(): [RefObject<HTMLElement | null>, AnimateFunction] {
         return { pause: noop, resume: noop, cancel: noop, finished: Promise.resolve() }
       }
 
-      const kf = buildKeyframes(props)
-      const dur = resolveDurationMs(options?.duration)
-      const ease = resolveEasingStr(options?.easing)
-      const delay = options?.delay ?? 0
-
-      const animations = elements.map((el) =>
-        el.animate(kf, {
-          duration: dur,
-          easing: ease,
-          delay,
-          fill: 'forwards',
-        }),
-      )
-
-      return createControls(animations)
+      return createControls(start(elements, props, options))
     },
-    [],
+    [start],
   )
 
   return [scope, animate as AnimateFunction]

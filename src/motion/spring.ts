@@ -1,6 +1,4 @@
-// ============================================
 // FORGE MOTION -- SPRING SOLVER
-// ============================================
 // Tiny zero-dependency spring integrator. Runs a semi-implicit Euler loop
 // on rAF and drives a scalar `value` from `from` -> `to` using stiffness /
 // damping / mass. Components and hooks compose this solver to build richer
@@ -8,37 +6,11 @@
 //
 // Design notes:
 // - Scalar only for `spring()`. Use `springMulti()` for multi-dimensional.
-// - Integration timestep is auto-detected from display refresh rate.
+// - Bounded frame deltas and substeps keep the integrator stable.
 // - Stops when velocity and displacement are both below `precision`.
 
 import type { SpringConfig, SpringKey } from './tokens'
 import { SPRINGS } from './tokens'
-
-// ---------------------------------------------------------------------------
-// Adaptive timestep: detect display refresh rate at module load
-// ---------------------------------------------------------------------------
-let detectedDt = 1 / 60
-
-function detectRefreshRate() {
-  if (typeof requestAnimationFrame === 'undefined') return
-  let last = 0
-  const samples: number[] = []
-  const detect = (now: number) => {
-    if (last > 0) {
-      samples.push((now - last) / 1000)
-      if (samples.length >= 10) {
-        const avg = samples.reduce((a, b) => a + b) / samples.length
-        detectedDt = Math.max(1 / 240, Math.min(1 / 30, avg))
-        return
-      }
-    }
-    last = now
-    requestAnimationFrame(detect)
-  }
-  requestAnimationFrame(detect)
-}
-
-detectRefreshRate()
 
 // ---------------------------------------------------------------------------
 // Types
@@ -52,42 +24,82 @@ export interface SpringState {
 export interface SpringHandle {
   /** Stop the animation immediately. Idempotent. */
   stop: () => void
-  /** Swap the target while the animation is running. */
+  /** Redirect from the current state, resuming a stopped or settled spring. */
   setTarget: (to: number) => void
   /** Read the current state synchronously. */
   state: () => SpringState
 }
 
 export interface SpringOptions extends Partial<SpringConfig> {
-  /** Initial value (defaults to 0). */
-  from?: number
-  /** Initial velocity (defaults to 0). */
-  velocity?: number
   /** Initial velocity. Useful for continuing momentum from drag. */
   initialVelocity?: number
   /** Called on every frame with the current value. */
   onUpdate: (value: number, velocity: number) => void
   /** Called once when the solver settles. */
   onComplete?: () => void
-  /** Early-return when already at rest within this threshold. Default 0.01. */
+  /** Displacement and velocity threshold for settling. Defaults to 0.01. */
   precision?: number
 }
 
 export interface SpringMultiHandle {
   /** Stop the animation immediately. Idempotent. */
   stop: () => void
-  /** Redirect all dimensions at once. */
+  /** Redirect named dimensions, preserving omitted targets and current velocities. */
   setTarget: (to: Record<string, number>) => void
   /** Read the current state of every dimension synchronously. */
   state: () => Record<string, { value: number; velocity: number }>
 }
 
 const DEFAULT_PRECISION = 0.01
+const DEFAULT_DELTA = 1 / 60
+const MAX_DELTA = 1 / 30
+const MAX_SUBSTEPS = 128
+
+function finiteOr(value: number | undefined, fallback: number): number {
+  return value !== undefined && Number.isFinite(value) ? value : fallback
+}
+
+function resolveSolver(options: Partial<SpringConfig>) {
+  const stiffness = finiteOr(options.stiffness, 180)
+  const damping = finiteOr(options.damping, 12)
+  const candidateMass = finiteOr(options.mass, 1)
+  const mass = candidateMass > 0 ? candidateMass : 1
+  const precision = finiteOr(options.precision, DEFAULT_PRECISION)
+  return {
+    attraction: (stiffness > 0 ? stiffness : 180) / mass,
+    friction: (damping >= 0 ? damping : 12) / mass,
+    precision: precision > 0 ? precision : DEFAULT_PRECISION
+  }
+}
+
+function frameDelta(now: number, prev: number | undefined): number {
+  return prev === undefined ? DEFAULT_DELTA : Math.max(0, Math.min(MAX_DELTA, (now - prev) / 1000))
+}
+
+function advanceSpring(state: SpringState, target: number, seconds: number, attraction: number, friction: number) {
+  // Keep the explicit damping and restoring forces below the step's stability limit.
+  const substeps = Math.max(1, Math.ceil(seconds * Math.max(Math.sqrt(attraction), friction)))
+  if (substeps <= MAX_SUBSTEPS) {
+    const dt = seconds / substeps
+    for (let count = 0; count < substeps; count++) {
+      state.velocity -= (attraction * (state.value - target) + friction * state.velocity) * dt
+      state.value += state.velocity * dt
+    }
+    if (Number.isFinite(state.value) && Number.isFinite(state.velocity)) return
+  }
+  // A configuration outside the bounded integration range must still settle.
+  state.value = target
+  state.velocity = 0
+}
+
+function isSettled(state: SpringState, target: number, precision: number) {
+  return Math.abs(state.velocity) < precision && Math.abs(state.value - target) < precision
+}
 
 /**
- * Start a spring animation from `from` to `to`. Returns a handle that can
- * stop or redirect the motion. Caller is responsible for scheduling and
- * cleanup via the handle.
+ * Start a browser spring from `from` to `to`. The handle can stop or redirect
+ * the animation from its current value and velocity. Imperative springs need
+ * caller-controlled cleanup and reduced-motion handling.
  *
  * @example
  *   const handle = spring(0, 100, {
@@ -104,43 +116,34 @@ export function spring(
   to: number,
   options: SpringOptions
 ): SpringHandle {
-  const stiffness = options.stiffness ?? 180
-  const damping = options.damping ?? 12
-  const mass = options.mass ?? 1
-  const precision = options.precision ?? DEFAULT_PRECISION
-
-  let value = from
-  let velocity = options.initialVelocity ?? options.velocity ?? 0
-  let target = to
+  const { attraction, friction, precision } = resolveSolver(options)
+  const state = { value: finiteOr(from, finiteOr(to, 0)), velocity: finiteOr(options.initialVelocity, 0) }
+  let target = finiteOr(to, state.value)
   let raf = 0
   let running = true
+  let generation = 0
+  let previousFrame: number | undefined
 
-  const settled = (): boolean =>
-    Math.abs(velocity) < precision && Math.abs(value - target) < precision
-
-  const step = () => {
+  const step = (now: number) => {
     if (!running) return
-    const dt = detectedDt
-    // Semi-implicit Euler: compute force, integrate velocity, then position
-    const displacement = value - target
-    const springForce = -stiffness * displacement
-    const dampingForce = -damping * velocity
-    const acceleration = (springForce + dampingForce) / mass
-
-    velocity += acceleration * dt
-    value += velocity * dt
-
-    options.onUpdate(value, velocity)
-
-    if (settled()) {
-      value = target
-      velocity = 0
-      options.onUpdate(value, velocity)
+    const currentGeneration = generation
+    const currentTarget = target
+    const delta = frameDelta(now, previousFrame)
+    previousFrame = now
+    advanceSpring(state, currentTarget, delta, attraction, friction)
+    const settled = isSettled(state, currentTarget, precision)
+    if (settled) {
+      state.value = currentTarget
+      state.velocity = 0
+    }
+    options.onUpdate(state.value, state.velocity)
+    if (!running || generation !== currentGeneration) return
+    if (settled && target === currentTarget) {
       running = false
       options.onComplete?.()
-      return
+    } else {
+      raf = requestAnimationFrame(step)
     }
-    raf = requestAnimationFrame(step)
   }
 
   raf = requestAnimationFrame(step)
@@ -149,21 +152,24 @@ export function spring(
     stop: () => {
       if (!running) return
       running = false
+      generation++
       cancelAnimationFrame(raf)
     },
     setTarget: (next: number) => {
+      if (!Number.isFinite(next)) return
       target = next
       if (!running) {
         running = true
+        previousFrame = undefined
         raf = requestAnimationFrame(step)
       }
     },
-    state: () => ({ value, velocity })
+    state: () => ({ ...state })
   }
 }
 
 /**
- * Convenience: start a spring with a preset key from SPRINGS.
+ * Start a scalar spring with a preset from SPRINGS. Accepts optional precision and initial velocity.
  *
  * @example
  *   springPreset(0, 1, 'bouncy', { onUpdate: v => console.log(v) })
@@ -172,7 +178,7 @@ export function springPreset(
   from: number,
   to: number,
   preset: SpringKey,
-  options: Omit<SpringOptions, keyof SpringConfig>
+  options: Omit<SpringOptions, 'stiffness' | 'damping' | 'mass'>
 ): SpringHandle {
   return spring(from, to, { ...SPRINGS[preset], ...options })
 }
@@ -223,9 +229,8 @@ export type SpringMultiOptions = Partial<SpringConfig> & {
 }
 
 /**
- * Animate multiple named values together with a single spring config.
- * All dimensions share stiffness/damping/mass/precision and complete
- * only when every dimension is at rest.
+ * Animate the dimensions named by from with one shared spring config. Omitted
+ * target keys keep their values. Completion waits until all dimensions settle.
  *
  * @example
  *   const h = springMulti(
@@ -248,64 +253,41 @@ export function springMulti(
     onComplete?: () => void
   }
 ): SpringMultiHandle {
-  const stiffness = options.stiffness ?? 180
-  const damping = options.damping ?? 12
-  const mass = options.mass ?? 1
-  const precision = options.precision ?? DEFAULT_PRECISION
-
-  const keys = Object.keys(from)
-  const values: Record<string, number> = {}
-  const velocities: Record<string, number> = {}
-  const targets: Record<string, number> = {}
-
-  for (const k of keys) {
-    values[k] = from[k]
-    velocities[k] = 0
-    targets[k] = to[k] ?? from[k]
-  }
-
+  const { attraction, friction, precision } = resolveSolver(options)
+  const dimensions = Object.entries(from).map(([key, start]) => {
+    const value = finiteOr(start, finiteOr(to[key], 0))
+    return { key, value, velocity: 0, target: finiteOr(to[key], value) }
+  })
   let raf = 0
   let running = true
+  let generation = 0
+  let targetVersion = 0
+  let previousFrame: number | undefined
 
-  const allSettled = (): boolean =>
-    keys.every(
-      (k) =>
-        Math.abs(velocities[k]) < precision &&
-        Math.abs(values[k] - targets[k]) < precision
-    )
-
-  const step = () => {
+  const step = (now: number) => {
     if (!running) return
-    const dt = detectedDt
-
-    for (const k of keys) {
-      const displacement = values[k] - targets[k]
-      const springForce = -stiffness * displacement
-      const dampingForce = -damping * velocities[k]
-      const acceleration = (springForce + dampingForce) / mass
-
-      velocities[k] += acceleration * dt
-      values[k] += velocities[k] * dt
+    const currentGeneration = generation
+    const currentVersion = targetVersion
+    const delta = frameDelta(now, previousFrame)
+    previousFrame = now
+    for (const dimension of dimensions) {
+      advanceSpring(dimension, dimension.target, delta, attraction, friction)
     }
-
-    // Build snapshot for callback
-    const snapshot: Record<string, number> = {}
-    for (const k of keys) snapshot[k] = values[k]
-    options.onUpdate(snapshot)
-
-    if (allSettled()) {
-      for (const k of keys) {
-        values[k] = targets[k]
-        velocities[k] = 0
+    const settled = dimensions.every(dimension => isSettled(dimension, dimension.target, precision))
+    if (settled) {
+      for (const dimension of dimensions) {
+        dimension.value = dimension.target
+        dimension.velocity = 0
       }
-      const finalSnap: Record<string, number> = {}
-      for (const k of keys) finalSnap[k] = values[k]
-      options.onUpdate(finalSnap)
+    }
+    options.onUpdate(Object.fromEntries(dimensions.map(({ key, value }) => [key, value])))
+    if (!running || generation !== currentGeneration) return
+    if (settled && targetVersion === currentVersion) {
       running = false
       options.onComplete?.()
-      return
+    } else {
+      raf = requestAnimationFrame(step)
     }
-    raf = requestAnimationFrame(step)
   }
 
   raf = requestAnimationFrame(step)
@@ -314,23 +296,24 @@ export function springMulti(
     stop: () => {
       if (!running) return
       running = false
+      generation++
       cancelAnimationFrame(raf)
     },
     setTarget: (next: Record<string, number>) => {
-      for (const k of keys) {
-        if (k in next) targets[k] = next[k]
+      let accepted = false
+      for (const dimension of dimensions) {
+        const value = next[dimension.key]
+        if (!Object.prototype.hasOwnProperty.call(next, dimension.key) || !Number.isFinite(value)) continue
+        if (value !== dimension.target) targetVersion++
+        dimension.target = value
+        accepted = true
       }
-      if (!running) {
+      if (accepted && !running) {
         running = true
+        previousFrame = undefined
         raf = requestAnimationFrame(step)
       }
     },
-    state: () => {
-      const out: Record<string, { value: number; velocity: number }> = {}
-      for (const k of keys) {
-        out[k] = { value: values[k], velocity: velocities[k] }
-      }
-      return out
-    }
+    state: () => Object.fromEntries(dimensions.map(({ key, value, velocity }) => [key, { value, velocity }]))
   }
 }

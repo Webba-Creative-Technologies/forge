@@ -1,5 +1,6 @@
+@import "./motion-preference.css";
 /* ============================================ */
-/* FORGE MOTION — EXPRESSIVE KEYFRAMES             */
+/* FORGE MOTION; EXPRESSIVE KEYFRAMES             */
 /* ============================================ */
 /* Shipped alongside animations.css but focused on the v3.1.0 "Expressive" */
 /* primitives. Every class prefix is `forge-motion-` to avoid conflicts.   */
@@ -22,7 +23,7 @@
 }
 
 .forge-motion-gradient-text--animated {
-  animation: forge-gradient-shift 6s ease-in-out infinite;
+  animation: var(--forge-motion-animation, forge-gradient-shift 6s ease-in-out infinite);
 }
 
 /* -------------------------------------------- */
@@ -39,7 +40,7 @@
   color: transparent;
   -webkit-text-fill-color: transparent;
   background-size: 200% 100%;
-  animation: forge-text-shimmer 3s linear infinite;
+  animation: var(--forge-motion-animation, forge-text-shimmer 3s linear infinite);
 }
 
 /* -------------------------------------------- */
@@ -66,52 +67,46 @@
   animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   will-change: transform;
 }
-.forge-motion-kinetic-char--wave   { animation-name: forge-kinetic-wave; }
-.forge-motion-kinetic-char--rubber { animation-name: forge-kinetic-rubber; }
-.forge-motion-kinetic-char--float  { animation-name: forge-kinetic-float; }
+.forge-motion-kinetic-char--wave   { animation-name: var(--forge-motion-animation, forge-kinetic-wave); }
+.forge-motion-kinetic-char--rubber { animation-name: var(--forge-motion-animation, forge-kinetic-rubber); }
+.forge-motion-kinetic-char--float  { animation-name: var(--forge-motion-animation, forge-kinetic-float); }
 
 /* -------------------------------------------- */
 /* MARQUEE                                      */
 /* -------------------------------------------- */
-@keyframes forge-marquee-ltr {
-  0%   { transform: translateX(0); }
-  100% { transform: translateX(-50%); }
-}
-@keyframes forge-marquee-rtl {
-  0%   { transform: translateX(-50%); }
-  100% { transform: translateX(0); }
-}
-
 .forge-motion-marquee {
   display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
   overflow: hidden;
-  mask-image: linear-gradient(
-    to right,
-    transparent 0,
-    black 48px,
-    black calc(100% - 48px),
-    transparent 100%
-  );
-  -webkit-mask-image: linear-gradient(
-    to right,
-    transparent 0,
-    black 48px,
-    black calc(100% - 48px),
-    transparent 100%
-  );
+  --marquee-mask-direction: to right;
+}
+.forge-motion-marquee:dir(rtl) { flex-direction: row-reverse; }
+.forge-motion-marquee[data-vertical] { height: 16rem; --marquee-mask-direction: to bottom; }
+.forge-motion-marquee[data-fade]:not(:focus-within) {
+  mask-image: linear-gradient(var(--marquee-mask-direction), transparent, black var(--marquee-fade), black calc(100% - var(--marquee-fade)), transparent);
 }
 .forge-motion-marquee-track {
   display: flex;
-  flex-shrink: 0;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-  will-change: transform;
+  flex: none;
+  align-self: flex-start;
+  direction: ltr;
+  animation: forge-marquee-x var(--marquee-duration) linear infinite;
 }
-.forge-motion-marquee-track--ltr { animation-name: forge-marquee-ltr; }
-.forge-motion-marquee-track--rtl { animation-name: forge-marquee-rtl; }
-.forge-motion-marquee:hover .forge-motion-marquee-track--pause {
-  animation-play-state: paused;
-}
+.forge-motion-marquee[data-vertical] > .forge-motion-marquee-track { flex-direction: column; width: 100%; animation-name: forge-marquee-y; }
+.forge-motion-marquee > :is(.forge-motion-marquee-track--rtl, .forge-motion-marquee-track--down) { animation-direction: reverse; }
+.forge-motion-marquee:is([data-paused], :focus-within, [data-pause-hover]:hover) > .forge-motion-marquee-track { animation-play-state: paused; }
+.forge-motion-marquee:focus-within > .forge-motion-marquee-track { transform: none !important; }
+.forge-motion-marquee-track > [data-marquee-series] { display: flex; flex: none; align-items: center; gap: var(--marquee-gap); padding-inline-end: var(--marquee-gap); }
+.forge-motion-marquee:dir(rtl) > .forge-motion-marquee-track > [data-marquee-series] { direction: rtl; }
+.forge-motion-marquee[data-vertical] > .forge-motion-marquee-track > [data-marquee-series] { flex-direction: column; align-items: stretch; padding-inline-end: 0; padding-block-end: var(--marquee-gap); }
+[data-marquee-item] { flex: none; min-width: 0; }
+@keyframes forge-marquee-x { to { transform: translateX(calc(-100% / var(--marquee-count))); } }
+@keyframes forge-marquee-y { to { transform: translateY(calc(-100% / var(--marquee-count))); } }
+.forge-motion-marquee[data-static] { overflow: auto; }
+.forge-motion-marquee[data-static] > .forge-motion-marquee-track { width: 100%; animation: none; }
+.forge-motion-marquee[data-static] > .forge-motion-marquee-track > [data-marquee-series] { width: 100%; box-sizing: border-box; padding: 0; flex-wrap: wrap; }
 
 /* -------------------------------------------- */
 /* BREATHE                                      */
@@ -121,7 +116,7 @@
   50%      { transform: scale(1.12); opacity: 1; }
 }
 .forge-motion-breathe {
-  animation: forge-breathe 4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: var(--forge-motion-animation, forge-breathe 4s cubic-bezier(0.4, 0, 0.2, 1) infinite);
 }
 
 /* -------------------------------------------- */
@@ -132,7 +127,7 @@
   50%      { box-shadow: 0 0 0 16px transparent; }
 }
 .forge-motion-aura {
-  animation: forge-aura-pulse 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: var(--forge-motion-animation, forge-aura-pulse 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite);
   border-radius: inherit;
 }
 
@@ -147,7 +142,7 @@
   position: absolute;
   border-radius: 9999px;
   pointer-events: none;
-  animation: forge-ripple-wave 800ms cubic-bezier(0, 0, 0.2, 1) forwards;
+  animation: var(--forge-motion-animation, forge-ripple-wave 800ms cubic-bezier(0, 0, 0.2, 1) forwards);
 }
 
 /* -------------------------------------------- */
@@ -166,7 +161,7 @@
   top: 50%;
   left: 50%;
   transform-origin: center;
-  animation: forge-orbital-spin linear infinite;
+  animation: var(--forge-motion-animation, forge-orbital-spin linear infinite);
   will-change: transform;
 }
 
@@ -196,27 +191,5 @@
 }
 .forge-motion-shimmer {
   background-size: 200% 100%;
-  animation: forge-shimmer 2s linear infinite;
-}
-
-/* -------------------------------------------- */
-/* REDUCED MOTION                               */
-/* -------------------------------------------- */
-/* Driven by the data attribute that ForgeProvider sets on <html> based on
-   its `reducedMotion` prop + the system matchMedia preference. This is
-   intentionally NOT a `@media (prefers-reduced-motion: reduce)` rule: that
-   media query is always evaluated by the browser and would override the
-   ForgeProvider's `reducedMotion="never"` escape hatch (used on the docs
-   site so the motion showcase still works even on machines where the OS
-   has reduced motion on).                                                 */
-[data-forge-reduce-motion="true"] .forge-motion-gradient-text--animated,
-[data-forge-reduce-motion="true"] .forge-motion-text-shimmer,
-[data-forge-reduce-motion="true"] .forge-motion-kinetic-char,
-[data-forge-reduce-motion="true"] .forge-motion-marquee-track,
-[data-forge-reduce-motion="true"] .forge-motion-breathe,
-[data-forge-reduce-motion="true"] .forge-motion-aura,
-[data-forge-reduce-motion="true"] .forge-motion-ripple-wave,
-[data-forge-reduce-motion="true"] .forge-motion-orbital-ring,
-[data-forge-reduce-motion="true"] .forge-motion-shimmer {
-  animation: none !important;
+  animation: var(--forge-motion-animation, forge-shimmer 2s linear infinite);
 }

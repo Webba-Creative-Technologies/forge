@@ -1,0 +1,169 @@
+.forge-video-player {
+  container: forge-video / inline-size;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.forge-video-stage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: #080808;
+  color: #fff;
+}
+
+.forge-video-stage > video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto 16 / 9;
+  object-fit: contain;
+  cursor: pointer;
+}
+
+.forge-video-player:fullscreen { width: 100%; height: 100%; background: #080808; }
+.forge-video-player:fullscreen .forge-video-stage { height: 100% !important; border-radius: 0; }
+.forge-video-player:fullscreen .forge-video-transcript { display: none; }
+
+.forge-video-controls {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  padding: 1.75rem .875rem .375rem;
+  background: linear-gradient(to bottom, transparent, rgb(0 0 0 / 54%) 45%, rgb(0 0 0 / 83%));
+  color: white;
+  transition: opacity 160ms ease;
+}
+
+.forge-video-controls[data-hidden="true"]:not(:has(:focus-visible)) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.forge-video-player:focus-visible .forge-video-controls { opacity: 1; pointer-events: auto; }
+.forge-video-row, .forge-video-volume { display: flex; align-items: center; min-width: 0; }
+.forge-video-row { gap: .125rem; }
+.forge-video-button, .forge-video-center {
+  --text-primary: white;
+  --text-secondary: white;
+  --button-ghost-bg: transparent;
+  --bg-subtle: rgb(255 255 255 / 18%);
+  --focus-ring: white;
+  --size-sm: 2.25rem;
+  --radius-md: 50%;
+}
+.forge-video-button svg { width: 1.25rem; height: 1.25rem; }
+.forge-video-button[aria-pressed="true"] { position: relative; }
+.forge-video-button[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  bottom: .14rem;
+  width: 1rem;
+  height: 2px;
+  background-color: var(--brand-primary);
+}
+.forge-video-center {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  --size-xl: 3.75rem;
+  --button-ghost-bg: rgb(12 12 12 / 78%);
+  --bg-subtle: rgb(12 12 12 / 90%);
+}
+.forge-video-center svg { width: 1.75rem; height: 1.75rem; }
+.forge-video-time {
+  margin-inline: .5rem auto;
+  color: white;
+  white-space: nowrap;
+  font-family: inherit;
+  font-size: .8125rem;
+  line-height: 1.2;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.forge-video-progress, .forge-video-volume { --video-thumb: white; }
+.forge-video-progress { display: flex; align-items: center; --video-thumb: var(--brand-primary); }
+.forge-video-player input[type="range"] {
+  --video-fill: linear-gradient(to right, var(--video-thumb) var(--video-progress, 0%), rgb(255 255 255 / 68%) var(--video-progress, 0%) var(--video-buffered, 0%), rgb(255 255 255 / 36%) var(--video-buffered, 0%));
+  appearance: none;
+  background: transparent;
+  height: 1.375rem;
+  cursor: pointer;
+}
+.forge-video-player input[type="range"]:dir(rtl) {
+  --video-fill: linear-gradient(to left, var(--video-thumb) var(--video-progress, 0%), rgb(255 255 255 / 68%) var(--video-progress, 0%) var(--video-buffered, 0%), rgb(255 255 255 / 36%) var(--video-buffered, 0%));
+}
+.forge-video-player input[type="range"]:disabled { cursor: default; }
+.forge-video-player input[type="range"]::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: var(--video-fill); }
+.forge-video-player input[type="range"]::-moz-range-track { height: 3px; border-radius: 2px; background: var(--video-fill); }
+.forge-video-player input[type="range"]::-webkit-slider-thumb {
+  appearance: none; width: .75rem; height: .75rem; margin-top: calc((3px - .75rem) / 2);
+  background: var(--video-thumb); border-radius: 50%; opacity: 0;
+}
+.forge-video-player input[type="range"]::-moz-range-thumb {
+  width: .75rem; height: .75rem; border: 0; border-radius: 50%; background: var(--video-thumb); opacity: 0;
+}
+.forge-video-player input:is(:hover, :focus-visible, :active)::-webkit-slider-thumb { opacity: 1; }
+.forge-video-player input:is(:hover, :focus-visible, :active)::-moz-range-thumb { opacity: 1; }
+.forge-video-volume input { max-width: 4.5rem; }
+.forge-video-player input:focus-visible { outline: 2px solid white; outline-offset: 1px; border-radius: 2px; }
+.forge-video-status {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  pointer-events: none; text-align: center;
+}
+.forge-video-status > div:has([role="status"]:not(:empty)) {
+  max-width: calc(100% - 2rem); padding: .5rem .75rem;
+  background: rgb(12 12 12 / 85%); color: white; border-radius: var(--radius-sm);
+  justify-content: center; font-size: .875rem;
+}
+.forge-video-status button { pointer-events: auto; }
+.forge-video-transcript { margin-top: .5rem; }
+
+@container forge-video (max-width: 36rem) {
+  .forge-video-controls { padding-inline: .5rem; }
+  .forge-video-skip { display: none !important; }
+  .forge-video-volume input { max-width: 3.25rem; }
+}
+@container forge-video (max-width: 26rem) {
+  .forge-video-controls { padding: 1.25rem .375rem .125rem; }
+  .forge-video-row { gap: 0; }
+  .forge-video-button { --size-sm: 2.125rem; }
+  .forge-video-time { margin-inline-start: .25rem; font-size: .75rem; }
+  .forge-video-center { --size-xl: 3rem; }
+  .forge-video-volume { position: relative; }
+  .forge-video-volume input {
+    position: absolute; inset-inline-start: 0; bottom: calc(100% + .875rem);
+    max-width: 4.5rem; padding: 0 .5rem; border-radius: var(--radius-sm);
+    background: rgb(12 12 12 / 94%); opacity: 0; pointer-events: none;
+  }
+  .forge-video-volume:is(:hover, :focus-within) input { opacity: 1; pointer-events: auto; }
+  .forge-video-volume:hover::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 0;
+    bottom: 100%;
+    width: 4.5rem;
+    height: .875rem;
+  }
+}
+@container forge-video (max-width: 18rem) {
+  .forge-video-button { --size-sm: 1.875rem; }
+  .forge-video-pip { display: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .forge-video-controls { transition: none; }
+}
+@media (forced-colors: active) {
+  .forge-video-controls { background: Canvas; color: CanvasText; }
+  .forge-video-player input[type="range"] { appearance: auto; }
+}
+.forge-video-settings-list { display: grid; gap: .875rem; }
+.forge-video-setting {
+  display: flex; align-items: center; gap: .5rem; min-height: 1.75rem;
+  color: var(--text-primary); font-size: .8125rem; cursor: pointer;
+}
+.forge-video-speeds {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .25rem .625rem;
+}

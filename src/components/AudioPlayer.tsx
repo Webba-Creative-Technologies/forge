@@ -1,693 +1,195 @@
-import { useState, useRef, useEffect, useCallback } from 'react'
-import { SHADOWS } from '../constants'
-import { useInteractionState } from '../hooks/useInteractionState'
+import { isKeyboardFocus } from '../hooks/focusModality'
+import { useRef, useState, type CSSProperties } from 'react'
 import {
-  Play20Filled,
-  Pause20Filled,
-  Play16Filled,
-  Pause16Filled,
-  SpeakerMute20Regular,
-  Speaker220Regular,
-  Speaker020Regular,
-  Speaker120Regular,
-  ArrowRepeatAll20Regular,
-  SkipForward1020Filled,
-  SkipBack1020Filled
+  ArrowRepeatAll20Regular, FastForward20Regular, Pause20Filled, Play20Filled, Rewind20Regular,
+  SkipBack1020Filled, SkipForward1020Filled, Speaker220Regular, SpeakerMute20Regular,
 } from '@fluentui/react-icons'
+import { Button } from './Button'
+import { Card } from './Card'
+import { NativeSelect } from './NativeSelect'
+import { Popover, PopoverContent, PopoverTrigger } from './Popover'
 import { Text } from './Typography'
-import { Slider } from './Slider'
+import { useBrowserLayoutEffect } from '../hooks/useOverlayPosition'
+import { formatMediaTime, MediaRange, MediaStatus, MediaTranscript, useMediaPlayback, type PlaybackProps } from './mediaPlayback'
+import '../styles/audio-player.css'
 
-// ============================================
-// PLAY BUTTON
-// ============================================
-interface PlayButtonProps {
-  isPlaying: boolean
-  onClick: () => void
-  size?: number
-}
-
-function PlayButton({ isPlaying, onClick, size = 48 }: PlayButtonProps) {
-  const { hovered, pressed, bind } = useInteractionState()
-
-  return (
-    <button
-      onClick={onClick}
-      {...bind}
-      style={{
-        width: size,
-        height: size,
-        borderRadius: 'var(--radius-full)',
-        backgroundColor: 'var(--brand-primary)',
-        border: 'none',
-        color: 'white',
-        cursor: 'pointer',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        flexShrink: 0,
-        transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
-        transform: pressed ? 'scale(0.9)' : hovered ? 'scale(1.05)' : 'scale(1)',
-        filter: hovered ? 'brightness(1.15)' : 'none'
-      }}
-    >
-      {isPlaying ? (
-        size > 40 ? <Pause20Filled /> : <Pause16Filled />
-      ) : (
-        size > 40 ? <Play20Filled /> : <Play16Filled />
-      )}
-    </button>
-  )
-}
-
-// ============================================
-// CONTROL BUTTON
-// ============================================
-interface ControlButtonProps {
-  onClick: () => void
-  children: React.ReactNode
-  title?: string
-  active?: boolean
-}
-
-function ControlButton({ onClick, children, title, active }: ControlButtonProps) {
-  const { hovered, pressed, bind } = useInteractionState()
-
-  return (
-    <button
-      onClick={onClick}
-      title={title}
-      {...bind}
-      style={{
-        backgroundColor: hovered ? 'var(--bg-tertiary)' : 'transparent',
-        border: 'none',
-        color: active ? 'var(--brand-primary)' : 'var(--text-muted)',
-        cursor: 'pointer',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 6,
-        borderRadius: 'var(--radius-sm)',
-        transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
-        transform: pressed ? 'scale(0.9)' : hovered ? 'scale(1.1)' : 'scale(1)'
-      }}
-    >
-      {children}
-    </button>
-  )
-}
-
-// ============================================
-// AUDIO PLAYER
-// ============================================
-interface AudioPlayerProps {
-  src: string
+export interface AudioPlayerProps extends PlaybackProps {
+  /** @default 'default' */
+  variant?: 'default' | 'compact' | 'card'
   title?: string
   artist?: string
+  /** Artwork URL. Card mode expands the cover above the controls at content widths of 24rem or less. */
   cover?: string
+  coverAlt?: string
   autoPlay?: boolean
   loop?: boolean
+  /** Show volume controls inline at content widths of 42rem or more, or in a popover below that width. Defaults to false in compact mode and true otherwise. */
   showVolume?: boolean
-  onPlay?: () => void
-  onPause?: () => void
-  onEnded?: () => void
-  onTimeUpdate?: (currentTime: number, duration: number) => void
+  /** Show rewind and forward controls. Defaults to false in compact mode and true otherwise. */
+  showSkipControls?: boolean
+  /** Positive number of seconds per seek. @default 10 */
+  skipSeconds?: number
+  /** Show the repeat toggle. Defaults to false in compact mode and true otherwise. */
+  showLoop?: boolean
+  /** Offer native playback speed selection from 0.5x to 2x. @default false */
+  showPlaybackRate?: boolean
+  ariaLabel?: string
   className?: string
-  style?: React.CSSProperties
+  style?: CSSProperties
 }
 
-export function AudioPlayer({
-  src,
-  title,
-  artist,
-  cover,
-  autoPlay = false,
-  loop = false,
-  showVolume = true,
-  onPlay,
-  onPause,
-  onEnded,
-  onTimeUpdate,
-  className,
-  style
+const playbackRates = [0.5, 0.75, 1, 1.25, 1.5, 2]
+
+export function AudioPlayer(props: AudioPlayerProps) {
+  return <AudioPlayback key={props.src} {...props} />
+}
+
+interface VolumeProps {
+  muted: boolean
+  volume: number
+  disabled: boolean
+  toggleMute: () => void
+  changeVolume: (volume: number) => void
+}
+
+function VolumeControl(props: VolumeProps) {
+  const slot = useRef<HTMLDivElement>(null)
+  const [inline, setInline] = useState(false)
+  useBrowserLayoutEffect(() => {
+    const element = slot.current
+    if (!element) return
+    // The slot changes width at the CSS container breakpoint, including on text zoom.
+    const update = () => setInline(getComputedStyle(element).getPropertyValue('--audio-inline-volume').trim() === '1')
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+
+  return <div ref={slot} className="forge-audio-volume">
+    {inline ? <>
+      <Button variant="ghost" type="button" aria-label={props.muted ? 'Unmute audio' : 'Mute audio'} size="icon-sm"
+        icon={props.muted ? <SpeakerMute20Regular /> : <Speaker220Regular />} disabled={props.disabled} onClick={props.toggleMute} />
+      <MediaRange label="Audio volume" value={props.muted ? 0 : Math.round(props.volume * 100)} max={100}
+        disabled={props.disabled} onChange={value => props.changeVolume(value / 100)} />
+    </> : <VolumePopover {...props} />}
+  </div>
+}
+
+function VolumePopover({ muted, volume, disabled, toggleMute, changeVolume }: VolumeProps) {
+  const [mode, setMode] = useState<'hover' | 'focus' | 'pinned' | null>(null)
+  const trigger = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const [portal, setPortal] = useState<HTMLElement | null>(null)
+  useBrowserLayoutEffect(() => {
+    setPortal(trigger.current?.closest<HTMLElement>('[data-forge-reduce-motion]') ?? null)
+  }, [])
+  const icon = muted ? <SpeakerMute20Regular /> : <Speaker220Regular />
+
+  function isInside(target: EventTarget | null) {
+    return target instanceof Node && (trigger.current?.contains(target) || panel.current?.contains(target))
+  }
+
+  return <Popover open={!disabled && mode !== null} onOpenChange={open => setMode(open ? 'pinned' : null)}
+    ariaLabel="Volume controls">
+    <PopoverTrigger ref={trigger}
+      onPointerEnter={event => { if (!disabled && event.pointerType !== 'touch') setMode(current => current ?? 'hover') }}
+      onPointerLeave={event => { if (mode === 'hover' && !isInside(event.relatedTarget)) setMode(null) }}
+      onFocus={event => { if (!disabled && isKeyboardFocus(event.target)) setMode('focus') }}
+      onBlur={event => { if (!isInside(event.relatedTarget)) setMode(null) }}
+      onClick={event => {
+        event.preventDefault()
+        if (!disabled) setMode(current => current === 'pinned' ? null : 'pinned')
+      }}>
+      <Button variant="ghost" type="button" aria-label="Volume controls" size="icon-sm" icon={icon} disabled={disabled} />
+    </PopoverTrigger>
+    <PopoverContent ref={panel} container={portal} side="top" align="end" sideOffset={0} width="auto"
+      className="forge-audio-volume-panel" style={{ padding: 'var(--spacing-sm)', backgroundColor: 'var(--bg-elevated)' }}
+      onPointerLeave={event => { if (mode === 'hover' && !isInside(event.relatedTarget)) setMode(null) }}
+      onFocus={() => setMode(current => current === 'pinned' ? current : 'focus')}
+      onBlur={event => { if (!isInside(event.relatedTarget)) setMode(null) }}>
+      <MediaRange label="Audio volume" value={muted ? 0 : Math.round(volume * 100)} max={100}
+        width="6rem" onChange={value => changeVolume(value / 100)} />
+      <Button variant="ghost" type="button" aria-label={muted ? 'Unmute audio' : 'Mute audio'} size="icon-sm"
+        icon={icon} onClick={toggleMute} />
+    </PopoverContent>
+  </Popover>
+}
+
+function AudioPlayback({
+  variant = 'default', title, artist, cover, coverAlt = '', autoPlay = false, loop = false,
+  showVolume = variant !== 'compact', showSkipControls = variant !== 'compact', skipSeconds = 10,
+  showLoop = variant !== 'compact', showPlaybackRate = false, ariaLabel, className, style, ...props
 }: AudioPlayerProps) {
-  const audioRef = useRef<HTMLAudioElement>(null)
-  const progressRef = useRef<HTMLDivElement>(null)
-  const [isPlaying, setIsPlaying] = useState(autoPlay)
-  const [isMuted, setIsMuted] = useState(false)
-  const [volume, setVolume] = useState(1)
-  const [currentTime, setCurrentTime] = useState(0)
-  const [duration, setDuration] = useState(0)
-  const [isLooping, setIsLooping] = useState(loop)
-  const [showVolumeSlider, setShowVolumeSlider] = useState(false)
-  const [isDragging, setIsDragging] = useState(false)
-  const [isDraggingVolume, setIsDraggingVolume] = useState(false)
+  const media = useMediaPlayback<HTMLAudioElement>(props)
+  const [loopOverride, setLoopOverride] = useState<boolean>()
+  const [rate, setRate] = useState(1)
+  const looping = loopOverride ?? loop
+  const disabled = !media.hasSource || media.error
+  const muted = media.muted || media.volume === 0
+  const compact = variant === 'compact'
+  const offset = Number.isFinite(skipSeconds) && skipSeconds > 0 ? skipSeconds : 10
+  const intervalLabel = offset + (offset === 1 ? ' second' : ' seconds')
+  const elapsed = formatMediaTime(media.position)
+  const duration = formatMediaTime(media.duration)
+  const artwork = cover && <img className="forge-audio-cover" src={cover} alt={coverAlt} loading="lazy" decoding="async" />
+  const metadata = (title || artist) && <div className="forge-audio-metadata">
+    {title && <Text as="span" size={variant === 'card' ? 'lg' : 'sm'} weight="semibold" style={{ lineHeight: 1.25 }}>{title}</Text>}
+    {artist && <Text as="span" size="xs" color="secondary" style={{ lineHeight: 1.25 }}>{artist}</Text>}
+  </div>
 
-  // Format time
-  const formatTime = (seconds: number): string => {
-    if (isNaN(seconds) || !isFinite(seconds)) return '0:00'
-    const mins = Math.floor(seconds / 60)
-    const secs = Math.floor(seconds % 60)
-    return `${mins}:${secs.toString().padStart(2, '0')}`
-  }
+  const track = (artwork || metadata) && <div className="forge-audio-track">
+    {artwork}{metadata}
+  </div>
+  const options = (showVolume || showPlaybackRate) && <div className="forge-audio-options">
+    {showPlaybackRate && <NativeSelect aria-label="Playback speed" size="sm" fullWidth={false}
+      disabled={disabled} value={rate} onValueChange={value => {
+        if (media.ref.current) media.ref.current.playbackRate = Number(value)
+      }}>
+      {playbackRates.map(value => <option key={value} value={value}>{value}×</option>)}
+    </NativeSelect>}
+    {showVolume && <VolumeControl muted={muted} volume={media.volume} disabled={disabled}
+      toggleMute={media.toggleMute} changeVolume={media.changeVolume} />}
+  </div>
 
-  // Play/Pause
-  const togglePlay = useCallback(() => {
-    if (!audioRef.current) return
-
-    if (isPlaying) {
-      audioRef.current.pause()
-      onPause?.()
-    } else {
-      audioRef.current.play()
-      onPlay?.()
-    }
-    setIsPlaying(!isPlaying)
-  }, [isPlaying, onPlay, onPause])
-
-  // Mute/Unmute
-  const toggleMute = () => {
-    if (!audioRef.current) return
-    audioRef.current.muted = !isMuted
-    setIsMuted(!isMuted)
-  }
-
-  // Volume change
-  const handleVolumeChange = (value: number) => {
-    if (!audioRef.current) return
-    audioRef.current.volume = value
-    setVolume(value)
-    setIsMuted(value === 0)
-  }
-
-  // Seek
-  const handleSeek = useCallback((value: number) => {
-    if (!audioRef.current) return
-    const clampedValue = Math.max(0, Math.min(duration, value))
-    audioRef.current.currentTime = clampedValue
-    setCurrentTime(clampedValue)
-  }, [duration])
-
-  // Progress drag
-  const handleProgressDrag = useCallback((e: MouseEvent | React.MouseEvent) => {
-    if (!progressRef.current || duration === 0) return
-    const rect = progressRef.current.getBoundingClientRect()
-    const percent = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
-    handleSeek(percent * duration)
-  }, [duration, handleSeek])
-
-  // Mouse down on progress
-  const handleProgressMouseDown = (e: React.MouseEvent) => {
-    e.preventDefault()
-    setIsDragging(true)
-    handleProgressDrag(e)
-  }
-
-  // Global mouse events for drag
-  useEffect(() => {
-    if (!isDragging) return
-
-    const handleMouseMove = (e: MouseEvent) => {
-      handleProgressDrag(e)
-    }
-
-    const handleMouseUp = () => {
-      setIsDragging(false)
-    }
-
-    document.addEventListener('mousemove', handleMouseMove)
-    document.addEventListener('mouseup', handleMouseUp)
-
-    return () => {
-      document.removeEventListener('mousemove', handleMouseMove)
-      document.removeEventListener('mouseup', handleMouseUp)
-    }
-  }, [isDragging, handleProgressDrag])
-
-  // Global mouse up for volume drag
-  useEffect(() => {
-    if (!isDraggingVolume) return
-
-    const handleMouseUp = () => {
-      setIsDraggingVolume(false)
-      setShowVolumeSlider(false)
-    }
-
-    document.addEventListener('mouseup', handleMouseUp)
-    return () => document.removeEventListener('mouseup', handleMouseUp)
-  }, [isDraggingVolume])
-
-  // Skip forward/backward
-  const skip = (seconds: number) => {
-    if (!audioRef.current) return
-    const newTime = Math.max(0, Math.min(duration, audioRef.current.currentTime + seconds))
-    audioRef.current.currentTime = newTime
-    setCurrentTime(newTime)
-  }
-
-  // Toggle loop
-  const toggleLoop = () => {
-    if (!audioRef.current) return
-    audioRef.current.loop = !isLooping
-    setIsLooping(!isLooping)
-  }
-
-  // Audio events
-  useEffect(() => {
-    const audio = audioRef.current
-    if (!audio) return
-
-    const handleTimeUpdate = () => {
-      if (!isDragging) {
-        setCurrentTime(audio.currentTime)
-      }
-      onTimeUpdate?.(audio.currentTime, audio.duration)
-    }
-
-    const handleLoadedMetadata = () => {
-      setDuration(audio.duration)
-    }
-
-    const handleEnded = () => {
-      setIsPlaying(false)
-      onEnded?.()
-    }
-
-    const handlePlay = () => setIsPlaying(true)
-    const handlePause = () => setIsPlaying(false)
-
-    audio.addEventListener('timeupdate', handleTimeUpdate)
-    audio.addEventListener('loadedmetadata', handleLoadedMetadata)
-    audio.addEventListener('ended', handleEnded)
-    audio.addEventListener('play', handlePlay)
-    audio.addEventListener('pause', handlePause)
-
-    return () => {
-      audio.removeEventListener('timeupdate', handleTimeUpdate)
-      audio.removeEventListener('loadedmetadata', handleLoadedMetadata)
-      audio.removeEventListener('ended', handleEnded)
-      audio.removeEventListener('play', handlePlay)
-      audio.removeEventListener('pause', handlePause)
-    }
-  }, [onTimeUpdate, onEnded, isDragging])
-
-  const progress = duration > 0 ? currentTime / duration : 0
-
-  // Get volume icon
-  const VolumeIcon = isMuted || volume === 0
-    ? SpeakerMute20Regular
-    : volume < 0.33
-      ? Speaker020Regular
-      : volume < 0.66
-        ? Speaker120Regular
-        : Speaker220Regular
+  const transport = <div className="forge-audio-transport">
+    {showSkipControls && <Button variant="ghost" type="button" className="forge-audio-back" size="icon-sm" aria-label={'Rewind audio ' + intervalLabel}
+      disabled={disabled || !media.duration} icon={offset === 10 ? <SkipBack1020Filled /> : <Rewind20Regular />}
+      onClick={() => media.seek((media.ref.current?.currentTime ?? media.position) - offset)} />}
+    <Button type="button" className="forge-audio-play" style={{ borderRadius: '50%', boxShadow: 'none' }}
+      aria-label={media.playing ? 'Pause audio' : 'Play audio'}
+      size="icon-sm" variant="primary" icon={media.playing ? <Pause20Filled /> : <Play20Filled />}
+      onClick={() => void media.toggle()} disabled={disabled} />
+    {showSkipControls && <Button variant="ghost" type="button" className="forge-audio-forward" size="icon-sm" aria-label={'Forward audio ' + intervalLabel}
+      disabled={disabled || !media.duration} icon={offset === 10 ? <SkipForward1020Filled /> : <FastForward20Regular />}
+      onClick={() => media.seek((media.ref.current?.currentTime ?? media.position) + offset)} />}
+    {showLoop && <Button type="button" className="forge-audio-loop" aria-label="Loop audio" icon={<ArrowRepeatAll20Regular />}
+      aria-pressed={looping} size="icon-sm" variant={looping ? 'secondary' : 'ghost'} disabled={disabled}
+      onClick={() => setLoopOverride(!looping)} />}
+  </div>
+  const timeline = <div className="forge-audio-timeline"
+    style={{
+      '--audio-progress': (media.duration ? 100 * media.position / media.duration : 0) + '%',
+      '--audio-time-width': Math.max(duration.length, elapsed.length) + 'ch',
+    } as CSSProperties}>
+    <span>{elapsed}</span>
+    <MediaRange label="Audio position" value={media.position} max={media.duration}
+      valueText={elapsed + ' of ' + duration} disabled={disabled} onChange={media.seek} />
+    <span>{duration}</span>
+  </div>
 
   return (
-    <div
-      className={className}
-      style={{
-        display: 'flex',
-        gap: 16,
-        padding: 16,
-        backgroundColor: 'var(--bg-secondary)',
-        borderRadius: 'var(--radius-lg)',
-        alignItems: 'center',
-        userSelect: isDragging ? 'none' : 'auto',
-        ...style
-      }}
-    >
-      <audio ref={audioRef} src={src} autoPlay={autoPlay} loop={loop} />
-
-      {/* Cover */}
-      {cover && (
-        <img
-          src={cover}
-          alt={title || 'Audio cover'}
-          style={{
-            width: 64,
-            height: 64,
-            borderRadius: 'var(--radius-md)',
-            objectFit: 'cover',
-            flexShrink: 0
-          }}
-        />
-      )}
-
-      {/* Play button */}
-      <PlayButton isPlaying={isPlaying} onClick={togglePlay} size={48} />
-
-      {/* Info & Progress */}
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {/* Title & Artist */}
-        {(title || artist) && (
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
-            {title && (
-              <Text
-                size="sm"
-                weight="medium"
-                style={{
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  flexShrink: 1,
-                  minWidth: 0
-                }}
-              >
-                {title}
-              </Text>
-            )}
-            {artist && (
-              <Text
-                size="xs"
-                color="muted"
-                style={{
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  flexShrink: 2,
-                  minWidth: 0
-                }}
-              >
-                {artist}
-              </Text>
-            )}
-          </div>
-        )}
-
-        {/* Progress bar with time */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Text size="xs" color="muted" style={{ flexShrink: 0, minWidth: 36, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
-            {formatTime(currentTime)}
-          </Text>
-
-          <div
-            ref={progressRef}
-            style={{
-              flex: 1,
-              height: isDragging ? 8 : 6,
-              backgroundColor: 'var(--bg-tertiary)',
-              borderRadius: 4,
-              cursor: 'pointer',
-              position: 'relative',
-              minWidth: 80,
-              transition: 'height 0.1s ease'
-            }}
-            onMouseDown={handleProgressMouseDown}
-          >
-            <div
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                height: '100%',
-                width: `${progress * 100}%`,
-                backgroundColor: 'var(--brand-primary)',
-                borderRadius: 4,
-                pointerEvents: 'none'
-              }}
-            />
-            {/* Thumb */}
-            <div
-              style={{
-                position: 'absolute',
-                top: '50%',
-                left: `${progress * 100}%`,
-                transform: 'translate(-50%, -50%)',
-                width: isDragging ? 14 : 12,
-                height: isDragging ? 14 : 12,
-                backgroundColor: 'var(--brand-primary)',
-                borderRadius: '50%',
-                boxShadow: SHADOWS.hard.sm,
-                transition: 'width 0.1s ease, height 0.1s ease',
-                pointerEvents: 'none'
-              }}
-            />
-          </div>
-
-          <Text size="xs" color="muted" style={{ flexShrink: 0, minWidth: 36, fontVariantNumeric: 'tabular-nums' }}>
-            {formatTime(duration)}
-          </Text>
-        </div>
+    <Card role="group" aria-label={ariaLabel || title || 'Audio player'} variant="outlined" padding={compact ? 'sm' : 'md'}
+      data-audio-player="" data-variant={variant} className={className} style={style}>
+      <audio ref={media.ref} src={media.hasSource ? props.src : undefined} autoPlay={autoPlay} loop={looping}
+        preload={props.preload ?? 'metadata'} {...media.events} onRateChange={event => setRate(event.currentTarget.playbackRate)} />
+      <div className="forge-audio-layout">
+        {track}
+        <div className="forge-audio-main">{transport}{timeline}</div>
+        {options}
       </div>
-
-      {/* Controls */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 2, flexShrink: 0 }}>
-        {/* Skip backward */}
-        <ControlButton onClick={() => skip(-10)} title="Reculer de 10s">
-          <SkipBack1020Filled />
-        </ControlButton>
-
-        {/* Skip forward */}
-        <ControlButton onClick={() => skip(10)} title="Avancer de 10s">
-          <SkipForward1020Filled />
-        </ControlButton>
-
-        {/* Loop */}
-        <ControlButton
-          onClick={toggleLoop}
-          title={isLooping ? 'Désactiver la répétition' : 'Activer la répétition'}
-          active={isLooping}
-        >
-          <ArrowRepeatAll20Regular />
-        </ControlButton>
-
-        {/* Volume */}
-        {showVolume && (
-          <div
-            style={{ display: 'flex', alignItems: 'center', gap: 4 }}
-            onMouseEnter={() => setShowVolumeSlider(true)}
-            onMouseLeave={() => {
-              if (!isDraggingVolume) {
-                setShowVolumeSlider(false)
-              }
-            }}
-          >
-            <ControlButton onClick={toggleMute} title={isMuted ? 'Activer le son' : 'Couper le son'}>
-              <VolumeIcon />
-            </ControlButton>
-
-            {/* Horizontal volume slider inline - Forge Slider */}
-            <div
-              style={{
-                width: showVolumeSlider ? 100 : 0,
-                overflow: 'hidden',
-                transition: 'width 0.2s ease'
-              }}
-              onMouseDown={() => setIsDraggingVolume(true)}
-            >
-              <div style={{ width: 100, padding: '0 12px' }}>
-                <Slider
-                  value={isMuted ? 0 : Math.round(volume * 100)}
-                  onChange={(v) => handleVolumeChange(v / 100)}
-                  min={0}
-                  max={100}
-                  size="sm"
-                  showValue={false}
-                  showTooltip={false}
-                  animated={false}
-                />
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
-// ============================================
-// MINI AUDIO PLAYER (compact version)
-// ============================================
-interface MiniAudioPlayerProps {
-  src: string
-  title?: string
-  onPlay?: () => void
-  onPause?: () => void
-  className?: string
-  style?: React.CSSProperties
-}
-
-export function MiniAudioPlayer({
-  src,
-  title,
-  onPlay,
-  onPause,
-  className,
-  style
-}: MiniAudioPlayerProps) {
-  const audioRef = useRef<HTMLAudioElement>(null)
-  const progressRef = useRef<HTMLDivElement>(null)
-  const [isPlaying, setIsPlaying] = useState(false)
-  const [currentTime, setCurrentTime] = useState(0)
-  const [duration, setDuration] = useState(0)
-  const [isDragging, setIsDragging] = useState(false)
-
-  const formatTime = (seconds: number): string => {
-    if (isNaN(seconds) || !isFinite(seconds)) return '0:00'
-    const mins = Math.floor(seconds / 60)
-    const secs = Math.floor(seconds % 60)
-    return `${mins}:${secs.toString().padStart(2, '0')}`
-  }
-
-  const togglePlay = () => {
-    if (!audioRef.current) return
-
-    if (isPlaying) {
-      audioRef.current.pause()
-      onPause?.()
-    } else {
-      audioRef.current.play()
-      onPlay?.()
-    }
-    setIsPlaying(!isPlaying)
-  }
-
-  const handleSeek = useCallback((value: number) => {
-    if (!audioRef.current) return
-    const clampedValue = Math.max(0, Math.min(duration, value))
-    audioRef.current.currentTime = clampedValue
-    setCurrentTime(clampedValue)
-  }, [duration])
-
-  const handleProgressDrag = useCallback((e: MouseEvent | React.MouseEvent) => {
-    if (!progressRef.current || duration === 0) return
-    const rect = progressRef.current.getBoundingClientRect()
-    const percent = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
-    handleSeek(percent * duration)
-  }, [duration, handleSeek])
-
-  const handleProgressMouseDown = (e: React.MouseEvent) => {
-    e.preventDefault()
-    setIsDragging(true)
-    handleProgressDrag(e)
-  }
-
-  useEffect(() => {
-    if (!isDragging) return
-
-    const handleMouseMove = (e: MouseEvent) => {
-      handleProgressDrag(e)
-    }
-
-    const handleMouseUp = () => {
-      setIsDragging(false)
-    }
-
-    document.addEventListener('mousemove', handleMouseMove)
-    document.addEventListener('mouseup', handleMouseUp)
-
-    return () => {
-      document.removeEventListener('mousemove', handleMouseMove)
-      document.removeEventListener('mouseup', handleMouseUp)
-    }
-  }, [isDragging, handleProgressDrag])
-
-  useEffect(() => {
-    const audio = audioRef.current
-    if (!audio) return
-
-    const handleTimeUpdate = () => {
-      if (!isDragging) {
-        setCurrentTime(audio.currentTime)
-      }
-    }
-    const handleLoadedMetadata = () => setDuration(audio.duration)
-    const handleEnded = () => setIsPlaying(false)
-    const handlePlay = () => setIsPlaying(true)
-    const handlePause = () => setIsPlaying(false)
-
-    audio.addEventListener('timeupdate', handleTimeUpdate)
-    audio.addEventListener('loadedmetadata', handleLoadedMetadata)
-    audio.addEventListener('ended', handleEnded)
-    audio.addEventListener('play', handlePlay)
-    audio.addEventListener('pause', handlePause)
-
-    return () => {
-      audio.removeEventListener('timeupdate', handleTimeUpdate)
-      audio.removeEventListener('loadedmetadata', handleLoadedMetadata)
-      audio.removeEventListener('ended', handleEnded)
-      audio.removeEventListener('play', handlePlay)
-      audio.removeEventListener('pause', handlePause)
-    }
-  }, [isDragging])
-
-  const progress = duration > 0 ? currentTime / duration : 0
-
-  return (
-    <div
-      className={className}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 12,
-        padding: '10px 14px',
-        backgroundColor: 'var(--bg-secondary)',
-        borderRadius: 'var(--radius-md)',
-        userSelect: isDragging ? 'none' : 'auto',
-        ...style
-      }}
-    >
-      <audio ref={audioRef} src={src} />
-
-      <PlayButton isPlaying={isPlaying} onClick={togglePlay} size={36} />
-
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
-        {title && (
-          <Text
-            size="xs"
-            weight="medium"
-            style={{
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis'
-            }}
-          >
-            {title}
-          </Text>
-        )}
-        <div
-          ref={progressRef}
-          style={{
-            height: isDragging ? 6 : 4,
-            backgroundColor: 'var(--bg-tertiary)',
-            borderRadius: 3,
-            cursor: 'pointer',
-            position: 'relative',
-            transition: 'height 0.1s ease'
-          }}
-          onMouseDown={handleProgressMouseDown}
-        >
-          <div
-            style={{
-              height: '100%',
-              width: `${progress * 100}%`,
-              backgroundColor: 'var(--brand-primary)',
-              borderRadius: 3,
-              pointerEvents: 'none'
-            }}
-          />
-          {/* Thumb on drag */}
-          {isDragging && (
-            <div
-              style={{
-                position: 'absolute',
-                top: '50%',
-                left: `${progress * 100}%`,
-                transform: 'translate(-50%, -50%)',
-                width: 10,
-                height: 10,
-                backgroundColor: 'var(--brand-primary)',
-                borderRadius: '50%',
-                boxShadow: SHADOWS.hard.sm,
-                pointerEvents: 'none'
-              }}
-            />
-          )}
-        </div>
-      </div>
-
-      <Text size="xs" color="muted" style={{ flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
-        {formatTime(currentTime)} / {formatTime(duration)}
-      </Text>
-    </div>
+      <MediaStatus state={media} />
+      {props.transcript && <MediaTranscript>{props.transcript}</MediaTranscript>}
+    </Card>
   )
 }

@@ -1,0 +1,37 @@
+[data-slot="radio-group"] { display: grid; gap: .5rem; }
+[data-slot="radio-group"][data-orientation="horizontal"] { display: flex; flex-wrap: wrap; }
+[data-slot="radio-group-label"] { display: inline-flex; align-items: center; gap: .75rem; width: fit-content; font-size: .875rem; }
+[data-slot="radio-group-item"], [data-slot="radio-group-native-item"] {
+  appearance: none; display: inline-grid; place-items: center; box-sizing: border-box; width: 1rem; height: 1rem;
+  flex: none; margin: 0; padding: 0; border: 1px solid var(--border-control); border-radius: 50%; background: transparent; color: var(--text-primary);
+}
+:is([data-slot="radio-group-item"], [data-slot="radio-group-native-item"]):is([data-checked],[aria-checked="true"],[data-state="checked"],:checked) {
+  border-color: var(--text-primary); background: var(--text-primary);
+}
+:is([data-slot="radio-group-item"], [data-slot="radio-group-native-item"]):is([data-checked],[aria-checked="true"],[data-state="checked"],:checked)::after {
+  content: ''; width: .5rem; height: .5rem; border-radius: 50%; background: var(--bg-primary);
+}
+:is([data-slot="radio-group-item"], [data-slot="radio-group-native-item"]):focus-visible,
+[data-slot="radio-group-label"]:is([data-focus-visible], :has([data-forge-keyboard-focus])) [data-slot="radio-group-item"] { outline: var(--forge-focus-outline, 2px solid var(--focus-ring)); outline-offset: 2px; }
+:is([data-slot="radio-group-label"], [data-slot="radio-group-item"], [data-slot="radio-group-native-item"]):is([data-disabled],:disabled) { opacity: .5; cursor: not-allowed; }
+:is([data-slot="radio-group-item"], [data-slot="radio-group-native-item"])[aria-invalid="true"],
+:is([aria-invalid="true"],[data-invalid]) [data-slot="radio-group-item"] { border-color: var(--error-text); }
+
+input:is(:focus-visible, [data-forge-keyboard-focus]) + [data-slot="radio-indicator"],
+[data-slot="radio-choice-card"]:has(input:is(:focus-visible, [data-forge-keyboard-focus])) {
+  outline: var(--forge-focus-outline, 2px solid var(--focus-ring));
+  outline-offset: 2px;
+}
+[data-slot="radio-card-heading"]::after {
+  content: '';
+  box-sizing: border-box;
+  flex: 0 0 1rem;
+  height: 1rem;
+  margin-inline-start: auto;
+  border: 1px solid var(--border-control);
+  border-radius: 50%;
+}
+[data-slot="radio-choice-card"]:has(input:checked) [data-slot="radio-card-heading"]::after {
+  border: 5px solid var(--text-primary);
+  background: var(--bg-secondary);
+}

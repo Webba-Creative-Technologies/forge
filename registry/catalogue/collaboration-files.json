@@ -1,0 +1,16 @@
+[
+  { "name": "share-link", "title": "Share link", "description": "Use the device share sheet or copy a link with a manual fallback.", "categories": ["collaboration"], "dependencies": { "@fluentui/react-icons": "^2.0.270" } },
+  { "name": "save-favorite", "title": "Save to favorites", "description": "Save or remove a favorite through a controlled action.", "categories": ["collaboration"], "dependencies": { "@fluentui/react-icons": "^2.0.270" } },
+  { "name": "qr-code", "title": "QR code", "description": "Encode a URL as a scannable image with download and copy actions.", "categories": ["collaboration"], "dependencies": { "@fluentui/react-icons": "^2.0.270", "qrcode-generator": "^2.0.4" } },
+  { "name": "invite-by-email", "title": "Invite by email", "description": "Collect an email and permission level for an invitation service.", "categories": ["collaboration"], "dependencies": { "@fluentui/react-icons": "^2.0.270" } },
+  { "name": "manage-permissions", "title": "Manage permissions", "description": "Change workspace access for members and show the result of each request.", "categories": ["collaboration"] },
+  { "name": "copy-link-field", "title": "Copy link field", "description": "Display a selectable link with a clipboard action.", "categories": ["collaboration"], "dependencies": { "@fluentui/react-icons": "^2.0.270" } },
+  { "name": "file-dropzone", "title": "File dropzone", "description": "Choose or drop attachments with type, size and quantity limits.", "categories": ["files"] },
+  { "name": "attachment-preview", "title": "Attachment preview", "description": "Show attachment content and download the source file.", "categories": ["files"], "dependencies": { "@fluentui/react-icons": "^2.0.270" } },
+  { "name": "file-list-delete", "title": "File list with deletion", "description": "List files and confirm removal before sending a delete request.", "categories": ["files"], "dependencies": { "@fluentui/react-icons": "^2.0.270" } },
+  { "name": "upload-queue", "title": "Upload queue", "description": "Upload several files with per-file progress, cancellation and retry.", "categories": ["files"] },
+  { "name": "activity-row", "title": "Activity row", "description": "Display an event with its timestamp and an optional action.", "categories": ["files"], "dependencies": { "@fluentui/react-icons": "^2.0.270" } },
+  { "name": "member-role-list", "title": "Member role list", "description": "Display people with workspace roles and a profile action.", "categories": ["files"], "dependencies": { "@fluentui/react-icons": "^2.0.270" } },
+  { "name": "file-tree-actions", "title": "File tree actions", "description": "Browse a project tree and open the selected file.", "categories": ["files"], "dependencies": { "@fluentui/react-icons": "^2.0.270" } },
+  { "name": "document-menu-row", "title": "Document menu row", "description": "Display document metadata beside a menu of contextual actions.", "categories": ["files"], "dependencies": { "@fluentui/react-icons": "^2.0.270" } }
+]

@@ -1,254 +1,91 @@
-import { useState, useCallback, ReactNode } from 'react'
-import { Copy20Regular, Checkmark20Regular } from '@fluentui/react-icons'
-import { useInteractionState } from '../hooks/useInteractionState'
+import { forwardRef, useId, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react'
+import { Checkmark20Regular, Copy20Regular, ErrorCircle20Regular } from '@fluentui/react-icons'
+import { Button, type ButtonSize } from './Button'
+import { FieldLabel } from './Field'
+import { InputGroup, InputGroupAddon, InputGroupInput } from './InputGroup'
+import { useClipboardFeedback } from '../hooks/useClipboardFeedback'
+import type { ButtonVariant } from '../types'
+import '../styles/copy-button.css'
 
-// ============================================
-// COPY BUTTON
-// ============================================
-interface CopyButtonProps {
+export interface CopyFeedbackProps {
+  /** Called after the clipboard accepts the text. */
+  onCopy?: () => void
+  /** Called when the browser refuses the write or the Clipboard API is unavailable. */
+  onCopyError?: (error: unknown) => void
+  /** @default 'Copied!' */
+  successLabel?: string
+  /** @default 'Copy failed' */
+  errorLabel?: string
+  /** Duration of feedback in milliseconds. @default 2000 */
+  timeout?: number
+  disabled?: boolean
+}
+
+export interface CopyButtonProps extends CopyFeedbackProps, Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onCopy' | 'type' | 'disabled'> {
   text: string
   children?: ReactNode
-  onCopy?: () => void
   size?: 'sm' | 'md' | 'lg'
   variant?: 'icon' | 'button' | 'minimal'
+  /** Appearance of the labeled button when variant="button". */
+  buttonVariant?: ButtonVariant
   label?: string
-  successLabel?: string
-  timeout?: number
-  className?: string
-  style?: React.CSSProperties
 }
 
-export function CopyButton({
-  text,
-  children,
-  onCopy,
-  size = 'md',
-  variant = 'icon',
-  label = 'Copy',
-  successLabel = 'Copied!',
-  timeout = 2000,
-  className,
-  style
-}: CopyButtonProps) {
-  const [copied, setCopied] = useState(false)
-  const { hovered, pressed, bind } = useInteractionState()
+const iconSizes: Record<'sm' | 'md' | 'lg', ButtonSize> = { sm: 'icon-sm', md: 'icon', lg: 'icon-lg' }
+const minimalSizes: typeof iconSizes = { sm: 'icon-xs', md: 'icon-sm', lg: 'icon' }
 
-  const handleCopy = useCallback(async () => {
-    try {
-      await navigator.clipboard.writeText(text)
-      setCopied(true)
-      onCopy?.()
-      setTimeout(() => setCopied(false), timeout)
-    } catch (err) {
-      console.error('Failed to copy:', err)
-    }
-  }, [text, onCopy, timeout])
+export const CopyButton = forwardRef<HTMLButtonElement, CopyButtonProps>(function CopyButton({
+  text, children, onCopy, onCopyError, size = 'md', variant = 'icon', buttonVariant = 'secondary',
+  label = 'Copy', successLabel = 'Copied!', errorLabel = 'Copy failed', timeout = 2000,
+  'aria-label': ariaLabel, title, onClick, ...props
+}, ref) {
+  const { status, copy } = useClipboardFeedback(text, timeout, onCopy, onCopyError)
+  const feedback = status === 'copied' ? successLabel : status === 'failed' ? errorLabel : undefined
+  const Icon = status === 'copied' ? Checkmark20Regular : status === 'failed' ? ErrorCircle20Regular : Copy20Regular
+  const icon = <Icon aria-hidden="true" data-copy-icon="" />
+  const labeled = variant === 'button'
+  return <>
+    <Button {...props} type="button" ref={ref} data-slot="copy-button" data-state={status} data-copy-variant={variant}
+      variant={labeled ? buttonVariant : variant === 'minimal' ? 'ghost' : 'secondary'}
+      size={labeled ? size : variant === 'minimal' ? minimalSizes[size] : iconSizes[size]}
+      aria-label={feedback ?? ariaLabel ?? (labeled ? undefined : label)}
+      title={feedback ?? title ?? (labeled ? undefined : label)}
+      icon={icon}
+      onClick={event => {
+        onClick?.(event)
+        if (!event.defaultPrevented) void copy()
+      }}>
+      {labeled ? feedback ?? children ?? label : null}
+    </Button>
+    <span role="status" className="forge-copy-status">{feedback}</span>
+  </>
+})
 
-  const sizeConfig = {
-    sm: { icon: 14, padding: '0.25rem', fontSize: '0.75rem', buttonPadding: '0.25rem 0.5rem' },
-    md: { icon: 18, padding: '0.375rem', fontSize: '0.8125rem', buttonPadding: '0.375rem 0.75rem' },
-    lg: { icon: 22, padding: '0.5rem', fontSize: '0.875rem', buttonPadding: '0.5rem 1rem' }
-  }
-
-  const config = sizeConfig[size]
-  const Icon = copied ? Checkmark20Regular : Copy20Regular
-  const iconColor = copied ? 'var(--success)' : 'var(--text-muted)'
-
-  // Minimal variant - just the icon inline
-  if (variant === 'minimal') {
-    return (
-      <button
-        type="button"
-        onClick={handleCopy}
-        {...bind}
-        className={className}
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: 2,
-          border: 'none',
-          background: 'transparent',
-          color: iconColor,
-          cursor: 'pointer',
-          borderRadius: 'var(--radius-xs)',
-          transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
-          transform: pressed ? 'scale(0.9)' : hovered ? 'scale(1.1)' : 'scale(1)',
-          ...style
-        }}
-        title={copied ? successLabel : label}
-      >
-        <Icon style={{ fontSize: config.icon }} />
-      </button>
-    )
-  }
-
-  // Icon variant - icon button with hover state
-  if (variant === 'icon') {
-    return (
-      <button
-        type="button"
-        onClick={handleCopy}
-        {...bind}
-        className={`interactive-icon ${className || ''}`}
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: config.padding,
-          border: '1px solid var(--border-color)',
-          background: pressed ? 'var(--bg-tertiary)' : hovered ? 'var(--bg-tertiary)' : 'var(--bg-secondary)',
-          color: iconColor,
-          cursor: 'pointer',
-          borderRadius: 'var(--radius-sm)',
-          transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
-          transform: pressed ? 'scale(0.95)' : hovered ? 'scale(1.05)' : 'scale(1)',
-          ...style
-        }}
-        title={copied ? successLabel : label}
-      >
-        <Icon style={{ fontSize: config.icon }} />
-      </button>
-    )
-  }
-
-  // Button variant - full button with label
-  return (
-    <button
-      type="button"
-      onClick={handleCopy}
-      {...bind}
-      className={className}
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: '0.375rem',
-        padding: config.buttonPadding,
-        border: '1px solid var(--border-color)',
-        background: copied ? 'var(--success)' : pressed ? 'var(--bg-tertiary)' : hovered ? 'var(--bg-tertiary)' : 'var(--bg-secondary)',
-        color: copied ? 'white' : 'var(--text-primary)',
-        fontSize: config.fontSize,
-        fontWeight: 500,
-        cursor: 'pointer',
-        borderRadius: 6,
-        transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
-        transform: pressed ? 'scale(0.95)' : hovered ? 'scale(1.02)' : 'scale(1)',
-        ...style
-      }}
-    >
-      <Icon style={{ fontSize: config.icon }} />
-      {children || (copied ? successLabel : label)}
-    </button>
-  )
-}
-
-// ============================================
-// COPY FIELD (Input with copy button)
-// ============================================
-interface CopyFieldProps {
+export interface CopyFieldProps extends CopyFeedbackProps {
   value: string
   label?: string
-  onCopy?: () => void
+  /** Accessible name of the copy action. @default 'Copy' */
+  copyLabel?: string
   size?: 'sm' | 'md'
   className?: string
-  style?: React.CSSProperties
+  style?: CSSProperties
+  /** ID of the read-only text field. */
+  id?: string
+  'aria-label'?: string
 }
 
-export function CopyField({
-  value,
-  label,
-  onCopy,
-  size = 'md',
-  className,
-  style
-}: CopyFieldProps) {
-  const [copied, setCopied] = useState(false)
-  const { hovered, pressed, bind } = useInteractionState()
-
-  const handleCopy = useCallback(async () => {
-    try {
-      await navigator.clipboard.writeText(value)
-      setCopied(true)
-      onCopy?.()
-      setTimeout(() => setCopied(false), 2000)
-    } catch (err) {
-      console.error('Failed to copy:', err)
-    }
-  }, [value, onCopy])
-
-  const sizeStyles = {
-    sm: { height: 32, fontSize: '0.75rem', iconSize: 14 },
-    md: { height: 40, fontSize: '0.8125rem', iconSize: 18 }
-  }
-
-  const config = sizeStyles[size]
-
-  return (
-    <div className={className} style={style}>
-      {label && (
-        <label style={{
-          display: 'block',
-          fontSize: '0.8125rem',
-          fontWeight: 500,
-          color: 'var(--text-primary)',
-          marginBottom: '0.375rem'
-        }}>
-          {label}
-        </label>
-      )}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        height: config.height,
-        border: '1px solid var(--border-color)',
-        borderRadius: 'var(--radius-md)',
-        backgroundColor: 'var(--bg-tertiary)',
-        overflow: 'hidden'
-      }}>
-        <input
-          type="text"
-          value={value}
-          readOnly
-          style={{
-            flex: 1,
-            height: '100%',
-            padding: '0 0.75rem',
-            border: 'none',
-            background: 'transparent',
-            fontSize: config.fontSize,
-            color: 'var(--text-secondary)',
-            outline: 'none',
-            fontFamily: 'monospace'
-          }}
-        />
-        <button
-          type="button"
-          onClick={handleCopy}
-          {...bind}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: config.height,
-            height: '100%',
-            border: 'none',
-            borderLeft: '1px solid var(--border-color)',
-            background: copied ? 'var(--success)' : pressed ? 'var(--bg-tertiary)' : hovered ? 'var(--bg-tertiary)' : 'var(--bg-secondary)',
-            color: copied ? 'white' : 'var(--text-muted)',
-            cursor: 'pointer',
-            transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
-            transform: pressed ? 'scale(0.95)' : hovered ? 'scale(1.05)' : 'scale(1)'
-          }}
-          title={copied ? 'Copied!' : 'Copy'}
-        >
-          {copied ? (
-            <Checkmark20Regular style={{ fontSize: config.iconSize }} />
-          ) : (
-            <Copy20Regular style={{ fontSize: config.iconSize }} />
-          )}
-        </button>
-      </div>
-    </div>
-  )
-}
+export const CopyField = forwardRef<HTMLInputElement, CopyFieldProps>(function CopyField({
+  value, label, copyLabel = 'Copy', size = 'md', className, style, id, 'aria-label': ariaLabel, ...feedback
+}, ref) {
+  const generated = useId()
+  const inputId = id ?? generated
+  return <div data-slot="copy-field" data-size={size} className={className} style={style}>
+    {label && <FieldLabel htmlFor={inputId}>{label}</FieldLabel>}
+    <InputGroup>
+      <InputGroupInput id={inputId} ref={ref} value={value} readOnly aria-label={ariaLabel ?? (label ? undefined : 'Text to copy')} />
+      <InputGroupAddon align="inline-end">
+        <CopyButton {...feedback} text={value} variant="minimal" size={size} label={copyLabel} />
+      </InputGroupAddon>
+    </InputGroup>
+  </div>
+})

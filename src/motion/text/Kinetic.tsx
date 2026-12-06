@@ -1,23 +1,21 @@
 import type { CSSProperties } from 'react'
 
-// ============================================
 // KINETIC TEXT
-// ============================================
 // Letters animate individually via staggered CSS animation delays. Each
 // character is wrapped in a span and tagged with a `forge-motion-kinetic-char--${type}`
 // class from motion.css.
 
 export interface KineticProps {
   /**
-   * Text to animate. Must be a string — JSX children are not supported
+   * Text to animate. Must be a string; JSX children are not supported
    * because we split per character.
    */
   children: string
   /**
    * Animation type.
-   * - 'wave'   — gentle up/down
-   * - 'rubber' — horizontal stretch
-   * - 'float'  — slight rotate + float
+   * - 'wave'  ; gentle up/down
+   * - 'rubber'; horizontal stretch
+   * - 'float' ; slight rotate + float
    */
   type?: 'wave' | 'rubber' | 'float'
   /**
@@ -26,7 +24,7 @@ export interface KineticProps {
    */
   stagger?: number
   /**
-   * Override the animation duration (affects all chars) — falls back to
+   * Override the animation duration (affects all chars); falls back to
    * the CSS default set in motion.css (1.6s).
    */
   duration?: number

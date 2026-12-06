@@ -1,40 +1,63 @@
-import { useState, useRef, KeyboardEvent } from 'react'
+import { forwardRef, useEffect, useState, useRef, KeyboardEvent } from 'react'
 import { Dismiss12Regular } from '@fluentui/react-icons'
+import { useForwardedElement } from '../hooks/useForwardedElement'
+import { mergeDescriptions, useFieldIds, useNativeReset } from '../hooks/useFieldControl'
 
-// ============================================
 // TAG INPUT
-// ============================================
-interface TagInputProps {
-  value: string[]
-  onChange: (tags: string[]) => void
+export interface TagInputProps {
+  /** Current tag list. Pass onValueChange to make a controlled list editable. */
+  value?: string[]
+  /** Initial tags for an uncontrolled field, restored by native form reset. */
+  defaultValue?: string[]
+  /** Called with the entire tag list after a tag is added or removed. */
+  onValueChange?: (value: string[]) => void
+  id?: string
+  name?: string
+  form?: string
+  'aria-label'?: string
+  'aria-labelledby'?: string
+  'aria-describedby'?: string
+  'aria-invalid'?: React.AriaAttributes['aria-invalid']
   placeholder?: string
   label?: string
   hint?: string
   error?: string
+  /** Require at least one tag during native form validation. */
   required?: boolean
   disabled?: boolean
   readOnly?: boolean
+  /** Stop accepting tags when this count is reached. */
   maxTags?: number
+  /** Allow the same tag to appear more than once. */
   allowDuplicates?: boolean
-  validateTag?: (tag: string) => boolean | string // true = valid, string = error message
-  transformTag?: (tag: string) => string // Transform before adding (e.g., lowercase)
-  separator?: string | RegExp // Keys that trigger tag creation (default: Enter, comma)
+  /** Return true to accept a tag, false to reject it, or a string to show a validation message. */
+  validateTag?: (tag: string) => boolean | string
+  /** Normalize a candidate before adding it. */
+  transformTag?: (tag: string) => string
+  /** Delimiter used to commit or split entered tags. */
+  separator?: string | RegExp
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'
   variant?: 'default' | 'pills'
   className?: string
   style?: React.CSSProperties
 }
 
-export function TagInput({
-  value,
-  onChange,
+export const TagInput = forwardRef<HTMLInputElement, TagInputProps>(function TagInput({
+  value: controlledValue,
+  defaultValue = [],
+  onValueChange: onChange,
+  id, name, form,
+  'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledBy,
+  'aria-describedby': ariaDescribedBy,
+  'aria-invalid': ariaInvalid,
   placeholder = 'Add...',
   label,
   hint,
   error,
   required,
   disabled,
-  readOnly,
+  readOnly: isReadOnly,
   maxTags,
   allowDuplicates = false,
   validateTag,
@@ -44,10 +67,24 @@ export function TagInput({
   variant = 'default',
   className,
   style
-}: TagInputProps) {
+}, forwardedRef) {
+  const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue)
+  const value = controlledValue ?? uncontrolledValue
+  const readOnly = isReadOnly || (controlledValue !== undefined && !onChange)
+  const canAdd = !readOnly && (maxTags === undefined || value.length < maxTags)
   const [inputValue, setInputValue] = useState('')
   const [localError, setLocalError] = useState<string | null>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const { element: inputRef, attach } = useForwardedElement(forwardedRef)
+  const resetRef = useRef<HTMLInputElement>(null)
+  const fieldIds = useFieldIds(id)
+  useNativeReset(resetRef, () => {
+    if (controlledValue === undefined) setUncontrolledValue(defaultValue)
+    setInputValue('')
+    setLocalError(null)
+  })
+  useEffect(() => {
+    inputRef.current?.setCustomValidity(required && value.length === 0 ? 'Add at least one tag.' : '')
+  }, [required, value.length])
 
   const sizeStyles = {
     xs: { fontSize: '0.7rem',    padding: '0.125rem 0.375rem', tagPadding: '0.0625rem 0.25rem', gap: 3 },
@@ -59,55 +96,58 @@ export function TagInput({
 
   const styles = sizeStyles[size]
   const displayError = error || localError
+  const feedbackId = displayError ? fieldIds.errorId : hint ? fieldIds.hintId : undefined
 
-  const addTag = (tag: string) => {
-    const trimmed = tag.trim()
-    if (!trimmed) return
+  function updateTags(tags: string[]) {
+    if (controlledValue === undefined) setUncontrolledValue(tags)
+    onChange?.(tags)
+  }
 
-    const transformed = transformTag ? transformTag(trimmed) : trimmed
-
-    // Check max tags
-    if (maxTags && value.length >= maxTags) {
-      setLocalError(`Maximum ${maxTags} tags`)
-      return
-    }
-
-    // Check duplicates
-    if (!allowDuplicates && value.includes(transformed)) {
-      setLocalError('Tag déjà ajouté')
-      return
-    }
-
-    // Validate
-    if (validateTag) {
-      const result = validateTag(transformed)
-      if (result !== true) {
-        setLocalError(typeof result === 'string' ? result : 'Tag invalide')
-        return
+  function addTags(tags: string[]) {
+    if (disabled || readOnly) return
+    const next = [...value]
+    let lastError: string | null = null
+    for (const tag of tags) {
+      const trimmed = tag.trim()
+      if (!trimmed) continue
+      const transformed = transformTag ? transformTag(trimmed) : trimmed
+      if (!transformed) continue
+      if (maxTags !== undefined && next.length >= maxTags) {
+        lastError = `Maximum ${maxTags} tags`
+        break
       }
+      if (!allowDuplicates && next.includes(transformed)) {
+        lastError = 'Tag already added.'
+        continue
+      }
+      const result = validateTag?.(transformed) ?? true
+      if (result === true) next.push(transformed)
+      else lastError = typeof result === 'string' ? result : 'Invalid tag.'
     }
-
-    setLocalError(null)
-    onChange([...value, transformed])
-    setInputValue('')
+    setLocalError(lastError)
+    if (next.length !== value.length) {
+      updateTags(next)
+      setInputValue('')
+    }
   }
 
   const removeTag = (index: number) => {
     if (disabled || readOnly) return
     const newTags = [...value]
     newTags.splice(index, 1)
-    onChange(newTags)
+    updateTags(newTags)
   }
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) return
     if (e.key === 'Enter') {
       e.preventDefault()
-      addTag(inputValue)
+      addTags([inputValue])
     } else if (e.key === 'Backspace' && !inputValue && value.length > 0) {
       removeTag(value.length - 1)
     } else if (e.key === ',' || e.key === ';') {
       e.preventDefault()
-      addTag(inputValue)
+      addTags([inputValue])
     }
   }
 
@@ -118,7 +158,7 @@ export function TagInput({
     if (separator) {
       const parts = val.split(separator)
       if (parts.length > 1) {
-        parts.slice(0, -1).forEach(part => addTag(part))
+        addTags(parts.slice(0, -1))
         setInputValue(parts[parts.length - 1])
         return
       }
@@ -130,15 +170,19 @@ export function TagInput({
 
   const handlePaste = (e: React.ClipboardEvent) => {
     e.preventDefault()
-    const pasted = e.clipboardData.getData('text')
+    const pasted = e.clipboardData.getData('text/plain')
     const parts = pasted.split(/[,;\n\t]+/)
-    parts.forEach(part => addTag(part))
+    addTags(parts)
   }
 
   return (
-    <div className={className} style={style}>
+    <div className={className} style={style} role={canAdd ? undefined : 'group'}
+      aria-labelledby={!canAdd ? ariaLabelledBy ?? (label ? fieldIds.labelId : undefined) : undefined}
+      aria-label={canAdd ? undefined : ariaLabel}>
+      <input ref={resetRef} type="hidden" form={form} />
+      {name && value.map((tag, index) => <input key={index} type="hidden" form={form} name={name} value={tag} disabled={disabled} />)}
       {label && (
-        <label style={{
+        <label id={fieldIds.labelId} htmlFor={canAdd ? fieldIds.id : undefined} style={{
           display: 'block',
           fontSize: '0.8125rem',
           fontWeight: 500,
@@ -146,7 +190,7 @@ export function TagInput({
           marginBottom: '0.375rem'
         }}>
           {label}
-          {required && <span style={{ color: 'var(--error)', marginLeft: 4 }}>*</span>}
+          {required && <span aria-hidden="true" style={{ color: 'var(--error-text)', marginLeft: 4 }}>*</span>}
         </label>
       )}
 
@@ -158,25 +202,24 @@ export function TagInput({
           alignItems: 'center',
           gap: styles.gap,
           padding: styles.padding,
-          backgroundColor: disabled ? 'var(--bg-tertiary)' : 'var(--bg-secondary)',
-          border: `1px solid ${displayError ? 'var(--error)' : 'var(--border-color)'}`,
+          backgroundColor: disabled ? 'var(--bg-tertiary)' : 'var(--field-surface, var(--bg-secondary))',
+          border: `1px solid ${displayError ? 'var(--error-text)' : 'var(--border-color)'}`,
           borderRadius: 'var(--radius-md)',
           cursor: disabled ? 'not-allowed' : 'text',
-          transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
+          transition: 'border-color 0.15s ease',
           minHeight: size === 'sm' ? 32 : size === 'lg' ? 48 : 40
         }}
         onFocus={() => {
           const container = inputRef.current?.parentElement
           if (container) {
-            container.style.borderColor = 'var(--brand-primary)'
-            container.style.boxShadow = '0 0 0 3px rgba(163, 91, 255, 0.1)'
+            container.style.outline = 'var(--forge-focus-outline, 2px solid var(--focus-ring))'
+            container.style.outlineOffset = '2px'
           }
         }}
         onBlur={() => {
           const container = inputRef.current?.parentElement
           if (container) {
-            container.style.borderColor = displayError ? 'var(--error)' : 'var(--border-color)'
-            container.style.boxShadow = 'none'
+            container.style.outline = 'none'
           }
         }}
       >
@@ -188,8 +231,8 @@ export function TagInput({
               alignItems: 'center',
               gap: 4,
               padding: styles.tagPadding,
-              backgroundColor: variant === 'pills' ? 'var(--brand-primary)' : 'var(--bg-tertiary)',
-              color: variant === 'pills' ? 'white' : 'var(--text-primary)',
+              backgroundColor: variant === 'pills' ? 'var(--bg-active)' : 'var(--bg-tertiary)',
+              color: 'var(--text-primary)',
               borderRadius: variant === 'pills' ? 'var(--radius-full)' : 'var(--radius-xs)',
               fontSize: styles.fontSize,
               fontWeight: 500
@@ -199,6 +242,7 @@ export function TagInput({
             {!disabled && !readOnly && (
               <button
                 type="button"
+                aria-label={`Remove ${tag}`}
                 onClick={(e) => {
                   e.stopPropagation()
                   removeTag(index)
@@ -232,9 +276,11 @@ export function TagInput({
           </span>
         ))}
 
-        {!readOnly && (!maxTags || value.length < maxTags) && (
+        {canAdd && (
           <input
-            ref={inputRef}
+            ref={attach}
+            id={fieldIds.id}
+            form={form}
             type="text"
             value={inputValue}
             onChange={handleInputChange}
@@ -242,6 +288,12 @@ export function TagInput({
             onPaste={handlePaste}
             placeholder={value.length === 0 ? placeholder : ''}
             disabled={disabled}
+            required={required && value.length === 0}
+            aria-required={required || undefined}
+            aria-label={ariaLabel}
+            aria-labelledby={ariaLabelledBy}
+            aria-describedby={mergeDescriptions(ariaDescribedBy, feedbackId)}
+            aria-invalid={displayError ? true : ariaInvalid}
             style={{
               flex: 1,
               minWidth: 80,
@@ -257,35 +309,31 @@ export function TagInput({
       </div>
 
       {(hint || displayError) && (
-        <p style={{
+        <p id={feedbackId} style={{
           margin: '0.375rem 0 0',
           fontSize: '0.75rem',
-          color: displayError ? 'var(--error)' : 'var(--text-muted)'
+          color: displayError ? 'var(--error-text)' : 'var(--text-muted)'
         }}>
           {displayError || hint}
         </p>
       )}
     </div>
   )
-}
+})
 
-// ============================================
 // EMAIL TAG INPUT (Preset for emails)
-// ============================================
-interface EmailTagInputProps extends Omit<TagInputProps, 'validateTag' | 'transformTag'> {
-  value: string[]
-  onChange: (emails: string[]) => void
-}
+export type EmailTagInputProps = Omit<TagInputProps, 'validateTag' | 'transformTag'>
 
-export function EmailTagInput(props: EmailTagInputProps) {
+export const EmailTagInput = forwardRef<HTMLInputElement, EmailTagInputProps>(function EmailTagInput(props, ref) {
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
   return (
     <TagInput
       {...props}
+      ref={ref}
       placeholder={props.placeholder || 'Add an email...'}
       validateTag={(tag) => emailRegex.test(tag) ? true : 'Invalid email'}
       transformTag={(tag) => tag.toLowerCase().trim()}
     />
   )
-}
+})

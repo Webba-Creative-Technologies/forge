@@ -1,9 +1,8 @@
 import { useEffect, useRef, type CSSProperties } from 'react'
+import { visibleCanvasFrames } from './visibleCanvasFrames'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 
-// ============================================
 // PARTICLE FIELD
-// ============================================
 // A generic floating particle system. Particles drift with light noise,
 // respect bounds, and softly fade in/out with a life cycle. The base
 // primitive for Confetti/Ember/decorative backgrounds.
@@ -100,7 +99,6 @@ export function ParticleField({
     const ro = new ResizeObserver(resize)
     ro.observe(wrapper)
 
-    let raf = 0
     const tick = () => {
       ctx.clearRect(0, 0, width, height)
       for (const p of particles) {
@@ -131,13 +129,12 @@ export function ParticleField({
         ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2)
         ctx.fill()
       }
-      raf = requestAnimationFrame(tick)
     }
-    raf = requestAnimationFrame(tick)
+    const stop = visibleCanvasFrames(wrapper, tick)
 
     return () => {
       ro.disconnect()
-      cancelAnimationFrame(raf)
+      stop()
     }
   }, [count, color, size, speed, gravity, wrap, reduced])
 

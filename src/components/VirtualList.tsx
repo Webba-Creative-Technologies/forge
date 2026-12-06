@@ -1,4 +1,9 @@
-import { useState, useEffect, useRef, CSSProperties, ReactNode } from 'react'
+import { useState, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
+
+export interface VirtualListRange {
+  startIndex: number
+  endIndex: number
+}
 
 export interface VirtualListProps<T> {
   /** Full array of items. */
@@ -7,8 +12,7 @@ export interface VirtualListProps<T> {
   renderItem: (item: T, index: number) => ReactNode
   /**
    * Row height in px. If each row has a different height, pass a function that
-   * returns the height for the given index. For variable heights, an estimated
-   * value is used until the row is measured.
+   * returns the height for the given index. The returned height also sizes the row.
    */
   itemHeight: number | ((index: number) => number)
   /** Visible viewport height in px. Default `400`. */
@@ -19,10 +23,33 @@ export interface VirtualListProps<T> {
   keyExtractor?: (item: T, index: number) => string | number
   /** Empty-state fallback when `items` is empty. */
   empty?: ReactNode
+  /** Marks the list busy while a request is pending. */
+  loading?: boolean
+  /** Content shown while loading. Placed after any existing rows. */
+  loadingContent?: ReactNode
+  /** Error or retry content when the list has no rows, or after existing rows. */
+  error?: ReactNode
+  /** Receives the visible, inclusive range before overscan. */
+  onRangeChange?: (range: VirtualListRange) => void
+  'aria-label'?: string
+  'aria-labelledby'?: string
   /** Called with the current scroll top in px on every scroll event. */
   onScroll?: (scrollTop: number) => void
   className?: string
   style?: CSSProperties
+}
+
+const rowHeight = (height: number) => Number.isFinite(height) && height > 0 ? height : 1
+
+function firstIndex(count: number, include: (index: number) => boolean) {
+  let low = 0
+  let high = count
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2)
+    if (include(middle)) high = middle
+    else low = middle + 1
+  }
+  return low
 }
 
 /**
@@ -45,55 +72,74 @@ export function VirtualList<T>({
   overscan = 5,
   keyExtractor,
   empty,
+  loading = false,
+  loadingContent,
+  error,
+  onRangeChange,
+  'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledBy,
   onScroll,
   className,
   style
 }: VirtualListProps<T>) {
   const containerRef = useRef<HTMLDivElement>(null)
   const [scrollTop, setScrollTop] = useState(0)
+  const [focusedKey, setFocusedKey] = useState<string | number | null>(null)
   const [viewportHeight, setViewportHeight] = useState<number>(typeof height === 'number' ? height : 400)
+  const count = items.length
+  const fixedHeight = typeof itemHeight === 'number' ? rowHeight(itemHeight) : undefined
+  const offsets = useMemo(() => {
+    if (typeof itemHeight === 'number') return null
+    const result = [0]
+    for (let index = 0; index < count; index++) result.push(result[index] + rowHeight(itemHeight(index)))
+    return result
+  }, [count, itemHeight])
 
   useEffect(() => {
     const el = containerRef.current
     if (!el) return
-    if (typeof height !== 'number') {
-      const obs = new ResizeObserver(([entry]) => setViewportHeight(entry.contentRect.height))
-      obs.observe(el)
-      return () => obs.disconnect()
-    }
-    setViewportHeight(height)
+    setViewportHeight(el.clientHeight)
+    if (typeof ResizeObserver !== 'function') return
+    const observer = new ResizeObserver(() => setViewportHeight(el.clientHeight))
+    observer.observe(el)
+    return () => observer.disconnect()
   }, [height])
 
-  if (items.length === 0 && empty !== undefined) {
-    return <>{empty}</>
+  const offset = (index: number) => offsets?.[index] ?? index * (fixedHeight ?? 1)
+  const fullHeight = offset(count)
+  // Loading and retry content can scroll into view below the last row.
+  const maxTop = loading || error != null ? fullHeight : fullHeight - viewportHeight
+  const top = Math.max(0, Math.min(scrollTop, maxTop))
+  const bottom = top + viewportHeight
+  const first = fixedHeight ? Math.min(count, Math.floor(top / fixedHeight)) : firstIndex(count, index => offset(index + 1) > top)
+  const last = fixedHeight ? Math.min(count, Math.ceil(bottom / fixedHeight)) : firstIndex(count, index => offset(index) >= bottom)
+  const edge = Number.isFinite(overscan) ? Math.max(0, Math.floor(overscan)) : 0
+  const start = Math.max(0, first - edge)
+  const end = Math.min(count, last + edge)
+  const getKey = (item: T, index: number) => keyExtractor?.(item, index) ?? index
+  const focusedIndex = useMemo(() => focusedKey === null ? -1 : keyExtractor
+    ? items.findIndex((item, index) => keyExtractor(item, index) === focusedKey)
+    : Number(focusedKey), [focusedKey, items, keyExtractor])
+  const visible = Array.from({ length: end - start }, (_, index) => start + index)
+  if (focusedIndex >= 0 && focusedIndex < count) {
+    if (focusedIndex < start) visible.unshift(focusedIndex)
+    else if (focusedIndex >= end) visible.push(focusedIndex)
   }
 
-  const getHeight = (i: number) => typeof itemHeight === 'function' ? itemHeight(i) : itemHeight
-
-  // Build offset table
-  const offsets: number[] = []
-  let total = 0
-  for (let i = 0; i < items.length; i++) {
-    offsets[i] = total
-    total += getHeight(i)
-  }
-  const fullHeight = total
-
-  // Find first/last visible index using linear scan (fast for fixed heights,
-  // fine for <100k rows with variable heights)
-  let start = 0
-  while (start < items.length && offsets[start] + getHeight(start) < scrollTop) start++
-  let end = start
-  while (end < items.length && offsets[end] < scrollTop + viewportHeight) end++
-
-  start = Math.max(0, start - overscan)
-  end = Math.min(items.length, end + overscan)
-
-  const visible = items.slice(start, end)
+  const rangeChange = useRef(onRangeChange)
+  rangeChange.current = onRangeChange
+  useEffect(() => {
+    if (first < last) rangeChange.current?.({ startIndex: first, endIndex: last - 1 })
+  }, [first, last, count])
 
   return (
     <div
       ref={containerRef}
+      role="region"
+      aria-label={ariaLabelledBy ? undefined : ariaLabel ?? 'Scrollable list'}
+      aria-labelledby={ariaLabelledBy}
+      aria-busy={loading || undefined}
+      tabIndex={0}
       className={className}
       onScroll={(e) => {
         const t = e.currentTarget.scrollTop
@@ -107,20 +153,26 @@ export function VirtualList<T>({
         ...style
       }}
     >
-      <div style={{ height: fullHeight, position: 'relative' }}>
-        {visible.map((item, i) => {
-          const index = start + i
-          const top = offsets[index]
-          const key = keyExtractor ? keyExtractor(item, index) : index
+      <div role="list" style={{ height: fullHeight, position: 'relative' }}
+        onBlur={event => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setFocusedKey(null)
+        }}>
+        {visible.map(index => {
+          const item = items[index]
+          const key = getKey(item, index)
           return (
             <div
               key={key}
+              role="listitem"
+              aria-posinset={index + 1}
+              aria-setsize={count}
+              onFocus={() => setFocusedKey(key)}
               style={{
                 position: 'absolute',
-                top,
+                top: offset(index),
                 left: 0,
                 right: 0,
-                height: getHeight(index)
+                height: offset(index + 1) - offset(index)
               }}
             >
               {renderItem(item, index)}
@@ -128,6 +180,7 @@ export function VirtualList<T>({
           )
         })}
       </div>
+      {loading ? <div role="status">{loadingContent ?? 'Loading…'}</div> : error ?? (count === 0 ? empty : undefined)}
     </div>
   )
 }

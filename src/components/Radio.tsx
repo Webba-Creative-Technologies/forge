@@ -1,13 +1,13 @@
-import { ReactNode } from 'react'
+import '../styles/radio-group.css'
+import { createContext, forwardRef, useContext, useRef, useState, type AriaAttributes, type InputHTMLAttributes, type ReactNode } from 'react'
 import { useIsMobile } from '../hooks/useResponsive'
 import { useInteractionState } from '../hooks/useInteractionState'
+import { mergeDescriptions, useFieldIds, useNativeChecked, useNativeReset } from '../hooks/useFieldControl'
 
-// ============================================
 // RADIO (with built-in hover/press animations)
-// ============================================
-interface RadioProps {
-  checked: boolean
-  onChange: (checked: boolean) => void
+export interface RadioProps extends Pick<InputHTMLAttributes<HTMLInputElement>, 'id' | 'form' | 'required' | 'defaultChecked' | 'aria-label' | 'aria-labelledby' | 'aria-describedby' | 'aria-invalid' | 'aria-required'> {
+  checked?: boolean
+  onCheckedChange?: (checked: boolean) => void
   label?: string
   description?: string
   disabled?: boolean
@@ -16,17 +16,21 @@ interface RadioProps {
   value?: string
 }
 
-export function Radio({
+export const Radio = forwardRef<HTMLInputElement, RadioProps>(function Radio({
   checked,
-  onChange,
+  defaultChecked,
+  onCheckedChange,
   label,
   description,
   disabled = false,
   size = 'md',
   name,
-  value
-}: RadioProps) {
+  value,
+  ...props
+}, forwardedRef) {
   const { hovered, pressed, bind } = useInteractionState({ enabled: !disabled })
+  const field = useFieldIds(props.id)
+  const { attach, selected, control } = useNativeChecked(checked, defaultChecked, onCheckedChange, forwardedRef)
 
   const sizeMap = {
     xs: { dimension: 14, dot: 7 },
@@ -40,10 +44,11 @@ export function Radio({
 
   return (
     <label
+      htmlFor={field.id}
       {...bind}
       style={{
         display: 'flex',
-        alignItems: 'flex-start',
+        alignItems: description ? 'flex-start' : 'center',
         gap: '0.75rem',
         cursor: disabled ? 'not-allowed' : 'pointer',
         opacity: disabled ? 0.5 : 1,
@@ -57,16 +62,20 @@ export function Radio({
           width: dimension,
           height: dimension,
           flexShrink: 0,
-          marginTop: 2
+          marginTop: description ? 2 : 0
         }}
       >
         <input
+          ref={attach}
+          {...props}
+          {...control}
+          id={field.id}
           type="radio"
           name={name}
           value={value}
-          checked={checked}
-          onChange={e => onChange(e.target.checked)}
           disabled={disabled}
+          aria-labelledby={props['aria-labelledby'] ?? (!props['aria-label'] && label ? field.labelId : undefined)}
+          aria-describedby={mergeDescriptions(props['aria-describedby'], description ? field.hintId : undefined)}
           style={{
             position: 'absolute',
             opacity: 0,
@@ -77,24 +86,22 @@ export function Radio({
           }}
         />
         <span
+          aria-hidden="true"
+          data-slot="radio-indicator"
           style={{
+            boxSizing: 'border-box',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             width: dimension,
             height: dimension,
+            pointerEvents: 'none',
             borderRadius: '50%',
-            border: `2px solid ${checked ? 'var(--brand-primary)' : hovered && !disabled ? 'var(--brand-primary)' : 'var(--border-color)'}`,
+            border: `2px solid ${selected || (hovered && !disabled) ? 'var(--text-primary)' : 'var(--border-control)'}`,
             backgroundColor: 'transparent',
             transition: 'all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275)',
             transform: pressed && !disabled ? 'scale(0.85)' : hovered && !disabled ? 'scale(1.1)' : 'scale(1)',
-            boxShadow: checked
-              ? hovered && !disabled
-                ? '0 0 0 4px color-mix(in srgb, var(--brand-primary) 25%, transparent), 0 2px 8px color-mix(in srgb, var(--brand-primary) 30%, transparent)'
-                : '0 2px 6px color-mix(in srgb, var(--brand-primary) 25%, transparent)'
-              : hovered && !disabled
-                ? '0 0 0 4px color-mix(in srgb, var(--brand-primary) 10%, transparent)'
-                : 'none'
+            boxShadow: 'none'
           }}
         >
           <span
@@ -102,10 +109,9 @@ export function Radio({
               width: dotSize,
               height: dotSize,
               borderRadius: '50%',
-              backgroundColor: 'var(--brand-primary)',
-              transform: checked ? 'scale(1)' : 'scale(0)',
-              transition: 'transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275)',
-              boxShadow: checked ? '0 0 4px color-mix(in srgb, var(--brand-primary) 50%, transparent)' : 'none'
+              backgroundColor: 'var(--text-primary)',
+              transform: selected ? 'scale(1)' : 'scale(0)',
+              transition: 'transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275)'
             }}
           />
         </span>
@@ -113,7 +119,7 @@ export function Radio({
       {(label || description) && (
         <span style={{ display: 'flex', flexDirection: 'column', gap: '0.125rem' }}>
           {label && (
-            <span style={{
+            <span id={field.labelId} style={{
               fontSize: size === 'sm' ? '0.8125rem' : size === 'lg' ? '0.9375rem' : '0.875rem',
               fontWeight: 500,
               color: 'var(--text-primary)',
@@ -123,7 +129,7 @@ export function Radio({
             </span>
           )}
           {description && (
-            <span style={{
+            <span id={field.hintId} style={{
               fontSize: size === 'sm' ? '0.75rem' : size === 'lg' ? '0.875rem' : '0.8125rem',
               color: 'var(--text-muted)'
             }}>
@@ -134,11 +140,9 @@ export function Radio({
       )}
     </label>
   )
-}
+})
 
-// ============================================
 // RADIO GROUP
-// ============================================
 interface RadioOption {
   value: string
   label: string
@@ -146,27 +150,89 @@ interface RadioOption {
   disabled?: boolean
 }
 
-interface RadioGroupProps {
-  value: string
-  onChange: (value: string) => void
-  options: RadioOption[]
+interface RadioGroupFields extends Pick<AriaAttributes, 'aria-label' | 'aria-labelledby' | 'aria-describedby' | 'aria-invalid'> {
+  value?: string
+  defaultValue?: string
+  onValueChange?: (value: string) => void
   name: string
+  form?: string
+  required?: boolean
+  disabled?: boolean
   label?: string
+  hint?: string
+  error?: string
+}
+
+function useRadioGroupValue(value: string | undefined, defaultValue: string | undefined, onValueChange: RadioGroupFields['onValueChange']) {
+  const ref = useRef<HTMLFieldSetElement>(null)
+  const [internalValue, setInternalValue] = useState(defaultValue ?? '')
+  useNativeReset(ref, () => {
+    if (value === undefined) setInternalValue(defaultValue ?? '')
+  })
+  return {
+    ref,
+    value: value ?? internalValue,
+    select(next: string) {
+      if (value === undefined) setInternalValue(next)
+      onValueChange?.(next)
+    }
+  }
+}
+
+interface RadioGroupContextValue {
+  name: string
+  value: string
+  disabled?: boolean
+  required?: boolean
+  form?: string
+  select: (value: string) => void
+}
+const RadioGroupContext = createContext<RadioGroupContextValue | null>(null)
+export interface RadioGroupItemProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'checked' | 'defaultChecked' | 'value'> {
+  value: string
+}
+export const RadioGroupItem = forwardRef<HTMLInputElement, RadioGroupItemProps>(function RadioGroupItem({ value, disabled, onChange, ...props }, ref) {
+  const group = useContext(RadioGroupContext)
+  if (!group) throw new Error('RadioGroupItem requires a RadioGroup.')
+  return <input {...props} type="radio" ref={ref} data-slot="radio-group-native-item" name={group.name}
+    form={props.form ?? group.form} required={props.required ?? group.required} disabled={disabled || group.disabled}
+    checked={group.value === value} value={value} onChange={event => { onChange?.(event); if (event.target.checked) group.select(value) }} />
+})
+
+export interface RadioGroupProps extends Omit<RadioGroupFields, 'name'> {
+  name?: string
+  options?: RadioOption[]
+  children?: ReactNode
+  dir?: 'ltr' | 'rtl'
   orientation?: 'horizontal' | 'vertical'
   size?: 'sm' | 'md' | 'lg'
 }
 
 export function RadioGroup({
   value,
-  onChange,
+  defaultValue,
+  onValueChange,
   options,
-  name,
+  children,
+  name: suppliedName,
+  form,
+  required,
+  disabled,
   label,
+  hint,
+  error,
   orientation = 'vertical',
-  size = 'md'
+  size = 'md',
+  ...aria
 }: RadioGroupProps) {
+  const group = useRadioGroupValue(value, defaultValue, onValueChange)
+  const field = useFieldIds()
+  const name = suppliedName ?? field.id
   return (
-    <fieldset style={{ border: 'none', margin: 0, padding: 0 }}>
+    <fieldset role={options ? undefined : 'radiogroup'} ref={group.ref} form={form} disabled={disabled} {...aria}
+      aria-describedby={mergeDescriptions(aria['aria-describedby'], hint ? field.hintId : undefined, error ? field.errorId : undefined)}
+      aria-invalid={error ? true : aria['aria-invalid']}
+      style={{ border: 'none', margin: 0, padding: 0, minInlineSize: 0 }}>
       {label && (
         <legend style={{
           fontSize: '0.8125rem',
@@ -180,29 +246,33 @@ export function RadioGroup({
       <div style={{
         display: 'flex',
         flexDirection: orientation === 'horizontal' ? 'row' : 'column',
+        flexWrap: orientation === 'horizontal' ? 'wrap' : undefined,
         gap: orientation === 'horizontal' ? '1.5rem' : '0.75rem'
       }}>
-        {options.map(option => (
+        <RadioGroupContext.Provider value={{ name, value: group.value, select: group.select, disabled, required, form }}>{children}</RadioGroupContext.Provider>
+        {options?.map(option => (
           <Radio
             key={option.value}
             name={name}
+            form={form}
+            required={required}
             value={option.value}
-            checked={value === option.value}
-            onChange={() => onChange(option.value)}
+            checked={group.value === option.value}
+            onCheckedChange={() => group.select(option.value)}
             label={option.label}
             description={option.description}
-            disabled={option.disabled}
+            disabled={disabled || option.disabled}
             size={size}
           />
         ))}
       </div>
+      {hint && <p id={field.hintId} style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>{hint}</p>}
+      {error && <p id={field.errorId} role="alert" style={{ color: 'var(--error-text)', fontSize: '0.75rem' }}>{error}</p>}
     </fieldset>
   )
 }
 
-// ============================================
 // RADIO CARD GROUP
-// ============================================
 interface RadioCardOption {
   value: string
   label: string
@@ -211,12 +281,8 @@ interface RadioCardOption {
   disabled?: boolean
 }
 
-interface RadioCardGroupProps {
-  value: string
-  onChange: (value: string) => void
+export interface RadioCardGroupProps extends RadioGroupFields {
   options: RadioCardOption[]
-  name: string
-  label?: string
   columns?: 1 | 2 | 3 | 4
 }
 
@@ -225,17 +291,27 @@ function RadioCardItem({
   option,
   isSelected,
   name,
+  form,
+  required,
+  disabled,
   onChange
 }: {
   option: RadioCardOption
   isSelected: boolean
   name: string
+  form?: string
+  required?: boolean
+  disabled?: boolean
   onChange: (value: string) => void
 }) {
-  const { hovered, pressed, bind } = useInteractionState({ enabled: !option.disabled })
+  const { hovered, pressed, bind } = useInteractionState({ enabled: !disabled })
+  const field = useFieldIds()
+  const { ref, control } = useNativeChecked(isSelected, undefined, () => onChange(option.value))
 
   return (
     <label
+      data-slot="radio-choice-card"
+      htmlFor={field.id}
       {...bind}
       style={{
         display: 'flex',
@@ -244,43 +320,46 @@ function RadioCardItem({
         padding: '1rem',
         backgroundColor: isSelected
           ? 'var(--bg-tertiary)'
-          : hovered && !option.disabled
+          : hovered && !disabled
             ? 'var(--bg-tertiary)'
             : 'var(--bg-secondary)',
-        border: `2px solid ${isSelected ? 'var(--brand-primary)' : hovered && !option.disabled ? 'var(--border-color)' : 'var(--border-subtle)'}`,
+        border: `2px solid ${isSelected ? 'var(--text-primary)' : 'var(--border-control)'}`,
         borderRadius: 'var(--radius-lg)',
-        cursor: option.disabled ? 'not-allowed' : 'pointer',
-        opacity: option.disabled ? 0.5 : 1,
+        cursor: disabled ? 'not-allowed' : 'pointer',
+        opacity: disabled ? 0.5 : 1,
         transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
-        transform: pressed && !option.disabled ? 'scale(0.98)' : 'scale(1)',
-        boxShadow: isSelected
-          ? '0 0 0 1px var(--brand-primary), 0 4px 12px color-mix(in srgb, var(--brand-primary) 15%, transparent)'
-          : 'none',
+        transform: pressed && !disabled ? 'scale(0.98)' : 'scale(1)',
+        boxShadow: 'none',
         userSelect: 'none',
         WebkitUserSelect: 'none'
       }}
     >
       <input
+        ref={ref}
+        {...control}
+        id={field.id}
         type="radio"
         name={name}
+        form={form}
+        required={required}
         value={option.value}
-        checked={isSelected}
-        onChange={() => onChange(option.value)}
-        disabled={option.disabled}
-        style={{ display: 'none' }}
+        disabled={disabled}
+        aria-labelledby={field.labelId}
+        aria-describedby={option.description ? field.hintId : undefined}
+        style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }}
       />
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+      <div data-slot="radio-card-heading" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
         {option.icon && (
-          <span style={{
+          <span aria-hidden="true" style={{
             display: 'flex',
-            color: isSelected ? 'var(--brand-primary)' : 'var(--text-secondary)',
+            color: isSelected ? 'var(--text-primary)' : 'var(--text-secondary)',
             transition: 'all 0.15s ease',
-            transform: hovered && !option.disabled ? 'scale(1.1)' : 'scale(1)'
+            transform: hovered && !disabled ? 'scale(1.1)' : 'scale(1)'
           }}>
             {option.icon}
           </span>
         )}
-        <span style={{
+        <span id={field.labelId} style={{
           fontSize: '0.875rem',
           fontWeight: 500,
           color: 'var(--text-primary)'
@@ -289,7 +368,7 @@ function RadioCardItem({
         </span>
       </div>
       {option.description && (
-        <span style={{
+        <span id={field.hintId} style={{
           fontSize: '0.8125rem',
           color: 'var(--text-muted)',
           lineHeight: 1.4
@@ -303,17 +382,29 @@ function RadioCardItem({
 
 export function RadioCardGroup({
   value,
-  onChange,
+  defaultValue,
+  onValueChange,
   options,
   name,
+  form,
+  required,
+  disabled,
   label,
-  columns = 2
+  hint,
+  error,
+  columns = 2,
+  ...aria
 }: RadioCardGroupProps) {
   const isMobile = useIsMobile()
   const responsiveColumns = isMobile ? 1 : columns
+  const group = useRadioGroupValue(value, defaultValue, onValueChange)
+  const field = useFieldIds()
 
   return (
-    <fieldset style={{ border: 'none', margin: 0, padding: 0 }}>
+    <fieldset ref={group.ref} form={form} disabled={disabled} {...aria}
+      aria-describedby={mergeDescriptions(aria['aria-describedby'], hint ? field.hintId : undefined, error ? field.errorId : undefined)}
+      aria-invalid={error ? true : aria['aria-invalid']}
+      style={{ border: 'none', margin: 0, padding: 0, minInlineSize: 0 }}>
       {label && (
         <legend style={{
           fontSize: '0.8125rem',
@@ -326,19 +417,24 @@ export function RadioCardGroup({
       )}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: `repeat(${responsiveColumns}, 1fr)`,
+        gridTemplateColumns: `repeat(${responsiveColumns}, minmax(0, 1fr))`,
         gap: '0.75rem'
       }}>
         {options.map(option => (
           <RadioCardItem
             key={option.value}
             option={option}
-            isSelected={value === option.value}
+            isSelected={group.value === option.value}
             name={name}
-            onChange={onChange}
+            form={form}
+            required={required}
+            disabled={disabled || option.disabled}
+            onChange={group.select}
           />
         ))}
       </div>
+      {hint && <p id={field.hintId} style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>{hint}</p>}
+      {error && <p id={field.errorId} role="alert" style={{ color: 'var(--error-text)', fontSize: '0.75rem' }}>{error}</p>}
     </fieldset>
   )
 }

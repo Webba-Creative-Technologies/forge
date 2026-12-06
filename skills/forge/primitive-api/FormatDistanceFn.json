@@ -1,0 +1,1 @@
+{"calendar-locales":{"FormatDistanceFn":{"declaration":"export type FormatDistanceFn = (token: FormatDistanceToken, count: number, options?: FormatDistanceFnOptions) => string;","variants":[],"signatures":[]}}}

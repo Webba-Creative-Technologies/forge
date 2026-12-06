@@ -1,9 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 
-// ============================================
 // CONFETTI
-// ============================================
 // Canvas-based particle burst. Fires a one-shot cascade when `trigger`
 // changes. Zero deps, respects useReducedMotion.
 

@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 
-// ============================================
 // CIPHER (Matrix-style reveal)
-// ============================================
 // Characters are initially shown as random glyphs from a pool. Over the
 // course of `duration`, each character progressively "solves" to its
 // correct value with the left-most chars locking first.

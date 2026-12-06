@@ -2,12 +2,10 @@ import { useRef, type CSSProperties, type ReactNode } from 'react'
 import { useCursorPosition } from '../hooks/useCursorPosition'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 
-// ============================================
 // GLOW AREA
-// ============================================
 // Renders a soft radial glow that follows the cursor within the wrapped
 // area. Differs from Spotlight in that it's behind the content and uses
-// a softer falloff — useful for adding ambient brand light to sections.
+// a softer falloff; useful for adding ambient brand light to sections.
 
 export interface GlowAreaProps {
   children: ReactNode

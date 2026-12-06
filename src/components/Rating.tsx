@@ -1,9 +1,8 @@
-import { useState } from 'react'
+import '../styles/rating.css'
+import { useId, useState } from 'react'
 import { Star20Filled, Star20Regular, StarHalf20Filled } from '@fluentui/react-icons'
 
-// ============================================
 // RATING
-// ============================================
 interface RatingProps {
   value: number
   onChange?: (value: number) => void
@@ -31,114 +30,45 @@ export function Rating({
   className,
   style
 }: RatingProps) {
+  const name = useId()
   const [hoverValue, setHoverValue] = useState<number | null>(null)
-  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
-  const [pressedIndex, setPressedIndex] = useState<number | null>(null)
-
-  const sizeConfig = {
-    sm: { icon: 16, gap: 2 },
-    md: { icon: 20, gap: 4 },
-    lg: { icon: 28, gap: 6 }
-  }
-
-  const config = sizeConfig[size]
-  const displayValue = hoverValue !== null ? hoverValue : value
-
-  const handleClick = (index: number, isHalf: boolean) => {
-    if (readOnly || !onChange) return
-    const newValue = isHalf ? index + 0.5 : index + 1
-    onChange(newValue)
-  }
-
-  const handleMouseMove = (e: React.MouseEvent, index: number) => {
-    if (readOnly) return
-    const rect = e.currentTarget.getBoundingClientRect()
-    const x = e.clientX - rect.left
-    const isHalf = allowHalf && x < rect.width / 2
-    setHoverValue(isHalf ? index + 0.5 : index + 1)
-    setHoveredIndex(index)
-  }
-
-  const handleMouseLeave = () => {
-    setHoverValue(null)
-    setHoveredIndex(null)
-  }
+  const displayValue = (readOnly ? null : hoverValue) ?? value
+  const step = allowHalf ? 0.5 : 1
+  const iconSize = { sm: 16, md: 20, lg: 28 }[size]
+  const gap = { sm: 2, md: 4, lg: 6 }[size]
 
   return (
     <div className={className} style={style}>
-      {label && (
-        <label style={{
-          display: 'block',
-          fontSize: '0.8125rem',
-          fontWeight: 500,
-          color: 'var(--text-primary)',
-          marginBottom: '0.375rem'
-        }}>
-          {label}
-        </label>
-      )}
-      <div style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: config.gap
-      }}>
+      {label && <div data-slot="rating-label">{label}</div>}
+      <div role={readOnly ? 'img' : 'radiogroup'}
+        aria-label={readOnly ? `${label ?? 'Rating'}: ${value} out of ${max}` : label ?? 'Rating'}
+        data-slot="rating" style={{ gap }}
+        onPointerLeave={() => setHoverValue(null)} onPointerCancel={() => setHoverValue(null)}
+        onKeyDown={() => setHoverValue(null)}>
         {Array.from({ length: max }, (_, index) => {
           const filled = displayValue >= index + 1
-          const half = allowHalf && displayValue === index + 0.5
-
-          const isHovered = hoveredIndex === index
-          const isPressed = pressedIndex === index
-
-          return (
-            <span
-              key={index}
-              onClick={(e) => {
-                const rect = e.currentTarget.getBoundingClientRect()
-                const x = e.clientX - rect.left
-                const isHalf = allowHalf && x < rect.width / 2
-                handleClick(index, isHalf)
-              }}
-              onMouseMove={(e) => handleMouseMove(e, index)}
-              onMouseLeave={handleMouseLeave}
-              onMouseDown={() => !readOnly && setPressedIndex(index)}
-              onMouseUp={() => setPressedIndex(null)}
-              style={{
-                display: 'flex',
-                cursor: readOnly ? 'default' : 'pointer',
-                color: filled || half ? color : 'var(--text-muted)',
-                transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
-                transform: isPressed ? 'scale(0.95)' : isHovered ? 'scale(1.2)' : 'scale(1)',
-                filter: isHovered ? 'drop-shadow(0 0 8px rgba(245, 158, 11, 0.6))' : 'none'
-              }}
-            >
-              {half ? (
-                <StarHalf20Filled style={{ fontSize: config.icon }} />
-              ) : filled ? (
-                <Star20Filled style={{ fontSize: config.icon }} />
-              ) : (
-                <Star20Regular style={{ fontSize: config.icon }} />
-              )}
-            </span>
-          )
-        })}
-        {showValue && (
-          <span style={{
-            marginLeft: 4,
-            fontSize: size === 'sm' ? '0.75rem' : '0.875rem',
-            color: 'var(--text-secondary)',
-            fontWeight: 500
-          }}>
-            {value.toFixed(allowHalf ? 1 : 0)}
+          const half = allowHalf && !filled && displayValue >= index + 0.5
+          const Icon = filled ? Star20Filled : half ? StarHalf20Filled : Star20Regular
+          return <span key={index} data-slot="rating-star" data-interactive={readOnly ? undefined : ''}
+            style={{ color: filled || half ? color : 'var(--text-muted)' }}>
+            <Icon aria-hidden="true" data-half={half || undefined} style={{ width: iconSize, height: iconSize }} />
+            {!readOnly && (allowHalf ? [0.5, 1] : [1]).map(part => {
+              const score = index + part
+              return <input key={part} type="radio" name={name} value={score}
+                aria-label={`${score} out of ${max}`} checked={value === score}
+                onChange={() => onChange?.(score)}
+                onPointerMove={event => { if (event.pointerType !== 'touch') setHoverValue(score) }}
+                style={{ insetInlineStart: part === 1 ? `${(1 - step) * 100}%` : 0, width: `${step * 100}%` }} />
+            })}
           </span>
-        )}
+        })}
+        {showValue && <span aria-hidden="true" data-slot="rating-value">{value.toFixed(allowHalf ? 1 : 0)}</span>}
       </div>
     </div>
   )
 }
 
-// ============================================
 // RATING DISPLAY (Read-only compact)
-// ============================================
 interface RatingDisplayProps {
   value: number
   max?: number
@@ -149,7 +79,7 @@ interface RatingDisplayProps {
 
 export function RatingDisplay({
   value,
-  max: _max = 5,
+  max = 5,
   size = 'sm',
   color = 'var(--warning)',
   showCount
@@ -157,8 +87,8 @@ export function RatingDisplay({
   const iconSize = size === 'sm' ? 14 : 18
 
   return (
-    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-      <Star20Filled style={{ fontSize: iconSize, color }} />
+    <div role="img" aria-label={`${value} out of ${max}${showCount === undefined ? '' : `, ${showCount} reviews`}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+      <Star20Filled style={{ width: iconSize, height: iconSize, color }} />
       <span style={{
         fontSize: size === 'sm' ? '0.75rem' : '0.875rem',
         fontWeight: 600,

@@ -1,0 +1,1 @@
+{"calendar-locales":{"LocaleUnitValue":{"declaration":"export type LocaleUnitValue = Era | Quarter | Month | Day | LocaleDayPeriod;","variants":[],"signatures":[]}}}

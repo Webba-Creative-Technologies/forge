@@ -1,0 +1,50 @@
+/* The body and either header anchor can follow the same centered page column. */
+[data-panel-header-layout] {
+  --panel-edge-inset: 1rem;
+  --panel-content-inset: max(var(--panel-edge-inset), calc((100% - var(--forge-panel-content-width, 32rem)) / 2));
+  --panel-title-inset: var(--panel-content-inset);
+  --panel-close-inset: var(--panel-content-inset);
+  --panel-header-right: var(--panel-edge-inset);
+}
+[data-panel-header-layout][data-title-position="edge"] { --panel-title-inset: var(--panel-edge-inset); }
+[data-panel-header-layout][data-close-position="edge"] { --panel-close-inset: var(--panel-edge-inset); }
+
+/* Sheet normally supplies padding on the panel; aligned surfaces own their section insets. */
+[data-forge-sheet][data-slot="dialog-content"][data-side][data-panel-header-layout] { padding-inline: 0; }
+
+/* Limit these rules to panel sections. Sheets containing another dialog keep separate header layouts. */
+:is([data-panel-header-layout], [data-panel-header-layout][data-title-position] > :is([data-slot="dialog"], [data-forge-part="drawer-inner"])) {
+  &:has(> [data-slot="dialog-header-close"]) { --panel-header-right: calc(var(--panel-close-inset) + 2.75rem); }
+
+  & > :is([data-slot="dialog-header"], [data-forge-part="drawer-header"], [data-panel-configured-header]) {
+    position: relative;
+    min-width: 0;
+    box-sizing: border-box;
+    text-align: left;
+    overflow-wrap: anywhere;
+    padding-left: var(--panel-title-inset);
+    padding-right: var(--panel-header-right);
+    /* A caller may use an explicit close inside the header instead of the automatic Sheet control. */
+    &:has(:is([data-slot="dialog-close"], [data-forge-part="drawer-close"], [data-panel-configured-close])) {
+      --panel-header-right: calc(var(--panel-close-inset) + 2.75rem);
+      min-height: 2.25rem;
+    }
+  }
+
+  & > :is([data-slot="dialog-body"], [data-forge-part="drawer-body"], [data-slot="dialog-footer"], [data-forge-part="drawer-footer"]) {
+    box-sizing: border-box;
+    padding-inline: var(--panel-content-inset);
+  }
+
+  & > [data-slot="dialog-header-close"],
+  & > :is([data-slot="dialog-header"], [data-forge-part="drawer-header"], [data-panel-configured-header])
+      :is([data-slot="dialog-close"], [data-forge-part="drawer-close"], [data-panel-configured-close]) {
+    position: absolute;
+    inset-inline: auto;
+    right: var(--panel-close-inset);
+    top: 0;
+  }
+  & > [data-slot="dialog-header-close"],
+  & > :is([data-forge-part="drawer-header"], [data-panel-configured-header])
+      :is([data-forge-part="drawer-close"], [data-panel-configured-close]) { top: .75rem; }
+}

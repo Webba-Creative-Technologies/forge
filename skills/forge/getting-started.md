@@ -9,7 +9,7 @@ npm install wss3-forge @fluentui/react-icons
 npx wss3-forge init
 ```
 
-The `init` command copies the `/forge` skill into `.claude/skills/forge/`, so Claude Code auto-loads it when you ask for UI work.
+In Claude Code, invoke `/forge` to load the skill from `.claude/skills/forge/`. For Codex, run `npx wss3-forge init --target codex` instead and invoke `$forge` to load the skill from `.agents/skills/forge/`.
 
 ## 2. Wrap your app
 
@@ -33,6 +33,22 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 `import 'wss3-forge/styles'` pulls in both `animations.css` and `motion.css`. Without it, motion primitives render without their baseline keyframes.
 
 `ForgeProvider` injects every CSS variable Forge needs. Without it, components render unstyled.
+
+### Next.js App Router
+
+Import `'wss3-forge/styles'` in `app/layout.tsx`. Define a client component in `app/providers.tsx` using `'use client'` and put `ForgeProvider` there. Render that wrapper around `children` inside the root layout. Import stateful Forge compositions in client components.
+
+### Install a recipe
+
+```bash
+npx wss3-forge list
+npx wss3-forge search status
+npx wss3-forge view status-summary
+npx wss3-forge add status-summary --dry-run
+npx wss3-forge add status-summary
+```
+
+Review the target files and dependency compatibility first. Install any reported dependencies in your app before applying the recipe. Use `--json` for structured output and `--force` only when replacing a conflicting file. The status summary is added to `components/forge/status-summary.tsx` inside the project.
 
 ## 3. Write your first page
 
@@ -120,37 +136,58 @@ Pass a flat `theme` object. See [theming.md](theming.md) for every field.
 
 ### Add toasts
 
+Install the optional Sonner peer with `npm install sonner` before using this entry.
+
 ```tsx
-import { ForgeProvider, ToastProvider, useToast, Button } from 'wss3-forge'
+import { ForgeProvider, Button } from 'wss3-forge'
+import { Toaster, toast } from 'wss3-forge/sonner'
 
 function Root() {
   return (
     <ForgeProvider>
-      <ToastProvider position="bottom-right">
-        <App />
-      </ToastProvider>
+      <Toaster position="bottom-right" />
+      <App />
     </ForgeProvider>
   )
 }
 
 function SaveButton() {
-  const { success, error } = useToast()
-  return <Button onClick={() => success('Saved!')}>Save</Button>
+  return <Button onClick={() => toast.success('Saved!')}>Save</Button>
 }
 ```
 
 ### Add a Ctrl+K command palette
 
 ```tsx
-import { CommandBar } from 'wss3-forge'
+import { useEffect, useState } from 'react'
+import { Button, Command, CommandDialog, CommandEmpty, CommandInput, CommandItem, CommandList } from 'wss3-forge'
 
-const [open, setOpen] = useState(false)
+export function PrintPalette() {
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    function toggle(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        if (!event.repeat) setOpen(value => !value)
+      }
+    }
+    window.addEventListener('keydown', toggle)
+    return () => window.removeEventListener('keydown', toggle)
+  }, [])
 
-<CommandBar
-  open={open}
-  onClose={() => setOpen(false)}
-  onSearch={(q) => myResults(q)}
-/>
+  return <>
+    <Button variant="secondary" onClick={() => setOpen(true)}>Find an action</Button>
+    <CommandDialog open={open} onOpenChange={setOpen} showCloseButton>
+      <Command label="Print actions">
+        <CommandInput placeholder="Find an action…" />
+        <CommandList>
+          <CommandEmpty>No actions found.</CommandEmpty>
+          <CommandItem value="print" onSelect={() => { setOpen(false); window.print() }}>Print document</CommandItem>
+        </CommandList>
+      </Command>
+    </CommandDialog>
+  </>
+}
 ```
 
 ### Add motion
@@ -177,7 +214,7 @@ Respect `prefers-reduced-motion`: Forge handles it automatically.
 | Look up a prop | [components.md](components.md) |
 | Use a CSS variable | [tokens.md](tokens.md) |
 | Build a full dashboard | [patterns.md](patterns.md) |
-| Create a block template | [patterns.md](patterns.md#block-creation) |
+| Create a block template | [patterns.md](patterns.md#creating-a-block) |
 | Tune motion | [motion.md](motion.md) |
 | Understand the rules | [../../AGENTS.md](../../AGENTS.md) + [design.md](design.md) |
 
@@ -185,7 +222,7 @@ Respect `prefers-reduced-motion`: Forge handles it automatically.
 
 Short version:
 
-1. Import only from `'wss3-forge'`. No deep imports.
+1. Use `wss3-forge` by default and the documented [public primitive entry](primitive-backends.md) when the project uses an optional backend for that component.
 2. Icons only from `@fluentui/react-icons`. Naming: `{Name}{Size}{Style}`.
 3. Colors via `var(--...)`. No hardcoded hex or RGB.
 4. Spacing via gap/padding props on Forge primitives. No raw `px`/`rem`.

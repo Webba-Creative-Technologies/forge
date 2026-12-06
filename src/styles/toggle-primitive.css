@@ -1,0 +1,135 @@
+/* Outline toggles keep a secondary surface when idle and deepen its neutral tint when selected. */
+:is([data-forge-selected-outline], [data-forge-toggle][data-slot="toggle"][data-variant="outline"], .forge-toggle-variant-outline) {
+  --forge-toggle-selected-fill: color-mix(in srgb, var(--text-primary) 14%, var(--bg-primary));
+  @media (hover: hover) {
+    &:hover:where(:not(:disabled, [aria-disabled="true"], [data-disabled])) {
+      --forge-toggle-selected-fill: color-mix(in srgb, var(--text-primary) 17%, var(--bg-primary));
+    }
+  }
+  &:active:where(:not(:disabled, [aria-disabled="true"], [data-disabled])) {
+    --forge-toggle-selected-fill: color-mix(in srgb, var(--text-primary) 20%, var(--bg-primary));
+  }
+}
+
+:is([data-forge-toggle][data-slot="toggle"], .forge-toggle) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: fit-content;
+  height: var(--size-md);
+  padding: 0 1.125rem;
+  gap: .5rem;
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 500;
+  line-height: 1;
+  background-color: var(--button-ghost-bg, transparent);
+  color: var(--text-secondary);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease;
+
+  &:is([data-size="sm"], .forge-toggle-size-sm) { height: var(--size-sm); padding-inline: 1rem; gap: .375rem; font-size: .8125rem; }
+  &:is([data-size="lg"], .forge-toggle-size-lg) { height: var(--size-lg); padding-inline: 1.375rem; font-size: .9375rem; }
+  &:is([data-variant="outline"], .forge-toggle-variant-outline, [aria-pressed="true"], [data-state="on"], [data-selected]) {
+    background-color: color-mix(in srgb, var(--text-primary) 3%, var(--bg-primary));
+    color: var(--text-primary);
+    border-color: var(--border-color);
+    box-shadow: var(--shadow-button);
+  }
+  &:is(:disabled, [aria-disabled="true"], [data-disabled]) { cursor: not-allowed; opacity: .5; }
+  &:focus-visible { outline: var(--forge-focus-outline, 2px solid var(--focus-ring)); outline-offset: 2px; }
+  @media (hover: hover) {
+    &:hover:where(:not(:disabled, [aria-disabled="true"], [data-disabled])) {
+      background-color: var(--bg-subtle);
+      color: var(--text-primary);
+
+      &:is([data-variant="outline"], .forge-toggle-variant-outline, [aria-pressed="true"], [data-state="on"], [data-selected]) {
+        background-color: color-mix(in srgb, var(--text-primary) 7%, var(--bg-primary));
+        color: var(--text-primary);
+        border-color: var(--border-color);
+        box-shadow: var(--shadow-button-hover);
+      }
+    }
+  }
+  &:active:where(:not(:disabled, [aria-disabled="true"], [data-disabled])):is([data-variant="outline"], .forge-toggle-variant-outline, [aria-pressed="true"], [data-state="on"], [data-selected]) {
+    background-color: color-mix(in srgb, var(--text-primary) 10%, var(--bg-primary));
+    box-shadow: inset 0 1px 3px rgba(0,0,0,.1);
+  }
+  &:is([data-variant="outline"], .forge-toggle-variant-outline):is([aria-pressed="true"], [data-state="on"], [data-selected]) {
+    background-color: var(--forge-toggle-selected-fill);
+  }
+}
+
+/* Groups keep compact icon targets and inherit appearance from their nearest group. */
+[data-forge-toggle-group], [data-slot="toggle-group-item"][data-size="default"] {
+  --forge-group-item-height: var(--size-md);
+  --forge-group-item-font: .875rem;
+}
+[data-forge-toggle-group], [data-slot="toggle-group-item"][data-variant="default"] {
+  --forge-group-item-bg: var(--button-ghost-bg, transparent);
+  --forge-group-item-hover: var(--bg-subtle);
+  --forge-group-item-selected: color-mix(in srgb, var(--text-primary) 3%, var(--bg-primary));
+  --forge-group-item-selected-hover: color-mix(in srgb, var(--text-primary) 7%, var(--bg-primary));
+  --forge-group-item-border: transparent;
+}
+
+:is([data-forge-toggle-group], [data-slot="toggle-group-item"]):is([data-size="sm"], .forge-toggle-size-sm) {
+  --forge-group-item-height: var(--size-sm);
+  --forge-group-item-font: .8125rem;
+}
+:is([data-forge-toggle-group], [data-slot="toggle-group-item"]):is([data-size="lg"], .forge-toggle-size-lg) {
+  --forge-group-item-height: var(--size-lg);
+  --forge-group-item-font: .9375rem;
+}
+:is([data-forge-toggle-group], [data-slot="toggle-group-item"]):is([data-variant="outline"], .forge-toggle-variant-outline) {
+  --forge-group-item-bg: color-mix(in srgb, var(--text-primary) 3%, var(--bg-primary));
+  --forge-group-item-hover: color-mix(in srgb, var(--text-primary) 7%, var(--bg-primary));
+  --forge-group-item-selected: color-mix(in srgb, var(--text-primary) 14%, var(--bg-primary));
+  --forge-group-item-selected-hover: color-mix(in srgb, var(--text-primary) 17%, var(--bg-primary));
+  --forge-group-item-border: var(--border-color);
+}
+[data-forge-toggle][data-slot="toggle-group-item"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  gap: var(--spacing-xs);
+  height: var(--forge-group-item-height);
+  min-width: var(--forge-group-item-height);
+  padding-inline: var(--spacing-sm);
+  background-color: var(--forge-group-item-bg);
+  color: var(--text-primary);
+  border: 1px solid var(--forge-group-item-border);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: var(--forge-group-item-font);
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+
+  &:is([aria-pressed="true"], [aria-checked="true"], [data-state="on"], [data-pressed], [data-selected]) {
+    background-color: var(--forge-group-item-selected);
+    color: var(--forge-group-selected-ink, var(--text-primary));
+    border-color: var(--forge-group-selected-border, var(--border-color));
+  }
+  @media (hover: hover) {
+    &:hover:where(:not(:disabled, [aria-disabled="true"], [data-disabled])) {
+      background-color: var(--forge-group-item-hover);
+
+      &:is([aria-pressed="true"], [aria-checked="true"], [data-state="on"], [data-pressed], [data-selected]) {
+        background-color: var(--forge-group-item-selected-hover);
+      }
+    }
+  }
+  &:focus-visible { z-index: 1; outline: var(--forge-focus-outline, 2px solid var(--focus-ring)); outline-offset: 2px; }
+  &:is(:disabled, [aria-disabled="true"], [data-disabled]) { opacity: .5; cursor: not-allowed; }
+}
+[data-forge-toggle-group] { display: inline-flex; align-items: center; }
+[data-forge-toggle-group][data-orientation="vertical"] { flex-direction: column; }
+[data-forge-toggle-group][data-joined="true"]:not([data-orientation="vertical"]) > :is([data-forge-toggle], .forge-toggle):not(:first-child) { border-start-start-radius: 0; border-end-start-radius: 0; margin-inline-start: -1px; }
+[data-forge-toggle-group][data-joined="true"]:not([data-orientation="vertical"]) > :is([data-forge-toggle], .forge-toggle):not(:last-child) { border-start-end-radius: 0; border-end-end-radius: 0; }
+[data-forge-toggle-group][data-joined="true"][data-orientation="vertical"] > :is([data-forge-toggle], .forge-toggle):not(:first-child) { border-start-start-radius: 0; border-start-end-radius: 0; margin-block-start: -1px; }
+[data-forge-toggle-group][data-joined="true"][data-orientation="vertical"] > :is([data-forge-toggle], .forge-toggle):not(:last-child) { border-end-start-radius: 0; border-end-end-radius: 0; }

@@ -1,8 +1,6 @@
 import { useState, useEffect, useRef, ReactNode } from 'react'
 
-// ============================================
 // AFFIX (Sticky on scroll)
-// ============================================
 interface AffixProps {
   children: ReactNode
   offsetTop?: number
@@ -99,9 +97,7 @@ export function Affix({
   )
 }
 
-// ============================================
 // STICKY HEADER (common use case)
-// ============================================
 interface StickyHeaderProps {
   children: ReactNode
   offset?: number
@@ -142,9 +138,7 @@ export function StickyHeader({
   )
 }
 
-// ============================================
 // STICKY SIDEBAR (for side navigation)
-// ============================================
 interface StickySidebarProps {
   children: ReactNode
   topOffset?: number
@@ -233,10 +227,12 @@ export function StickySidebar({
   )
 }
 
-// ============================================
 // SCROLL INDICATOR (progress bar)
-// ============================================
 interface ScrollIndicatorProps {
+  /** Omit to follow the page. For a panel, pass its scrollable element and place the indicator inside a positioned wrapper. */
+  container?: HTMLElement | null
+  /** Accessible name of the reading progress bar. */
+  label?: string
   color?: string
   height?: number
   position?: 'top' | 'bottom'
@@ -246,6 +242,8 @@ interface ScrollIndicatorProps {
 }
 
 export function ScrollIndicator({
+  container,
+  label = 'Reading progress',
   color = 'var(--brand-primary)',
   height = 3,
   position = 'top',
@@ -256,29 +254,56 @@ export function ScrollIndicator({
   const [progress, setProgress] = useState(0)
 
   useEffect(() => {
-    const handleScroll = () => {
-      const scrollTop = window.scrollY
-      const docHeight = document.documentElement.scrollHeight - window.innerHeight
-      const scrollPercent = docHeight > 0 ? (scrollTop / docHeight) * 100 : 0
-      setProgress(Math.min(100, Math.max(0, scrollPercent)))
+    if (container === null) {
+      setProgress(0)
+      return
     }
-
-    window.addEventListener('scroll', handleScroll, { passive: true })
-    handleScroll()
-
-    return () => window.removeEventListener('scroll', handleScroll)
-  }, [])
+    const viewport = container ?? document.scrollingElement ?? document.documentElement
+    const source = container ?? window
+    function measure() {
+      const range = viewport.scrollHeight - viewport.clientHeight
+      setProgress(range > 0 ? Math.max(0, Math.min(100, 100 * viewport.scrollTop / range)) : 0)
+    }
+    const resize = new ResizeObserver(measure)
+    function observeSizes() {
+      resize.disconnect()
+      resize.observe(viewport)
+      if (container) {
+        for (const child of container.children) resize.observe(child, { box: 'border-box' })
+      } else {
+        resize.observe(document.body, { box: 'border-box' })
+      }
+      measure()
+    }
+    const children = container ? new MutationObserver(observeSizes) : null
+    if (container) children?.observe(container, { childList: true })
+    observeSizes()
+    source.addEventListener('scroll', measure, { passive: true })
+    window.addEventListener('resize', measure)
+    return () => {
+      children?.disconnect()
+      resize.disconnect()
+      source.removeEventListener('scroll', measure)
+      window.removeEventListener('resize', measure)
+    }
+  }, [container])
 
   return (
     <div
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(progress)}
       className={className}
       style={{
-        position: 'fixed',
+        position: container === undefined ? 'fixed' : 'absolute',
+        pointerEvents: 'none',
         [position]: 0,
         left: 0,
         right: 0,
         height,
-        backgroundColor: 'rgba(0, 0, 0, 0.1)',
+        backgroundColor: 'var(--border-color)',
         zIndex,
         ...style
       }}
@@ -286,9 +311,8 @@ export function ScrollIndicator({
       <div
         style={{
           height: '100%',
-          width: `${progress}%`,
-          backgroundColor: color,
-          transition: 'width 0.1s linear'
+          inlineSize: `${progress}%`,
+          backgroundColor: color
         }}
       />
     </div>

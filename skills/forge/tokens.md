@@ -7,21 +7,28 @@ Design tokens that Forge injects as CSS variables on `<html>` via `ForgeProvider
 | Variable | Purpose |
 |---|---|
 | `--brand-primary` | Primary brand color |
+| `--brand-fill` | Filled controls and labels. Pair with `--brand-on-primary`. Violet fills are shaded for white text when needed. |
 | `--brand-secondary` | Secondary brand color (gradient stop, chart accent) |
-| `--active-color` | Active-nav accent. Auto-derived from `brandPrimary` when `activeColor` is empty |
+| `--brand-on-primary`, `--brand-on-secondary` | Foreground over a filled brand surface |
+| `--brand-text` | Brand foreground for links, text and icons on theme surfaces |
+| `--focus-ring` | Focus indicator on theme surfaces |
+| `--chart-primary`, `--chart-on-primary` | Default plotted marks and text over their fill |
+| `--active-color` | Active-nav accent. Uses `textPrimary` when `activeColor` is empty |
 | `--bg-primary` | Page background |
 | `--bg-secondary` | Card surface (layer 1) |
 | `--bg-tertiary` | Subtle surface / inner layer (layer 2) |
+| `--field-surface` | Local field surface. Card, Table and dialog panels set it to the next surface in the theme. Fields outside those panels default to `--bg-secondary`. |
 | `--bg-dropdown` | Dropdown menu background |
 | `--bg-elevated` | Floating cards, popovers (layer 3) |
 | `--bg-subtle` | Ghost-button hover, neutral subtle fills |
-| `--bg-hover` | Interactive hover. Auto-derived from `brandPrimary` @ 8% alpha |
-| `--bg-active` | Active/selected item. Auto-derived from `brandPrimary` @ 12% alpha |
+| `--bg-hover` | Interactive hover. Defaults to a 7% tint of `textPrimary` |
+| `--bg-active` | Active/selected item. Defaults to a 12% tint of `textPrimary` |
 | `--text-primary` | Body text |
 | `--text-secondary` | De-emphasized text |
 | `--text-muted` | Disabled or hint text |
-| `--border-color` | Default borders |
+| `--border-color` | Default borders and quiet edges for inactive text fields and pickers |
 | `--border-subtle` | Subtle separators |
+| `--border-control` | High-contrast edge for interactive indicators such as checkbox borders and slider thumbs |
 
 ## Status
 
@@ -34,15 +41,17 @@ Two alias sets are injected. Both point to the same values. Use either.
 | `--error` | `--color-error` |
 | `--info` | `--color-info` |
 
+For readable status text and icons on theme surfaces, use `--success-text`, `--warning-text`, `--error-text`, or `--info-text`. Use the corresponding `--*-on-fill` foreground when the whole surface uses the status color.
+
 ## Radius
 
 | Variable | Default |
 |---|---|
-| `--radius-xs` | `4px` |
-| `--radius-sm` | `6px` |
-| `--radius-md` | `8px` |
-| `--radius-lg` | `12px` |
-| `--radius-xl` | `16px` |
+| `--radius-xs` | `2px` |
+| `--radius-sm` | `4px` |
+| `--radius-md` | `6px` |
+| `--radius-lg` | `8px` |
+| `--radius-xl` | `10px` |
 | `--radius-full` | `9999px` |
 
 Override per-value via `<ForgeProvider theme={{ radiusMd: '10px', radiusLg: '14px' }}>`.
@@ -81,6 +90,7 @@ Eight presets. Read via `var(--shadow-*)` or consume through a component.
 | Variable | Preset |
 |---|---|
 | `--shadow-card` | Card |
+| `--shadow-card-elevated` | Elevated card. Uses the app's card override when supplied. |
 | `--shadow-dropdown` | Dropdown |
 | `--shadow-modal` | Modal |
 | `--shadow-toast` | Toast |
@@ -123,7 +133,7 @@ Types: `ShadowSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl'`, `ShadowHardness 
 
 ## Motion tokens
 
-CSS variables (mirror the TypeScript constants):
+`ForgeProvider` exposes durations, easings and the active motion scale as CSS variables.
 
 Durations:
 - `--duration-instant` (`0ms`)
@@ -151,7 +161,7 @@ Easings:
 
 Scale: `--motion-scale` (`0.5` subtle, `1` normal, `1.8` dramatic). Set via `<ForgeProvider motionScale="subtle|normal|dramatic">`.
 
-TypeScript constants (same values):
+Public JavaScript constants:
 
 ```tsx
 import { DURATIONS, EASINGS, SPRINGS, MOTION_SCALES } from 'wss3-forge'
@@ -162,7 +172,7 @@ SPRINGS.gentle            // { stiffness: 100, damping: 15, mass: 1 }
 MOTION_SCALES.dramatic    // 1.8
 ```
 
-Spring presets: `stiff | bouncy | gentle | wobbly | molasses`.
+`SPRINGS` provides JavaScript configuration for the spring solver. Use `stiff`, `bouncy`, `gentle`, `wobbly` or `molasses` as a preset, for example `useSpring(value, { preset: 'gentle' })`.
 
 ## Z-index scale
 

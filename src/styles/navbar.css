@@ -1,0 +1,12 @@
+[data-navbar-sized-logo] > picture,
+[data-navbar-sized-logo] :is(img, svg) {
+  display: block;
+  width: auto;
+  height: 100%;
+}
+
+[data-navbar-sized-logo] > :is(a, span) {
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+}

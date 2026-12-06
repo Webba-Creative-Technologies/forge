@@ -1,0 +1,25 @@
+[data-forge-part="textarea-control"] {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 80px;
+  box-sizing: border-box;
+  resize: vertical;
+  padding: .75rem;
+  border: 1px solid var(--border-color);
+  border-radius: min(var(--radius-sm), 12px);
+  color: var(--text-primary);
+  background: var(--field-surface, var(--bg-secondary));
+  font-family: inherit;
+  font-size: .875rem;
+  transition: border-color .15s ease;
+}
+/* Bare controls grow with content unless the caller chooses an explicit row count. */
+[data-forge-part="textarea-control"]:not([rows]) {
+  field-sizing: content;
+  min-height: max(80px, calc(4lh + 1.5rem + 2px));
+}
+[data-forge-part="textarea-control"]::placeholder { color:var(--text-muted); }
+[data-forge-part="textarea-control"]:is(:focus-visible, [data-forge-keyboard-focus],[data-focus-visible]) { outline:var(--forge-focus-outline, 2px solid var(--focus-ring)); outline-offset:2px; }
+[data-forge-part="textarea-control"]:is([aria-invalid="true"],[data-invalid]) { border-color:var(--error-text); }
+[data-forge-part="textarea-control"]:is(:disabled,[data-disabled]) { opacity:.5; cursor:not-allowed; }

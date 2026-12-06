@@ -1,11 +1,28 @@
 # Theming
 
-`ForgeProvider` injects every CSS variable Forge components rely on. Wrap the app once, at the root, never nested.
+`ForgeProvider` injects the CSS variables Forge components rely on. Wrap the app at the root and reuse that provider for ordinary screens. Add a scoped provider for an intentional theme boundary, such as a theme preview.
+
+## Portable theme presets
+
+Save the Theme Creator JSON export as `forge-theme.json`. `ForgeThemePreset` version 1 keeps the dark and light token overrides, initial mode, font stack and shadows together.
+
+```tsx
+import { ForgeProvider, getForgeThemeProps, parseForgeThemePreset } from 'wss3-forge'
+import savedTheme from './forge-theme.json'
+
+const preset = parseForgeThemePreset(savedTheme)
+const providerProps = getForgeThemeProps(preset)
+
+// Apply providerProps to the app's existing provider.
+<ForgeProvider {...providerProps}><App /></ForgeProvider>
+```
+
+`parseForgeThemePreset` accepts JSON text or a decoded value and throws for malformed input or an unsupported version. Handle its error when importing external settings. Pass a mode to `getForgeThemeProps(preset, mode)` to override the starting palette. Use `serializeForgeThemePreset(preset, 'json')` to save both palettes or pass `'jsx'` for a provider wrapper.
 
 <a id="brand-customization-in-30-seconds"></a>
 ## Brand customization in 30 seconds
 
-Pass a `theme` override to `ForgeProvider`. Hover, active, and focus tints auto-derive from `brandPrimary`. Radius and font flow into every component without per-component overrides.
+Pass a `theme` override to `ForgeProvider`. Hover, active, and focus tints derive from `brandPrimary`. Brand fills and brand text use separate foreground tokens. Radius and font flow through the provider.
 
 ```tsx
 <ForgeProvider
@@ -38,7 +55,11 @@ interface ForgeTheme {
   // Brand
   brandPrimary: string
   brandSecondary: string
-  activeColor: string    // empty string → auto-derived from brandPrimary
+  brandOnPrimary?: string
+  brandOnSecondary?: string
+  brandText?: string
+  focusRing?: string
+  activeColor: string    // empty string → uses textPrimary
   // Backgrounds (low to high elevation)
   bgPrimary: string
   bgSecondary: string
@@ -46,8 +67,8 @@ interface ForgeTheme {
   bgDropdown: string
   bgElevated: string
   bgSubtle: string
-  bgHover: string        // empty → auto-derived from brandPrimary @ 8% alpha
-  bgActive: string       // empty → auto-derived from brandPrimary @ 12% alpha
+  bgHover: string        // empty → uses a 7% tint of textPrimary
+  bgActive: string       // empty → uses a 12% tint of textPrimary
   // Text
   textPrimary: string
   textSecondary: string
@@ -82,23 +103,25 @@ interface ForgeTheme {
 
 There is no nested `dark:{}` / `light:{}` shape. Pass one flat object. `mode` picks the base palette, `theme` overrides on top.
 
+Forge derives foregrounds and focus colors for sRGB hex, RGB and HSL values. For a brand color supplied through a CSS variable, named color or another CSS function, provide explicit `brandOnPrimary`, `brandOnSecondary`, `brandText`, and `focusRing` when the fallback colors do not fit the palette. Check custom combinations on their actual surfaces. The raw brand colors remain available for fills and decoration.
+
 ## `darkTheme` defaults
 
 ```ts
-brandPrimary:   '#8B5CF6'
+brandPrimary:   '#8b5cf6'
 brandSecondary: '#F97316'
-activeColor:    ''   // auto-derived from brandPrimary
+activeColor:    ''   // uses textPrimary
 bgPrimary:      '#0F0F0F'
 bgSecondary:    '#181818'
 bgTertiary:     '#222222'
 bgDropdown:     '#2A2A2A'
 bgElevated:     '#323232'
 bgSubtle:       'rgba(255, 255, 255, 0.04)'
-bgHover:        ''   // auto-derived from brandPrimary @ 8% alpha
-bgActive:       ''   // auto-derived from brandPrimary @ 12% alpha
+bgHover:        ''   // uses a 7% tint of textPrimary
+bgActive:       ''   // uses a 12% tint of textPrimary
 textPrimary:    '#FFFFFF'
 textSecondary:  '#9CA3AF'
-textMuted:      '#6B7280'
+textMuted:      '#9599A5'
 borderColor:    '#2E2E2E'
 borderSubtle:   '#202020'
 success:        '#10B981'
@@ -110,22 +133,22 @@ info:           '#60A5FA'
 ## `lightTheme` defaults
 
 ```ts
-brandPrimary:   '#A35BFF'
+brandPrimary:   '#8b5cf6'
 brandSecondary: '#FD9173'
 activeColor:    ''
-bgPrimary:      '#f9f8fc'
+bgPrimary:      '#f8f8f8'
 bgSecondary:    '#ffffff'
-bgTertiary:     '#f3f1fa'
+bgTertiary:     '#f1f1f1'
 bgDropdown:     '#ffffff'
 bgElevated:     '#ffffff'
-bgSubtle:       'rgba(26, 22, 37, 0.04)'
+bgSubtle:       'rgba(25, 25, 25, 0.04)'
 bgHover:        ''
 bgActive:       ''
-textPrimary:    '#1a1625'
-textSecondary:  '#4a4458'
-textMuted:      '#6b6680'
-borderColor:    '#d4d0e0'
-borderSubtle:   '#e8e5ef'
+textPrimary:    '#191919'
+textSecondary:  '#444444'
+textMuted:      '#5b5b5b'
+borderColor:    '#d4d4d4'
+borderSubtle:   '#e8e8e8'
 success:        '#10b981'
 warning:        '#f97316'
 error:          '#ef4444'
@@ -196,7 +219,8 @@ const [mode, setMode] = useState<'dark' | 'light'>('dark')
 ## Full example
 
 ```tsx
-import { ForgeProvider, ToastProvider, NotificationProvider, NavigationProvider } from 'wss3-forge'
+import { ForgeProvider, NotificationProvider, NavigationProvider } from 'wss3-forge'
+import { Toaster } from 'wss3-forge/sonner'
 import 'wss3-forge/styles/animations.css'
 import 'wss3-forge/styles/motion.css'
 
@@ -215,15 +239,14 @@ export function Root({ children }: { children: React.ReactNode }) {
       reducedMotion="auto"
     >
       <NavigationProvider>
-        <ToastProvider position="bottom-right">
-          <NotificationProvider position="top-right">
-            {children}
-          </NotificationProvider>
-        </ToastProvider>
+        <NotificationProvider position="top-right">
+          <Toaster position="bottom-right" />
+          {children}
+        </NotificationProvider>
       </NavigationProvider>
     </ForgeProvider>
   )
 }
 ```
 
-`ToastProvider`, `NotificationProvider`, and `NavigationProvider` are separate providers. Only mount the ones your app uses.
+Mount one `Toaster` for Sonner notifications. `NotificationProvider` and `NavigationProvider` remain separate providers; mount the ones your app uses.

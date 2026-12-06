@@ -1,16 +1,15 @@
 # Forge Motion
 
-Animation library that ships inside `wss3-forge`. All exports come from the main package, no separate import path.
+Forge Motion ships inside `wss3-forge`. Import its components and hooks from the main package and load the full Forge stylesheet once in the app entry.
 
 ```tsx
 import { Motion, AnimatePresence, Stagger, Magnetic, Tilt } from 'wss3-forge'
-import 'wss3-forge/styles/animations.css'
-import 'wss3-forge/styles/motion.css'
+import 'wss3-forge/styles'
 ```
 
-Both CSS imports are required for motion to render correctly.
+The full stylesheet includes the animation and motion keyframes. Apps that load styles in slices can import `wss3-forge/styles/animations.css` for transition utilities and `wss3-forge/styles/motion.css` for effects such as Marquee and Shimmer.
 
-Motion respects `ForgeProvider`'s `motionScale` prop (scales every translate/scale delta) and `reducedMotion` policy (collapses to instant transitions when the user requests reduced motion). Always wrap the app in `ForgeProvider` when using motion components.
+Wrap your app in `ForgeProvider` to set its motion policy. `motionScale` multiplies the translation and scale deltas in `Motion` and the travel distance in `RevealOnScroll`. The `reducedMotion` policy makes `Motion` transitions immediate when reduction is active.
 
 ## Core
 
@@ -28,8 +27,8 @@ Animatable element wrapper. The most general motion primitive.
 | `whileInView` | `MotionProperties \| string \| false` | none |
 | `whileFocus` | `MotionProperties \| string \| false` | none |
 | `whileDrag` | `MotionProperties \| string \| false` | none |
-| `viewport` | `{ once?, threshold?, margin? }` | `{ once: false, threshold: 0 }` |
-| `transition` | `MotionTransition` | `{ duration: 'fast', easing: 'standard' }` |
+| `viewport` | `{ once?: boolean, threshold?: number, margin?: string }` | `{ once: true, threshold: 0.15, margin: '0px' }` |
+| `transition` | `MotionTransition` | `{ duration: 'fast', easing: 'standard', delay: 0 }` |
 | `variants` | `Record<string, MotionProperties>` | none |
 | `as` | `ElementType` | `'div'` |
 | `drag` | `boolean \| 'x' \| 'y'` | `false` |
@@ -40,13 +39,27 @@ Animatable element wrapper. The most general motion primitive.
 | `onDragStart`, `onDrag`, `onDragEnd` | `(event, info) => void` | none |
 | `layout` | `boolean \| 'position' \| 'size'` | `false` |
 | `layoutId` | `string` | none |
-| `layoutTransition` | `MotionTransition` | inherits |
+| `layoutTransition` | `MotionTransition` | uses the resolved transition when omitted |
 | `onAnimationComplete` | `() => void` | none |
 | `onExitComplete` | `() => void` | none |
 
-`MotionProperties`: `opacity`, `x`, `y`, `scale`, `scaleX`, `scaleY`, `rotate`, `backgroundColor`, `color`, `borderColor`, `borderRadius`, `filter`, `boxShadow`. Each accepts a single value or an array (keyframes).
+`MotionProperties` supports `opacity`, `x`, `y`, `scale`, `scaleX`, `scaleY`, `rotate`, `backgroundColor`, `color`, `borderColor`, `borderRadius`, `filter` and `boxShadow`.
 
-`MotionTransition`: `duration` (DurationKey or number ms), `easing` (EasingKey or string), `delay`, `when`, `staggerChildren`, `delayChildren`.
+For a mount transition, `initial` sets the starting style and `animate` sets the next-frame target. Omit `initial` or set `initial={false}` to start directly at `animate`. An array on `animate` can still play keyframes. Updating the active scalar `animate` target transitions from the current style.
+
+Use arrays on `animate` for keyframes. The longest array sets the number of evenly spaced steps, with offsets rounded to whole percentages. Shorter arrays hold their final value through the remaining steps, and scalar values stay constant. A single-step sequence and arrays in other states resolve to the final value.
+
+`MotionTransition` accepts duration tokens or milliseconds and easing tokens or a CSS easing string. `delay`, `staggerChildren` and `delayChildren` use milliseconds. `when` accepts `beforeChildren` or `afterChildren`. The default duration is `fast` (150 ms) and the default easing is `standard`.
+
+Under reduced motion, `Motion` skips the mount transition and keyframe playback. It applies the active target immediately, with array properties resolved to their final values. Translation and scale deltas become zero. Rotation and properties such as opacity still reach their target values.
+
+`onAnimationComplete` responds to the element's own CSS animation or transition end events. Keep essential logic independent of this callback, since a target change that produces no CSS end event may leave it uncalled. Under reduced motion, `Motion` schedules the callback as soon as the target applies.
+
+Gesture states select one complete target in priority order. Exit comes first, then drag, tap, keyboard focus, hover, in-view and the normal animation state. Include any values you need to preserve in the active target.
+
+`whileHover` uses pointer entry and leave events, which may also occur on touch. Keep essential actions available without a hover gesture. `whileTap` follows pointer down until release, cancellation or leave. Use a button for actions so it responds to keyboard activation independently of the gesture effect. `whileFocus` follows Forge keyboard modality and can respond to keyboard focus on a descendant.
+
+`whileInView` observes the document viewport. Scrollable ancestors can clip the observed element. `threshold` is the minimum visible fraction needed to enter and `margin` adjusts the viewport bounds. Set `once: false` to restore the resting target after the element leaves the viewport, so it can enter again. Reduced motion skips the observer and selects the in-view target immediately when no higher-priority state is active.
 
 ```tsx
 <Motion
@@ -58,9 +71,39 @@ Animatable element wrapper. The most general motion primitive.
 </Motion>
 ```
 
+#### Variants and orchestration
+
+Define named `MotionProperties` targets in `variants`. Set a named `animate` on a parent with variants and omit `animate` from descendants that should inherit it. Each descendant uses its own variant map. A layout wrapper can pass down the name, and an explicit descendant `animate` takes precedence. Give each element its own `initial`, `exit` or gesture state when it needs one.
+
+Set `delayChildren` and `staggerChildren` on the parent transition to delay direct child positions. The order follows the React children of that Motion element. A single wrapper occupies one position, so use direct Motion children for individual stagger. Add `when: 'beforeChildren'` to run the parent first. The parent's delay and duration are added to the children's own timing.
+
+`when: 'afterChildren'` schedules the parent after the longest declared direct Motion child transition. A child's duration and delay come from `MotionConfig` and its own transition, and its scheduled stagger contributes to the total. The parent's own delay applies afterward. This works with scalar targets and keyframes. A wrapper or custom component whose child timing is hidden uses a parent-duration estimate. This schedules CSS timing from the props without watching descendant completion events. Reduced motion applies the targets immediately.
+
+#### Drag
+
+Use `drag` for both axes or `drag="x"` and `drag="y"` for one axis. Drag starts when a pointer presses the element, and `whileDrag` supplies its active visual state. Offer a keyboard control for the same task when moving the element changes an application value. For a numeric setting, use Forge `Slider`.
+
+`dragConstraints` accepts signed pixel limits from the starting layout position or a ref to a bounding element. Forge measures the ref when each gesture begins. `dragElastic` controls how far the pointer can pull past those limits while held. It defaults to `0.35`. Use `0` for a hard limit and `1` for the full pointer displacement.
+
+On release, `dragSnapToOrigin` takes precedence over `dragMomentum`. Snapping returns the drag translation to zero. Momentum uses recent pointer velocity and keeps the release movement within the constraints. With both options off, the element settles at its last permitted offset. Reduced motion keeps direct dragging available, skips inertia and makes snap immediate.
+
+`onDragStart`, `onDrag` and `onDragEnd` receive the original `PointerEvent` and a `DragInfo` object. `point` uses viewport pixels, `offset` reports the element's drag translation in pixels during movement and release, and `velocity` uses pixels per second. The start callback reports zero offset and velocity. The end callback runs before snap or momentum, and receives `pointerup` or `pointercancel`.
+
+#### Layout
+
+Use `layout` on a Motion element that stays mounted and rerenders when its box changes. `true` animates position and size, `"position"` moves the element while its size changes immediately, and `"size"` animates size at the new position. Forge measures ordinary layout relative to the document scroll position. Elements within a fixed ancestor use viewport coordinates. Use a stable scroll position when measuring inside an independently scrolling container.
+
+Use `layoutId` for a handoff between elements. Place the same ID on the outgoing element and its incoming replacement. The registry is shared, so use a separate ID per independent interaction. React `useId` can provide one value to reuse within an interaction. Layout playback uses the destination's `layoutTransition` object when supplied and the resolved `MotionConfig` and element `transition` otherwise. Missing duration and easing default to `fast` and `standard`.
+
+Forge plays the transform through the Web Animations API and fades a shared destination into place. Reduced motion, zero duration or unavailable playback applies the destination layout immediately. Only duration and easing control layout playback. Keep the final layout responsive so content stays inside its container during and after the animation.
+
 ### `AnimatePresence`
 
-Animates children out when they unmount. Wrap the conditional.
+Keep `AnimatePresence` mounted around conditional, keyed `Motion` children. Give each child a stable key and an `exit` target. Forge retains the exiting node through the resolved exit timing, including any `afterChildren` delay. When the browser runs CSS transitions, Forge waits for their actual completion. Without an active transition it uses the resolved timing. Reduced motion schedules removal immediately.
+
+In `sync`, entering and exiting children can overlap. In `wait`, incoming children wait for active exits and only the latest requested children can enter. Reintroducing an exiting key cancels its exit. `onExitComplete` runs once when a completed exit leaves no other exits active. A canceled exit alone does not fire it.
+
+In `popLayout`, exiting children keep their captured positions out of normal flow. Put them inside a positioned container. When using a custom direct child, forward the injected `isPresent`, `onExitComplete`, `style` and ref to its Motion element so Forge can measure and complete its exit.
 
 | Prop | Type | Default |
 |---|---|---|
@@ -81,7 +124,7 @@ Animates children out when they unmount. Wrap the conditional.
 
 ### `MotionConfig`
 
-Sets a default `transition` for every descendant `Motion`.
+Sets transition defaults for descendants. Nested `MotionConfig` values override matching parent fields, and a `Motion` transition can override individual fields again.
 
 | Prop | Type |
 |---|---|
@@ -144,11 +187,11 @@ Fades and translates a child when it enters the viewport.
 
 ### `Parallax`
 
-Translates a child as the user scrolls.
+Translates a child as the page scrolls vertically. `axis` chooses where the offset is applied. Reduced motion leaves the child in its normal position.
 
 | Prop | Type | Default |
 |---|---|---|
-| `speed` | `number` (0 none, 0.3 subtle, 1 match scroll, negative reverses) | `0.3` |
+| `speed` | `number`, multiplier for vertical distance from viewport centre | `0.3` |
 | `axis` | `'x' \| 'y'` | `'y'` |
 | `as` | `ElementType` | `'div'` |
 
@@ -226,7 +269,7 @@ Every text effect takes `children` (the text or ReactNode) and component-specifi
 
 | Component | Prop types exported | Purpose |
 |---|---|---|
-| `Marquee` | `MarqueeProps` | Infinite horizontal/vertical scroll. Props: `duration` (s, default 30), `direction` (`'ltr'` / `'rtl'`), `gap` (px, default 32), `pauseOnHover` (default `true`), `fadeEdges` (`true` for default 64px fade, or a number for custom width). Fades the left/right edges into the surrounding bg via CSS mask. Use this on logo strips so they melt into the page instead of hard-cropping at the edges. |
+| `Marquee` | `MarqueeProps` | Scrolls a sequence left (`ltr`), right (`rtl`), up or down. `duration` sets seconds per pass (30 by default), `gap` sets pixels between items (32 by default). Bind a visible pause/resume button to `paused`. Keyboard focus pauses playback, and `pauseOnHover` defaults to true. Use `fadeEdges` for a 64px edge fade, or a number for a custom fade. Vertical strips default to 16rem tall. A reduced-motion strip displays the original items once and can be scrolled if its height is constrained. |
 | `GlowArea` | `GlowAreaProps` | Soft glow wrapper |
 | `Shimmer` | `ShimmerProps` | Linear shimmer pass |
 | `Aura` | `AuraProps` | Pulsing halo |
@@ -245,7 +288,7 @@ Every text effect takes `children` (the text or ReactNode) and component-specifi
 
 ## Canvas backgrounds
 
-Rendered on a `<canvas>`. Respect reduced motion.
+These decorative effects draw on `<canvas>`. Their frame loops pause outside the viewport or while the document is hidden. `MeshGradient` redraws a static image on resize under reduced motion, and `NetworkGraph` shows its final diagram.
 
 | Component | Prop types exported | Purpose |
 |---|---|---|
@@ -259,39 +302,46 @@ Rendered on a `<canvas>`. Respect reduced motion.
 
 ### `useMotionValue<T>(initial)`
 
-Reactive value that Motion components consume without re-rendering.
+A stable value you can read, write or subscribe to without triggering a React render. `on(listener)` returns an unsubscribe function and reports future changes. Read `.get()` when a subscriber also needs the current value.
 
 ```tsx
 const x = useMotionValue(0)
 x.set(100)
 x.get()               // 100
-const unsub = x.on('change', v => console.log(v))
+const unsubscribe = x.on(value => console.log(value))
 ```
 
 ### `useMotionValueState<T>(motionValue)`
 
-Subscribe to a `MotionValue` as React state (re-renders on change).
+Reads the latest sample as React state and subscribes to future changes. Use this hook when rendering depends on the value.
 
 ### `useTransform(motionValue, input, output)`
 
-Derive one motion value from another.
+Derive one motion value from another with a mapping function or equal-length numeric ranges. Range mapping interpolates between ascending input stops and clamps outside them. Numeric ranges and scalar mappings can update immediately when their configuration changes. Object and function outputs update with source changes.
 
 ```tsx
 const scroll = useMotionValue(0)
 const opacity = useTransform(scroll, [0, 300], [1, 0])
 ```
 
-### `useSpring(value, options?)`
+### `useSpring(target, options?)`
 
-Spring-smoothed `MotionValue`. `options: UseSpringOptions`.
+Pass a numeric React target. The returned `MotionValue<number>` starts at the initial target and keeps its identity as targets change. Retargeting keeps the active velocity. Changing the spring configuration starts from the displayed value. The default configuration is `stiff`, and explicit stiffness, damping, mass or precision takes precedence over preset defaults. Read the value with `useMotionValueState` when React rendering depends on it. Reduced motion applies the latest target directly.
 
 ### `useAnimate()`
 
-Imperative animation hook. Returns `[scope, animate]`.
+Returns `[scope, animate]`. Attach the scope to the element that owns the animation. `useAnimate<HTMLDivElement>()` gives a typed div ref. String selectors query descendants of the scope. You can also pass an element, a ref or an array of elements directly.
+
+Each call returns `AnimationControls` with `pause()`, `resume()`, `cancel()` and `finished`. Await `controls.finished` to continue after playback. Cancellation during playback rejects it with `AbortError`, so handle that rejection when awaiting it. Pause and resume act on the current step. The final effect remains visible until another effect replaces it, you cancel it, or the hook unmounts.
+
+A scalar starts at the current style. Arrays provide explicit keyframes. Use `duration`, `easing` and `delay` to set timing. Numeric duration and delay use milliseconds, and duration and easing also accept Forge tokens. Reduced motion applies final values immediately, including when the preference changes during playback.
+
+Pass tuples to run steps in order. All elements matched in one step animate together. For parallel sequences or independent actions, start separate calls and wait for their `finished` promises together.
 
 ```tsx
-const [scope, animate] = useAnimate()
-animate(scope.current, { opacity: 1 }, { duration: 'fast' })
+const [scope, animate] = useAnimate<HTMLDivElement>()
+const controls = animate('[data-item]', { opacity: [0, 1] }, { duration: 'fast' })
+await controls.finished
 ```
 
 ### Scroll hooks
@@ -299,21 +349,27 @@ animate(scope.current, { opacity: 1 }, { duration: 'fast' })
 | Hook | Returns | Purpose |
 |---|---|---|
 | `useInView(ref, options?)` | `boolean` | True when `ref` enters the viewport |
-| `useScrollReveal(options?)` | `{ ref, state, isVisible }` | Scroll-reveal state for a single element |
-| `useScrollProgress(ref?)` | `MotionValue<number>` | 0..1 progress of `ref` through the viewport (or page scroll) |
-| `useParallax(ref, speed)` | `MotionValue<number>` | Translate offset based on scroll |
-| `usePageScroll()` | `{ progress, velocity }` | Page-level scroll state |
-| `useScrollMotion(ref, options?)` | `ScrollMotionValues` | Full scroll-motion set for a ref |
-| `useScrollVelocity()` | `MotionValue<number>` | Page scroll velocity |
+| `useScrollReveal(ref, options?)` | `{ inView, phase }` | Scroll-reveal state for a single element |
+| `useScrollProgress(ref)` | `number` | Element progress through the viewport, from 0 to 1 |
+| `useParallax(ref, speed?)` | `number` | Pixel offset from a reference element, zero under reduced motion |
+| `usePageScroll()` | `{ y, progress, direction }` | Window position, progress and `up`, `down` or `idle` |
+| `useScrollMotion(options?)` | `ScrollMotionValues` | Both axes' positions and progress as MotionValues |
+| `useScrollVelocity(scrollValue)` | `MotionValue<number>` | Smoothed velocity in pixels per second |
 | `scrollPhase(progress, from, to)` | `number` | Clamp 0..1 between two thresholds |
+
+`useScrollMotion({ container, target, offset })` defaults to the window. An optional `container` ref selects another scrollport. Without a target, progress is the fraction of that scrollport's scroll range. A target ref reads progress between two boundary intersections on both axes. The default `['start end', 'end start']` tracks travel across the scrollport. Each string gives the target edge first and the scrollport edge second. Edges accept `start`, `center`, `end`, unitless ratios such as `0.5`, percentages and `px`. An incomplete or invalid pair uses the default. Progress clamps to 0–1. To receive measurements when nested content resizes, put that content in one direct wrapper.
+
+Reduced motion sets `useScrollMotion` progress to 1 and stops its measurements. Use `usePageScroll` if a progress indicator needs to keep tracking the window as it scrolls or resizes. Use `useReducedMotion` to disable custom visual transforms driven by mapped values. For a direction-aware header, retain access when focus enters it.
 
 ### Gesture hooks
 
 | Hook | Purpose |
 |---|---|
 | `useCursorPosition(ref, options?)` | Smoothed cursor coords relative to a ref |
-| `useMagneticAttraction(ref, options?)` | Underlying math behind `Magnetic` |
-| `useTilt(ref, options?)` | Underlying math behind `Tilt` |
+| `useMagneticAttraction(cursor, radius?, strength?)` | Underlying math behind `Magnetic` |
+| `useTilt(cursor, intensity?)` | Underlying math behind `Tilt` |
+
+`useCursorPosition` schedules frames after pointer input and stops at rest. The default damping is 0.12. Use 1 for the exact pointer sample or 0 for inside state only. Use `trackOutside` for window-wide input, where normalized coordinates can fall outside -1 to 1. Reduced motion resets the cursor to rest.
 
 ### `useReducedMotion()`
 
@@ -321,7 +377,19 @@ animate(scope.current, { opacity: 1 }, { duration: 'fast' })
 const reduced = useReducedMotion()   // boolean
 ```
 
-Reads from `ForgeProvider`'s `reducedMotion` policy and the system `prefers-reduced-motion` query. Use it to short-circuit custom animations.
+`ForgeProvider` defaults to `auto` at the root and follows live system `prefers-reduced-motion` changes. A nested provider inherits the resolved parent preference unless it sets its own policy. Explicit `auto` follows the system independently, `always` forces reduced motion, and `never` opts into normal motion. The hook also follows the system preference outside a provider.
+
+React portals retain the policy of their logical React parent. CSS follows the DOM. Forge's native Dialog layer mirrors the resolved policy onto its portal boundary so descendants keep their local CSS setting. When creating a raw portal, keep it under the intended provider DOM or give the portal content its own ForgeProvider scope.
+
+`Motion`, `useSpring` and `useAnimate` settle to their final states in reduced mode. Disable decorative parallax, autoplay and custom animation loops, and keep the content, keyboard actions and functional direct gestures available. [Animation from Interactions](https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html).
+
+## Performance
+
+Favor short `transform` and `opacity` animations when they express the same change. A browser can often composite them without recalculating layout. Measure expensive effects and use `will-change` sparingly after profiling. `Motion` does not apply the hint automatically.
+
+Use a `MotionValue` subscription to update a visual target that does not affect React markup. Read the initial value with `.get()`, then subscribe with `.on(listener)` and return its unsubscribe function from your effect. Use `useMotionValueState` for values that change rendered content.
+
+Save `requestAnimationFrame` for work that needs a frame. Cancel custom decorative loops when their surface is offscreen, the document is hidden, reduced motion is enabled, or the component unmounts. Inspect a recording around the actual interaction for React commits, browser layout and paint.
 
 ## Tokens and helpers
 
@@ -340,9 +408,14 @@ import {
 - `EASINGS`: `linear, standard, emphasized, decelerate, accelerate, overshoot, anticipate, elastic, swift, gentle, bounce, smooth`
 - `SPRINGS`: `stiff, bouncy, gentle, wobbly, molasses`
 - `MOTION_SCALES`: `subtle=0.5, normal=1, dramatic=1.8`
-- `spring(state, target, config, dt)`: one-frame spring step
+- `spring(from, to, options)` starts a scalar browser animation. Its `onUpdate(value, velocity)` runs once per frame and includes the exact settled value. Use `initialVelocity` to carry momentum. The positional `from` sets the starting value.
+- `springPreset(from, to, preset, options)` uses a named spring's stiffness, damping and mass. Accepts precision, initial velocity and callbacks.
+- `springMulti(from, to, options)` advances the numeric keys supplied in `from` together. Omitted targets keep their starting values. `onUpdate` receives a snapshot of every value and completion waits for all dimensions.
+- Both handles expose `state()`, `setTarget(...)` and `stop()`. A redirect preserves the current value and velocity. Omitted keys in a multiple-value redirect keep their existing targets. Stopping suppresses completion, and a later target resumes from the stopped state.
+
+Pass positive finite stiffness, mass and precision, and nonnegative finite damping. Invalid settings use solver defaults. Use positive damping for an animation that must settle. Gate imperative springs with `useReducedMotion` and stop them on cleanup. Use `Motion` transitions for duration and easing, and `useSpring` or the spring functions for physics.
 - `lerp(a, b, t)`: linear interpolation
-- `dampedLerp(current, target, rate, dt)`: exponential smoothing
+- `dampedLerp(current, target, factor = 0.08)`: moves the current value by a fixed fraction of the remaining distance on each call.
 - `clamp(value, min, max)`
 - `phase(progress, from, to)`: maps `progress` in `[from, to]` to `[0, 1]`, clamped
 
@@ -364,4 +437,4 @@ import { MorphIcon, ICON_PATHS } from 'wss3-forge'
 2. Respect `useReducedMotion()` in any custom animation you build on top of motion primitives.
 3. Use named duration and easing keys (`'fast'`, `'swift'`) not raw numbers unless the source explicitly requires ms.
 4. Do not chain CSS `transition` outside the motion system for values that motion components already animate (opacity, transform).
-5. `motionScale` on `ForgeProvider` is global. Do not scale motion manually per component.
+5. Use `ForgeProvider.motionScale` to set the travel of `Motion` and `RevealOnScroll` across the provider. Pass the original distances and scale values so Forge applies the multiplier once.

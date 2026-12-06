@@ -1,0 +1,155 @@
+[
+  {
+    "name": "login-form",
+    "title": "Login form",
+    "description": "Sign in by password or email with validation and submission feedback.",
+    "categories": [
+      "forms"
+    ]
+  },
+  {
+    "name": "signup-form",
+    "title": "Signup form",
+    "description": "Create an account with native validation and optional sign-in navigation.",
+    "categories": [
+      "forms"
+    ]
+  },
+  {
+    "name": "otp-resend",
+    "title": "Code verification",
+    "description": "Verify a one-time code and resend it after a configurable cooldown.",
+    "categories": [
+      "forms"
+    ]
+  },
+  {
+    "name": "password-requirements",
+    "title": "Password requirements",
+    "description": "Show and validate password rules as the user types.",
+    "categories": [
+      "forms"
+    ]
+  },
+  {
+    "name": "currency-amount",
+    "title": "Amount with currency",
+    "description": "Edit an amount alongside a selectable currency.",
+    "categories": [
+      "forms"
+    ]
+  },
+  {
+    "name": "tag-multiselect",
+    "title": "Tag multiselect",
+    "description": "Search and select multiple values with removable tags and an optional limit.",
+    "categories": [
+      "forms"
+    ]
+  },
+  {
+    "name": "email-opt-in",
+    "title": "Email subscription",
+    "description": "Subscribe to updates with a validated email and confirmation.",
+    "categories": [
+      "forms"
+    ]
+  },
+  {
+    "name": "provider-sign-in",
+    "title": "Provider sign-in",
+    "description": "Launch sign-in with a configured provider and report the outcome.",
+    "categories": [
+      "forms"
+    ]
+  },
+  {
+    "name": "notification-preferences",
+    "title": "Notification preferences",
+    "description": "Edit notification channels with labelled switches and explicit save feedback.",
+    "categories": [
+      "forms"
+    ]
+  },
+  {
+    "name": "search-filter-bar",
+    "title": "Search and filters",
+    "description": "Search records and change a filter with a single reset action.",
+    "categories": [
+      "data"
+    ]
+  },
+  {
+    "name": "column-visibility",
+    "title": "Column visibility",
+    "description": "Choose visible table columns from a compact popover.",
+    "categories": [
+      "data"
+    ],
+    "dependencies": {
+      "@fluentui/react-icons": "^2.0.270"
+    }
+  },
+  {
+    "name": "table-pagination",
+    "title": "Table pagination",
+    "description": "Navigate table pages and choose the number of rows shown.",
+    "categories": [
+      "data"
+    ]
+  },
+  {
+    "name": "date-range-presets",
+    "title": "Date range with shortcuts",
+    "description": "Choose a custom date range or apply a named reporting period.",
+    "categories": [
+      "data"
+    ],
+    "dependencies": {
+      "@fluentui/react-icons": "^2.0.270"
+    }
+  },
+  {
+    "name": "period-chart",
+    "title": "Chart by period",
+    "description": "Compare reporting periods in an accessible chart with a source data table.",
+    "categories": [
+      "data"
+    ]
+  },
+  {
+    "name": "kpi-trend",
+    "title": "KPI trend",
+    "description": "Compare a metric against its previous value with an optional sparkline.",
+    "categories": [
+      "data"
+    ]
+  },
+  {
+    "name": "calendar-filters",
+    "title": "Calendar filters",
+    "description": "Show or hide named calendars using a labelled selection group.",
+    "categories": [
+      "data"
+    ]
+  },
+  {
+    "name": "sortable-column",
+    "title": "Sortable column header",
+    "description": "Offer sort directions and a reset from a table header menu.",
+    "categories": [
+      "data"
+    ],
+    "dependencies": {
+      "@fluentui/react-icons": "^2.0.270"
+    }
+  },
+  {
+    "name": "selection-counter",
+    "title": "Selected rows",
+    "description": "Announce how many rows are selected and offer selection actions.",
+    "categories": [
+      "data"
+    ]
+  }
+]

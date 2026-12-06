@@ -2,9 +2,7 @@ import { useRef, type CSSProperties, type ReactNode } from 'react'
 import { useCursorPosition } from '../hooks/useCursorPosition'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 
-// ============================================
 // SHINE
-// ============================================
 // A diagonal light reflection that moves across the child surface
 // following the cursor. Unlike Spotlight (radial glow), Shine produces
 // a narrow angled band like the reflection on a credit card or

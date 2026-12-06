@@ -1,0 +1,1 @@
+{"calendar-locales":{"LocaleWidth":{"declaration":"export type LocaleWidth = \"narrow\" | \"short\" | \"abbreviated\" | \"wide\" | \"any\";","variants":[],"signatures":[]}}}

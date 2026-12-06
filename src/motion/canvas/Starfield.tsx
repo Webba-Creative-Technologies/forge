@@ -1,9 +1,8 @@
 import { useEffect, useRef, type CSSProperties } from 'react'
+import { visibleCanvasFrames } from './visibleCanvasFrames'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 
-// ============================================
 // STARFIELD
-// ============================================
 // Canvas-based generative starfield. A grid of monospace glyphs drawn with
 // per-cell alpha that pulses on a sine wave and reacts to pointer
 // proximity (cells near the cursor fade). Signature visual from Webba V8
@@ -121,7 +120,6 @@ export function Starfield({
     }
     window.addEventListener('pointermove', onMove, { passive: true })
 
-    let raf = 0
     const tick = (time: number) => {
       ctx.clearRect(0, 0, width, height)
       const cols = Math.ceil(width / cellSize) + 1
@@ -158,14 +156,13 @@ export function Starfield({
           ctx.fillText(glyph, x, y)
         }
       }
-      raf = requestAnimationFrame(tick)
     }
-    raf = requestAnimationFrame(tick)
+    const stop = visibleCanvasFrames(wrapper, tick)
 
     return () => {
       ro.disconnect()
       window.removeEventListener('pointermove', onMove)
-      cancelAnimationFrame(raf)
+      stop()
     }
   }, [cellSize, color, attractRadius, mode, glyphs, pulseSpeed, fontSize, reduced])
 

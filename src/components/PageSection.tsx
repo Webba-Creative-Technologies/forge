@@ -1,9 +1,7 @@
-import { CSSProperties, ReactNode } from 'react'
+import { forwardRef, createElement, type HTMLAttributes, type ReactNode } from 'react'
 import { Container } from '../hooks/useResponsive'
 
-// ============================================
 // PAGE SECTION
-// ============================================
 // Section wrapper for landing pages. Owns the responsive vertical padding
 // (clamps so it scales with viewport), the max-width container, and an
 // optional accent background. Replaces the
@@ -29,7 +27,7 @@ const PADDING_Y: Record<SectionSize, string> = {
   xl: 'clamp(96px, 16vh, 168px)'
 }
 
-interface PageSectionProps {
+export interface PageSectionProps extends HTMLAttributes<HTMLElement> {
   children: ReactNode
   /** Optional anchor id for nav scroll-to. */
   id?: string
@@ -43,11 +41,9 @@ interface PageSectionProps {
   fullBleed?: boolean
   /** Render as a `<section>` (default) or override (e.g. `<header>`, `<footer>`). @default 'section' */
   as?: 'section' | 'header' | 'footer' | 'div'
-  className?: string
-  style?: CSSProperties
 }
 
-export function PageSection({
+export const PageSection = forwardRef<HTMLElement, PageSectionProps>(function PageSection({
   children,
   id,
   size = 'md',
@@ -55,28 +51,25 @@ export function PageSection({
   tone = 'transparent',
   fullBleed = false,
   as: Component = 'section',
-  className,
-  style
-}: PageSectionProps) {
+  style,
+  ...props
+}, ref) {
   const bg = tone === 'subtle'
     ? 'var(--bg-secondary)'
     : tone === 'tertiary'
       ? 'var(--bg-tertiary)'
       : undefined
 
-  return (
-    <Component
-      id={id}
-      className={className}
-      style={{
-        paddingTop: PADDING_Y[size],
-        paddingBottom: PADDING_Y[size],
-        backgroundColor: bg,
-        position: 'relative',
-        ...style
-      }}
-    >
-      {fullBleed ? children : <Container maxWidth={container}>{children}</Container>}
-    </Component>
-  )
-}
+  return createElement(Component, {
+    ...props,
+    ref,
+    id,
+    style: {
+      paddingTop: PADDING_Y[size],
+      paddingBottom: PADDING_Y[size],
+      backgroundColor: bg,
+      position: 'relative',
+      ...style
+    }
+  }, fullBleed ? children : <Container maxWidth={container}>{children}</Container>)
+})

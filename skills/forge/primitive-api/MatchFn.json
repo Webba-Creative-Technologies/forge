@@ -1,0 +1,1 @@
+{"calendar-locales":{"MatchFn":{"declaration":"export type MatchFn<Result, ExtraOptions = Record<string, unknown>> = (str: string, options?: MatchFnOptions<Result> & ExtraOptions) => MatchFnResult<Result> | null;","variants":[],"signatures":[]}}}

@@ -1,36 +1,33 @@
-import React, { createContext, useContext, ReactNode, useMemo, useEffect, useState } from 'react'
+import React, { createContext, useContext, ReactNode, useMemo, useEffect } from 'react'
+import { registerForgeFocus, retainFocusModality } from '../hooks/focusModality'
+import { useBrowserLayoutEffect } from '../hooks/useOverlayPosition'
 import { SPACING_SEMANTIC } from '../hooks/useResponsive'
-import { SHADOWS } from '../constants'
+import { COLORS, SHADOWS } from '../constants'
 import { DURATIONS, EASINGS, MOTION_SCALES } from '../motion/tokens'
 import type { MotionScaleKey, ReducedMotionPolicy } from '../motion/tokens'
+import { ReducedMotionContext, useSystemReducedMotion } from '../motion/reducedMotion'
+import { activeTintPercent, hoverTintPercent, themeContrastTokens } from './themeContrast'
 
-const PREFERS_REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
-
-function readSystemPrefersReducedMotion(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return false
-  }
-  return window.matchMedia(PREFERS_REDUCED_MOTION_QUERY).matches
-}
-
-// ============================================
 // THEME TYPES
-// ============================================
 export interface ForgeTheme {
   // Brand colors
   brandPrimary: string
   brandSecondary: string
-  // Active/Accent color for navigation (empty string → auto-derived from brandPrimary)
+  brandOnPrimary?: string
+  brandOnSecondary?: string
+  brandText?: string
+  focusRing?: string
+  // Active navigation foreground (empty string uses textPrimary)
   activeColor: string
-  // Backgrounds — ordered from low to high elevation
+  // Backgrounds; ordered from low to high elevation
   bgPrimary: string       // page
   bgSecondary: string     // cards (layer 1)
   bgTertiary: string      // subtle surface / inner layer
   bgDropdown: string      // dropdown menu background
   bgElevated: string      // floating cards, popovers (layer 3, above dropdown)
   bgSubtle: string        // tint for ghost-button hover, neutral subtle surfaces
-  bgHover: string         // interactive hover (brand-tinted)
-  bgActive: string        // active/selected (empty → auto-derived from brandPrimary 12% alpha)
+  bgHover: string         // interactive hover surface, neutral by default
+  bgActive: string        // active/selected surface, neutral by default
   // Text
   textPrimary: string
   textSecondary: string
@@ -43,7 +40,7 @@ export interface ForgeTheme {
   warning: string
   error: string
   info: string
-  // Border radius — all optional, allow overriding per-theme.
+  // Border radius; all optional, allow overriding per-theme.
   // If left undefined, the hardcoded defaults are used
   // (4/6/8/12/16/9999px for xs/sm/md/lg/xl/full).
   radiusXs?: string
@@ -52,7 +49,7 @@ export interface ForgeTheme {
   radiusLg?: string
   radiusXl?: string
   radiusFull?: string
-  // Spacing scale — all optional, allow overriding the semantic spacing
+  // Spacing scale; all optional, allow overriding the semantic spacing
   // tokens globally. Defaults come from SPACING_SEMANTIC
   // (0 / 0.25 / 0.5 / 1 / 1.5 / 2 / 3 / 4 / 6 rem for
   // none/xs/sm/md/lg/xl/2xl/3xl/4xl).
@@ -67,9 +64,7 @@ export interface ForgeTheme {
   spacing4xl?: string
 }
 
-// ============================================
 // SEMANTIC COLORS (Normalized across themes)
-// ============================================
 const SEMANTIC_COLORS = {
   // Light themes - More saturated for contrast on light backgrounds
   light: {
@@ -87,30 +82,37 @@ const SEMANTIC_COLORS = {
   }
 }
 
-// ============================================
 // DEFAULT THEMES
-// ============================================
-// Dark theme — clear elevation spread, brand-tinted interactive states.
+const defaultRadii = {
+  radiusXs: '2px',
+  radiusSm: '4px',
+  radiusMd: '6px',
+  radiusLg: '8px',
+  radiusXl: '10px',
+  radiusFull: '9999px'
+}
+
+type BaseForgeTheme = ForgeTheme & typeof defaultRadii
+
 // Surface ramp: primary #0F → secondary #18 → tertiary #22 → dropdown #2a →
 // elevated #32. Each step is ~8-11 points of luminance so layers are visible
 // without the page itself reading too dark.
-// Interactive states use brand-tinted rgba instead of neutral gray so the
-// whole app reads as "on-brand" rather than "flat gray".
-export const darkTheme: ForgeTheme = {
-  brandPrimary: '#8B5CF6',
+export const darkTheme: BaseForgeTheme = {
+  ...defaultRadii,
+  brandPrimary: COLORS.brandPrimary,
   brandSecondary: '#F97316',
-  activeColor: '', // Will be computed from brandPrimary
+  activeColor: '',
   bgPrimary: '#0F0F0F',
   bgSecondary: '#181818',
   bgTertiary: '#222222',
   bgDropdown: '#2A2A2A',
   bgElevated: '#323232',
   bgSubtle: 'rgba(255, 255, 255, 0.04)',
-  bgHover: '', // Will be computed from brandPrimary (8% alpha)
-  bgActive: '', // Will be computed from brandPrimary (12% alpha)
+  bgHover: '',
+  bgActive: '',
   textPrimary: '#FFFFFF',
   textSecondary: '#9CA3AF',
-  textMuted: '#6B7280',
+  textMuted: '#9599A5',
   borderColor: '#2E2E2E',
   borderSubtle: '#202020',
   success: '#10B981',
@@ -119,30 +121,28 @@ export const darkTheme: ForgeTheme = {
   info: '#60a5fa'
 }
 
-// Light theme — subtle elevation on warm-white base, brand-tinted hover.
-export const lightTheme: ForgeTheme = {
-  brandPrimary: '#A35BFF',
+export const lightTheme: BaseForgeTheme = {
+  ...defaultRadii,
+  brandPrimary: COLORS.brandPrimary,
   brandSecondary: '#FD9173',
-  activeColor: '', // Will be computed from brandPrimary
-  bgPrimary: '#f9f8fc',
+  activeColor: '',
+  bgPrimary: '#f8f8f8',
   bgSecondary: '#ffffff',
-  bgTertiary: '#f3f1fa',
+  bgTertiary: '#f1f1f1',
   bgDropdown: '#ffffff',
   bgElevated: '#ffffff',
-  bgSubtle: 'rgba(26, 22, 37, 0.04)',
-  bgHover: '', // Will be computed from brandPrimary (8% alpha)
-  bgActive: '', // Will be computed from brandPrimary (12% alpha)
-  textPrimary: '#1a1625',
-  textSecondary: '#4a4458',
-  textMuted: '#6b6680',
-  borderColor: '#d4d0e0',
-  borderSubtle: '#e8e5ef',
+  bgSubtle: 'rgba(25, 25, 25, 0.04)',
+  bgHover: '',
+  bgActive: '',
+  textPrimary: '#191919',
+  textSecondary: '#444444',
+  textMuted: '#5b5b5b',
+  borderColor: '#d4d4d4',
+  borderSubtle: '#e8e8e8',
   ...SEMANTIC_COLORS.light
 }
 
-// ============================================
 // CONTEXT
-// ============================================
 export type ThemeMode = 'dark' | 'light'
 
 interface ForgeContextValue {
@@ -174,9 +174,7 @@ export function useForge(): ForgeContextValue {
   return context
 }
 
-// ============================================
 // PROVIDER
-// ============================================
 export interface ShadowElevation {
   card: string
   dropdown: string
@@ -188,31 +186,31 @@ export interface ShadowElevation {
   fab: string
 }
 
-interface ForgeProviderProps {
+export interface ForgeProviderProps {
   children: ReactNode
+  className?: string
+  style?: React.CSSProperties
   theme?: Partial<ForgeTheme>
   mode?: ThemeMode
   /**
    * Controls elevation shadows.
-   * - `true` (default) — use the built-in Forge elevation shadows
-   * - `false` — disable all elevation shadows (sets every `--shadow-*` var to `none`)
-   * - `Partial<ShadowElevation>` — override one or more elevation shadows
+   * - `true` (default); use the built-in Forge elevation shadows
+   * - `false`; disable all elevation shadows (sets every `--shadow-*` var to `none`)
+   * - `Partial<ShadowElevation>`; override one or more elevation shadows
    *   (e.g. to apply a design-system shadow preset like "sharp" or "dreamy")
    */
   shadows?: boolean | Partial<ShadowElevation>
   /**
    * Global motion intensity multiplier.
-   * - `'subtle'` — 0.5x, understated motion
-   * - `'normal'` — 1x (default), current Forge feel
-   * - `'dramatic'` — 1.8x, bigger translate/scale for marketing sites
+   * - `'subtle'`; 0.5x, understated motion
+   * - `'normal'`; 1x (default), current Forge feel
+   * - `'dramatic'`; 1.8x, bigger translate/scale for marketing sites
    */
   motionScale?: MotionScaleKey
   /**
-   * Reduced motion policy. Controls how Forge components respond to
-   * `prefers-reduced-motion`.
-   * - `'auto'` (default) — respect the system preference
-   * - `'always'` — force reduced motion on every consumer of `useReducedMotion`
-   * - `'never'` — ignore the system preference, always play full motion
+   * Reduced motion policy for this provider. 'auto' follows live system changes,
+   * 'always' forces reduction and 'never' opts into normal motion. The root defaults
+   * to 'auto'. A nested provider inherits the resolved parent policy when omitted.
    */
   reducedMotion?: ReducedMotionPolicy
   /**
@@ -237,15 +235,25 @@ const NO_SHADOWS: ShadowElevation = {
 
 export function ForgeProvider({
   children,
+  className,
+  style,
   theme: customTheme,
   mode = 'dark',
   shadows = true,
   motionScale = 'normal',
-  reducedMotion = 'auto',
+  reducedMotion,
   fontFamily
 }: ForgeProviderProps) {
   const parentContext = useContext(ForgeContext)
   const isNested = parentContext !== null
+  const parentReducesMotion = useContext(ReducedMotionContext)
+  const motionPolicy = reducedMotion ?? parentContext?.reducedMotion ?? 'auto'
+  const inheritsMotion = isNested && reducedMotion === undefined
+  const systemReducesMotion = useSystemReducedMotion(!inheritsMotion && motionPolicy === 'auto')
+  const resolvedMotion = inheritsMotion ? parentReducesMotion
+    : motionPolicy === 'auto' ? systemReducesMotion
+    : motionPolicy === 'always'
+  const motionScope = resolvedMotion ?? 'auto'
 
   const baseTheme = mode === 'light' ? lightTheme : darkTheme
   const theme = useMemo(() => ({
@@ -253,10 +261,9 @@ export function ForgeProvider({
     ...customTheme
   }), [baseTheme, customTheme])
 
-  // Compute derived colors from brandPrimary
-  const activeColor = theme.activeColor || `color-mix(in srgb, ${theme.brandPrimary} 70%, white)`
-  const bgActive = theme.bgActive || `color-mix(in srgb, ${theme.brandPrimary} 12%, transparent)`
-  const bgHover = theme.bgHover || `color-mix(in srgb, ${theme.brandPrimary} 8%, transparent)`
+  const activeColor = theme.activeColor || 'var(--text-primary)'
+  const bgActive = theme.bgActive || `color-mix(in srgb, var(--text-primary) ${activeTintPercent}%, transparent)`
+  const bgHover = theme.bgHover || `color-mix(in srgb, var(--text-primary) ${hoverTintPercent}%, transparent)`
 
   // Resolve the final elevation-shadow map based on the `shadows` prop.
   // Defaults come from SHADOWS.elevation; `false` disables everything;
@@ -283,12 +290,14 @@ export function ForgeProvider({
   const shadowsEnabled = shadows !== false
 
   const cssVariables = useMemo(() => ({
+    ...themeContrastTokens(theme, mode),
     '--brand-primary': theme.brandPrimary,
     '--brand-secondary': theme.brandSecondary,
     '--active-color': activeColor,
     '--bg-primary': theme.bgPrimary,
     '--bg-secondary': theme.bgSecondary,
     '--bg-tertiary': theme.bgTertiary,
+    '--field-surface': 'var(--bg-secondary)',
     '--bg-dropdown': theme.bgDropdown,
     '--bg-elevated': theme.bgElevated,
     '--bg-subtle': theme.bgSubtle,
@@ -308,14 +317,14 @@ export function ForgeProvider({
     '--warning': theme.warning,
     '--error': theme.error,
     '--info': theme.info,
-    // Border radius — theme can override via ForgeTheme.radius* fields.
+    // Border radius; theme can override via ForgeTheme.radius* fields.
     // Defaults: 4/6/8/12/16/9999.
-    '--radius-xs':   theme.radiusXs   ?? '4px',
-    '--radius-sm':   theme.radiusSm   ?? '6px',
-    '--radius-md':   theme.radiusMd   ?? '8px',
-    '--radius-lg':   theme.radiusLg   ?? '12px',
-    '--radius-xl':   theme.radiusXl   ?? '16px',
-    '--radius-full': theme.radiusFull ?? '9999px',
+    '--radius-xs':   theme.radiusXs   ?? defaultRadii.radiusXs,
+    '--radius-sm':   theme.radiusSm   ?? defaultRadii.radiusSm,
+    '--radius-md':   theme.radiusMd   ?? defaultRadii.radiusMd,
+    '--radius-lg':   theme.radiusLg   ?? defaultRadii.radiusLg,
+    '--radius-xl':   theme.radiusXl   ?? defaultRadii.radiusXl,
+    '--radius-full': theme.radiusFull ?? defaultRadii.radiusFull,
     // Size scale for controls (Button, Input, Select, Switch, Checkbox, Badge...).
     // Components reference these via var(--size-*) so horizontal rhythms
     // align across the form/controls family.
@@ -336,15 +345,16 @@ export function ForgeProvider({
     '--spacing-2xl':  theme.spacing2xl  ?? SPACING_SEMANTIC['2xl'],
     '--spacing-3xl':  theme.spacing3xl  ?? SPACING_SEMANTIC['3xl'],
     '--spacing-4xl':  theme.spacing4xl  ?? SPACING_SEMANTIC['4xl'],
-    // App font family — inherits if not set. Descendants of the wrapper pick
+    // App font family; inherits if not set. Descendants of the wrapper pick
     // this up automatically via the `fontFamily: var(--font-family, inherit)`
     // on the wrapper div below.
     '--font-family': fontFamily ?? 'inherit',
     // Elevation shadows - components read these directly via `var(--shadow-*)`.
     // Drive by the `shadows` prop so passing a preset (or `false`) propagates
-    // through every component (Card, StatCard, Dropdown, Modal, Toast, ...)
+    // through every component (Card, KpiCard, DropdownMenu, Dialog, Toast, ...)
     // without each component having to know about the preset.
     '--shadow-card': resolvedShadows.card,
+    '--shadow-card-elevated': shadows === false ? 'none' : typeof shadows === 'object' ? shadows.card ?? SHADOWS.elevation.toast : SHADOWS.elevation.toast,
     '--shadow-dropdown': resolvedShadows.dropdown,
     '--shadow-modal': resolvedShadows.modal,
     '--shadow-toast': resolvedShadows.toast,
@@ -354,11 +364,9 @@ export function ForgeProvider({
     '--shadow-fab': resolvedShadows.fab,
     // Logo filter for theme
     '--logo-filter': mode === 'dark' ? 'none' : 'invert(1)',
-    // ============================================
     // MOTION TOKENS (Forge Motion v3.1.0 "Expressive")
     // Every motion hook/component reads these via CSS var so consumer
     // apps can override a single token globally without touching JS.
-    // ============================================
     '--duration-instant': `${DURATIONS.instant}ms`,
     '--duration-micro': `${DURATIONS.micro}ms`,
     '--duration-fast': `${DURATIONS.fast}ms`,
@@ -380,7 +388,7 @@ export function ForgeProvider({
     '--easing-bounce': EASINGS.bounce,
     '--easing-smooth': EASINGS.smooth,
     '--motion-scale': `${MOTION_SCALES[motionScale]}`
-  } as React.CSSProperties), [theme, mode, activeColor, bgActive, bgHover, resolvedShadows, motionScale, fontFamily])
+  } as React.CSSProperties), [theme, mode, activeColor, bgActive, bgHover, resolvedShadows, shadows, motionScale, fontFamily])
 
   const contextValue = useMemo(() => ({
     theme,
@@ -389,48 +397,31 @@ export function ForgeProvider({
     mode,
     shadows: shadowsEnabled,
     motionScale,
-    reducedMotion
-  }), [theme, mode, shadowsEnabled, motionScale, reducedMotion])
+    reducedMotion: motionPolicy
+  }), [theme, mode, shadowsEnabled, motionScale, motionPolicy])
 
-  // ============================================
-  // REDUCED MOTION ATTRIBUTE
-  // ============================================
-  // Mirror the resolved reducedMotion state onto <html data-forge-reduce-
-  // motion="true"> so pure CSS rules in motion.css stay in sync with the
-  // JS hook. Listens to matchMedia changes when policy is 'auto'.
-  const [systemReducesMotion, setSystemReducesMotion] = useState<boolean>(
-    () => readSystemPrefersReducedMotion()
-  )
+  const providerRef = React.useRef<HTMLDivElement>(null)
+  useBrowserLayoutEffect(() => {
+    const scope = providerRef.current
+    if (!scope) return
+    const release = retainFocusModality(scope.ownerDocument)
+    // A child's autoFocus can fire before this provider's first layout effect.
+    const active = scope.ownerDocument.activeElement
+    if (active && scope.contains(active)) registerForgeFocus(active)
+    return release
+  }, [])
+
+  // Document-level CSS provides the default for portals mounted outside this tree.
   useEffect(() => {
-    if (reducedMotion !== 'auto') return
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
-    const mql = window.matchMedia(PREFERS_REDUCED_MOTION_QUERY)
-    const handler = (e: MediaQueryListEvent) => setSystemReducesMotion(e.matches)
-    if (typeof mql.addEventListener === 'function') {
-      mql.addEventListener('change', handler)
-      return () => mql.removeEventListener('change', handler)
-    } else {
-      type Legacy = {
-        addListener: (cb: (e: MediaQueryListEvent) => void) => void
-        removeListener: (cb: (e: MediaQueryListEvent) => void) => void
-      }
-      const legacy = mql as unknown as Legacy
-      legacy.addListener(handler)
-      return () => legacy.removeListener(handler)
+    if (isNested) return
+    const { dataset } = document.documentElement
+    const previous = dataset.forgeReduceMotion
+    dataset.forgeReduceMotion = String(motionScope)
+    return () => {
+      if (previous === undefined) delete dataset.forgeReduceMotion
+      else dataset.forgeReduceMotion = previous
     }
-  }, [reducedMotion])
-
-  const effectiveReducedMotion =
-    reducedMotion === 'always' ? true : reducedMotion === 'never' ? false : systemReducesMotion
-
-  useEffect(() => {
-    if (typeof document === 'undefined') return
-    if (effectiveReducedMotion) {
-      document.documentElement.dataset.forgeReduceMotion = 'true'
-    } else {
-      delete document.documentElement.dataset.forgeReduceMotion
-    }
-  }, [effectiveReducedMotion])
+  }, [isNested, motionScope])
 
   // Inject CSS variables globally so portals can access them. Also propagate
   // the font-family to <html> so portaled popups (DatePicker, TimePicker,
@@ -440,6 +431,8 @@ export function ForgeProvider({
   useEffect(() => {
     if (isNested) return
     const root = document.documentElement
+    const previousColorScheme = root.style.colorScheme
+    root.style.colorScheme = mode
     Object.entries(cssVariables).forEach(([key, value]) => {
       root.style.setProperty(key, value as string)
     })
@@ -453,27 +446,30 @@ export function ForgeProvider({
       if (fontFamily) {
         root.style.removeProperty('font-family')
       }
+      root.style.colorScheme = previousColorScheme
     }
-  }, [cssVariables, fontFamily, isNested])
+  }, [cssVariables, fontFamily, isNested, mode])
 
   return (
     <ForgeContext.Provider value={contextValue}>
-      <div style={{
-        ...cssVariables,
-        minHeight: '100vh',
-        backgroundColor: 'var(--bg-primary)',
-        color: 'var(--text-primary)',
-        fontFamily: fontFamily ? 'var(--font-family)' : undefined
-      }}>
-        {children}
-      </div>
+      <ReducedMotionContext.Provider value={resolvedMotion}>
+        <div ref={providerRef} onFocusCapture={event => registerForgeFocus(event.target)} data-forge-provider="" data-forge-reduce-motion={motionScope} className={className} style={{
+          ...cssVariables,
+          minHeight: '100vh',
+          colorScheme: mode,
+          backgroundColor: 'var(--bg-primary)',
+          color: 'var(--text-primary)',
+          fontFamily: fontFamily ? 'var(--font-family)' : undefined,
+          ...style
+        }}>
+          {children}
+        </div>
+      </ReducedMotionContext.Provider>
     </ForgeContext.Provider>
   )
 }
 
-// ============================================
 // THEME HELPERS
-// ============================================
 export function createTheme(overrides: Partial<ForgeTheme>, base: 'dark' | 'light' = 'dark'): ForgeTheme {
   const baseTheme = base === 'dark' ? darkTheme : lightTheme
   return { ...baseTheme, ...overrides }
@@ -486,9 +482,7 @@ export const themes = {
   default: darkTheme
 }
 
-// ============================================
 // ANIMATE COMPONENT (for staggered animations)
-// ============================================
 type AnimationType = 'fadeIn' | 'slideInUp' | 'slideInDown' | 'slideInLeft' | 'slideInRight' | 'scaleIn'
 
 interface AnimateProps {

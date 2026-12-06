@@ -1,0 +1,66 @@
+[data-forge-part="aria-calendar"], [data-forge-part="aria-range-calendar"] {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  padding: .5rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-secondary);
+}
+.forge-aria-calendar {
+  --forge-calendar-cell: 2rem;
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-md);
+  width: fit-content;
+  max-width: 100%;
+  color: var(--text-primary);
+}
+.forge-aria-calendar-navigation {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.forge-aria-calendar-navigation button { pointer-events: auto; }
+.forge-aria-calendar-month { width: calc(7 * var(--forge-calendar-cell)); max-width: 100%; min-width: 0; }
+.forge-aria-calendar[data-week-numbers] .forge-aria-calendar-month { width: calc(8 * var(--forge-calendar-cell)); }
+.forge-aria-calendar-navigation:dir(rtl) svg { transform: scaleX(-1); }
+.forge-aria-calendar-caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .25rem;
+  min-height: var(--forge-calendar-cell);
+  margin-inline: var(--forge-calendar-cell);
+}
+.forge-aria-calendar-caption h2 { font: inherit; font-weight: 600; margin: 0; }
+.forge-aria-calendar table { border-collapse: collapse; table-layout: fixed; width: 100%; }
+.forge-aria-calendar th { color: var(--text-muted); font-size: .75rem; font-weight: 500; }
+.forge-aria-calendar td { padding: 0; }
+.forge-aria-calendar-day {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: var(--forge-calendar-cell);
+  border-radius: var(--radius-sm);
+  font-size: .875rem;
+  text-align: center;
+  user-select: none;
+}
+.forge-aria-calendar-day[data-hovered] { background: var(--bg-hover); }
+.forge-aria-calendar-day[data-outside-month], .forge-aria-calendar-day[data-disabled] { color: var(--text-muted); }
+.forge-aria-calendar-day[data-unavailable] { text-decoration: line-through; color: var(--text-muted); }
+.forge-aria-calendar-day[data-today] { font-weight: 700; }
+.forge-aria-calendar-day[data-selected] { background: var(--bg-active); color: var(--text-primary); }
+[data-forge-part="aria-calendar"] .forge-aria-calendar-day[data-selected],
+.forge-aria-calendar-day[data-selection-start], .forge-aria-calendar-day[data-selection-end] {
+  background: var(--brand-fill); color: var(--brand-on-primary);
+}
+.forge-aria-calendar-day:is([data-focus-visible], [data-forge-keyboard-focus]) { outline: var(--forge-focus-outline, 2px solid var(--focus-ring)); outline-offset: -2px; }
+@media (max-width: 767px) {
+  .forge-aria-calendar { flex-direction: column; }
+}

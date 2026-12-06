@@ -1,0 +1,15 @@
+:root:is([data-forge-focus-modality="pointer"], [data-forge-focus-modality="programmatic"]) {
+  --forge-focus-outline: none;
+}
+
+/* Text fields may match the browser's :focus-visible after a mouse click.
+   Suppress its automatic outline within Forge, including portaled surfaces. */
+:root:is([data-forge-focus-modality="pointer"], [data-forge-focus-modality="programmatic"]) [data-forge-focused]:focus {
+  outline-style: none;
+}
+
+:where(button, a[href], select, [role="menuitem"], [tabindex])[data-forge-keyboard-focus],
+:where([data-forge-focus-control]):is(:focus-visible, [data-forge-keyboard-focus]) {
+  outline: var(--forge-focus-outline, 2px solid var(--focus-ring));
+  outline-offset: 2px;
+}

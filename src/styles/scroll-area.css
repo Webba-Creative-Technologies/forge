@@ -1,0 +1,18 @@
+[data-forge-part="scroll-area-native"] { position: relative; min-width: 0; scrollbar-width: thin; scrollbar-color: var(--text-muted) transparent; }
+[data-forge-part="scroll-area-native"][data-auto-hide="true"]:not(:hover):not(:focus-visible):not([data-scrolling="true"]) { scrollbar-color: transparent transparent; }
+@supports selector(::-webkit-scrollbar) {
+  [data-forge-part="scroll-area-native"] { scrollbar-width: auto; scrollbar-color: auto; }
+  [data-forge-part="scroll-area-native"]::-webkit-scrollbar { width: var(--forge-scrollbar-size); height: var(--forge-scrollbar-size); }
+  [data-forge-part="scroll-area-native"]::-webkit-scrollbar-thumb { border-radius: var(--radius-sm); background: var(--text-muted); }
+  [data-forge-part="scroll-area-native"][data-auto-hide="true"]:not(:hover):not(:focus-visible):not([data-scrolling="true"]) { scrollbar-color: auto; }
+  [data-forge-part="scroll-area-native"][data-auto-hide="true"]:not(:hover):not(:focus-visible):not([data-scrolling="true"])::-webkit-scrollbar-thumb { background: transparent; }
+}
+[data-forge-part="scroll-area"] { position: relative; min-width: 0; }
+[data-forge-part="scroll-area-viewport"] { width: 100%; height: 100%; border-radius: inherit; }
+[data-forge-part="scroll-area-native"]:focus-visible, [data-forge-part="scroll-area-viewport"]:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+[data-forge-part="scroll-area-bar"] { position: absolute; display: flex; padding: 2px; touch-action: none; user-select: none; box-sizing: border-box; }
+[data-forge-part="scroll-area-bar"][data-orientation="vertical"] { inset-block: 0; inset-inline-end: 0; width: 9px; flex-direction: column; }
+[data-forge-part="scroll-area-bar"][data-orientation="horizontal"] { inset-inline: 0; inset-block-end: 0; height: 9px; }
+[data-forge-part="scroll-area-thumb"] { position: relative; border-radius: var(--radius-sm); background: var(--text-muted); }
+[data-forge-part="scroll-area-bar"][data-orientation="vertical"] [data-forge-part="scroll-area-thumb"] { width: 100%; }
+[data-forge-part="scroll-area-bar"][data-orientation="horizontal"] [data-forge-part="scroll-area-thumb"] { height: 100%; }

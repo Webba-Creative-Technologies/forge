@@ -1,0 +1,1 @@
+{"calendar-locales":{"FormatDistanceLocale":{"declaration":"export type FormatDistanceLocale<Template> = {\n    [Token in FormatDistanceToken]: Template;\n};","variants":[],"signatures":[]}}}

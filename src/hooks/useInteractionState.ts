@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type HTMLAttributes, type SyntheticEvent } from 'react'
 
 export interface InteractionStateBindings {
   onMouseEnter: () => void
@@ -29,6 +29,26 @@ const DISABLED_BINDINGS: InteractionStateBindings = {
   onMouseUp: NOOP,
   onFocus: NOOP,
   onBlur: NOOP
+}
+
+export function composeInteractionBindings<T extends HTMLElement>(
+  bind: InteractionStateBindings,
+  handlers: HTMLAttributes<T>
+): Pick<HTMLAttributes<T>, keyof InteractionStateBindings> {
+  function chain<E extends SyntheticEvent<T>>(track: () => void, handler?: (event: E) => void) {
+    return (event: E) => {
+      track()
+      handler?.(event)
+    }
+  }
+  return {
+    onMouseEnter: chain(bind.onMouseEnter, handlers.onMouseEnter),
+    onMouseLeave: chain(bind.onMouseLeave, handlers.onMouseLeave),
+    onMouseDown: chain(bind.onMouseDown, handlers.onMouseDown),
+    onMouseUp: chain(bind.onMouseUp, handlers.onMouseUp),
+    onFocus: chain(bind.onFocus, handlers.onFocus),
+    onBlur: chain(bind.onBlur, handlers.onBlur)
+  }
 }
 
 /**

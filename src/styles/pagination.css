@@ -1,0 +1,24 @@
+[data-slot="pagination"] { display: flex; justify-content: center; max-inline-size: 100%; }
+[data-slot="pagination-content"] { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--spacing-xs); padding: 0; margin: 0; list-style: none; }
+[data-slot="pagination-link"], [data-slot="pagination-ellipsis"] { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: var(--spacing-xs); min-inline-size: var(--size-md); block-size: var(--size-md); padding-inline: var(--spacing-xs); border-radius: var(--radius-sm); color: var(--text-primary); font: inherit; font-size: .875rem; text-decoration: none; }
+[data-slot="pagination-link"][data-active="true"] { background: var(--bg-active); font-weight: 600; }
+[data-slot="pagination-link"]:hover { background: var(--bg-tertiary); }
+[data-slot="pagination-link"]:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+[data-slot="pagination-link"]:is([data-size="xs"],[data-size="icon-xs"]) { block-size: var(--size-xs); min-inline-size: var(--size-xs); }
+[data-slot="pagination-link"]:is([data-size="sm"],[data-size="icon-sm"]) { block-size: var(--size-sm); min-inline-size: var(--size-sm); }
+[data-slot="pagination-link"]:is([data-size="lg"],[data-size="icon-lg"]) { block-size: var(--size-lg); min-inline-size: var(--size-lg); }
+[data-slot="pagination-link"]:is([data-size="xl"],[data-size="icon-xl"]) { block-size: var(--size-xl); min-inline-size: var(--size-xl); }
+[data-slot="pagination-link"]:has([data-pagination-arrow]) {
+  padding-inline: var(--spacing-md, 8px);
+  white-space: nowrap;
+}
+[data-pagination-arrow] { flex: none; }
+@media (min-width: 640px) {
+  [data-slot="pagination-link"]:has([data-pagination-label]) {
+    padding-inline: var(--spacing-lg, 12px);
+    gap: var(--spacing-sm, 4px);
+  }
+}
+[data-slot="pagination-link"]:dir(rtl) [data-pagination-arrow] { transform: scaleX(-1); }
+@media (max-width: 639px) { [data-pagination-label] { display: none; } }
+[data-slot="pagination-link"][aria-disabled="true"] { color: var(--text-muted); background: transparent; cursor: default; }

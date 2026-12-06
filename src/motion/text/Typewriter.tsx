@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 
-// ============================================
 // TYPEWRITER
-// ============================================
 // Types out one or more strings character by character. Supports a single
 // string or a sequence (array of strings) which cycles with optional
 // pause + backspace + loop.
@@ -144,7 +142,7 @@ export function Typewriter({
       }
     }
   }, [text, speed, pause, deleteBetween, loop, reduced])
-  // onComplete is intentionally not a dep — we snapshot it at mount.
+  // onComplete is intentionally not a dep; we snapshot it at mount.
 
   useEffect(() => {
     if (!cursor || reduced) return

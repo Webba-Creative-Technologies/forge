@@ -1,0 +1,28 @@
+[data-forge-part="button-group-text"] {
+  display: inline-flex;
+  align-items: center;
+  align-self: stretch;
+  padding-inline: 0.625rem;
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+[data-forge-part="button-group-separator"] {
+  align-self: stretch;
+  flex-shrink: 0;
+  background: var(--border-color);
+  border: 0;
+  margin: 0;
+}
+[data-forge-part="button-group-separator"][aria-orientation="vertical"],
+[data-forge-part="button-group-separator"][data-orientation="vertical"] { width: 1px; }
+[data-forge-part="button-group-separator"][aria-orientation="horizontal"],
+[data-forge-part="button-group-separator"][data-orientation="horizontal"] { height: 1px; }
+[data-forge-part="button-group"],
+[data-forge-part="button-group"] > [data-slot="input-field"] { min-inline-size: 0; }
+[data-forge-part="button-group"] > [data-slot="input-field"] > div { border-radius: inherit; }
+/* Input applies its size radius inline. The group supplies the corners on the
+   field wrapper, so carry them through to the visible surface. */
+[data-forge-part="button-group"] > [data-slot="input-field"] > div > input { border-radius: inherit !important; }
+[data-forge-part="button-group"][data-orientation="horizontal"] > [data-slot="input-field"]:not(:last-child) > div > input { border-inline-end-width: 0 !important; }
+[data-forge-part="button-group"][data-orientation="vertical"] > [data-slot="input-field"]:not(:last-child) > div > input { border-block-end-width: 0 !important; }

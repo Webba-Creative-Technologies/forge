@@ -1,9 +1,11 @@
+import { isKeyboardFocus } from '../hooks/focusModality'
 import React, {
   createContext,
   forwardRef,
   useCallback,
   useContext,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -14,14 +16,14 @@ import React, {
 import { useForge } from '../components/ForgeProvider'
 import { useReducedMotion } from '../hooks/useReducedMotion'
 import { useMotionConfig } from './MotionConfig'
-import { useLayoutAnimation } from './useLayoutAnimation'
+import { playLayoutTransform, useLayoutAnimation } from './useLayoutAnimation'
 import { layoutIdRegistry } from './LayoutIdRegistry'
 import { DURATIONS, EASINGS, MOTION_SCALES } from './tokens'
 import type { DurationKey, EasingKey } from './tokens'
 
-// ============================================
+const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
+
 // TYPES
-// ============================================
 
 export interface DragInfo {
   point: { x: number; y: number }
@@ -69,16 +71,22 @@ export interface MotionTransition {
   duration?: DurationKey | number
   easing?: EasingKey | string
   delay?: number
+  /** Order the parent and its children. afterChildren uses declared timings of direct Motion children. */
   when?: 'beforeChildren' | 'afterChildren'
+  /** Extra delay in milliseconds per direct child position in a variants group. */
   staggerChildren?: number
+  /** Base delay in milliseconds for children in a variants group. */
   delayChildren?: number
 }
 
 export type Variants = Record<string, MotionProperties>
 
 export interface ViewportOptions {
+  /** Keep the reveal active after the first qualifying intersection. @default true */
   once?: boolean
+  /** Minimum intersection ratio (0–1) needed to enter. @default 0.15 */
   threshold?: number
+  /** IntersectionObserver root margin around the document viewport. @default '0px' */
   margin?: string
 }
 
@@ -103,25 +111,25 @@ type MotionElementProps = Omit<
 >
 
 export interface MotionProps extends MotionElementProps {
-  /** Named animation states. When provided, string values on state props reference keys in this map. */
+  /** Named animation states. String state props look up keys here, and a named animate can flow to descendants. */
   variants?: Variants
   /** Starting state. Applied before paint on mount. Pass `false` to skip. */
   initial?: MotionStateProp
-  /** Target state after mount. Supports keyframe arrays. */
+  /** Target state after mount. Supports keyframe arrays, or inherits an ancestor's named animate when omitted. */
   animate?: MotionStateProp
   /** State played when `isPresent` flips to `false` (AnimatePresence). */
   exit?: MotionStateProp
   /** State while the pointer is over the element. */
   whileHover?: MotionStateProp
-  /** State while the element is pressed. */
+  /** State while a pointer is pressing the element. */
   whileTap?: MotionStateProp
-  /** State while the element is in the viewport. */
+  /** State after a qualifying viewport intersection. Applied immediately with reduced motion. */
   whileInView?: MotionStateProp
-  /** State while the element has :focus-visible. */
+  /** State during Forge keyboard focus, with :focus-visible as the fallback. */
   whileFocus?: MotionStateProp
   /** State while dragging. */
   whileDrag?: MotionStateProp
-  /** Viewport detection options for whileInView. */
+  /** Viewport detection options for whileInView. @default { once: true, threshold: 0.15, margin: '0px' } */
   viewport?: ViewportOptions
   /** Transition config. Defaults to `{ duration: 'fast', easing: 'standard' }`. */
   transition?: MotionTransition
@@ -135,13 +143,13 @@ export interface MotionProps extends MotionElementProps {
   className?: string
   /** Set by <AnimatePresence>. false triggers the `exit` transition. */
   isPresent?: boolean
-  /** Called once the exit transition finishes. */
+  /** Called after the exit timing and active CSS transitions finish, including orchestration delays. */
   onExitComplete?: () => void
   /** Called when the current transition finishes (debounced across properties). */
   onAnimationComplete?: () => void
   /** Enable drag. true = both axes, 'x' = horizontal only, 'y' = vertical only */
   drag?: boolean | 'x' | 'y'
-  /** Constraints for drag movement in px */
+  /** Signed pixel limits from the layout position, or a bounding ref measured at the start of each drag. */
   dragConstraints?: { top?: number; bottom?: number; left?: number; right?: number } | React.RefObject<HTMLElement>
   /** Elastic overscroll factor 0-1. 0 = hard stop, 1 = free. @default 0.35 */
   dragElastic?: number
@@ -153,19 +161,17 @@ export interface MotionProps extends MotionElementProps {
   onDragStart?: (event: PointerEvent, info: DragInfo) => void
   /** Called on each drag move */
   onDrag?: (event: PointerEvent, info: DragInfo) => void
-  /** Called when drag ends */
+  /** Called on pointer release or cancellation with the offset before snap, inertia or final clamping. */
   onDragEnd?: (event: PointerEvent, info: DragInfo) => void
-  /** Animate layout changes automatically via FLIP. */
+  /** Animate size and position after a render, or limit the layout animation to one of them. */
   layout?: boolean | 'position' | 'size'
-  /** Transition config specific to layout animations. Falls back to transition. */
+  /** Duration and easing for layout playback. Uses the resolved transition when omitted. */
   layoutTransition?: MotionTransition
-  /** Shared element transition id. Elements with the same layoutId morph between mounts. */
+  /** Match shared element mounts by ID. Give separate interactions distinct IDs. */
   layoutId?: string
 }
 
-// ============================================
 // HELPERS
-// ============================================
 
 function resolveScalar(v: number | number[] | undefined): number | undefined {
   if (v === undefined) return undefined
@@ -288,11 +294,15 @@ function buildTransitionString(t: MotionTransition | undefined): string {
   return `all ${duration}ms ${easing} ${delay}ms`
 }
 
-// ============================================
-// KEYFRAMES HELPERS
-// ============================================
+const motionTransitionProperties = new Set([
+  'transform', 'opacity', 'background-color', 'color', 'border-color',
+  'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color',
+  'border-radius', 'border-top-left-radius', 'border-top-right-radius',
+  'border-bottom-left-radius', 'border-bottom-right-radius', 'filter', 'box-shadow'
+])
 
-let keyframeCounter = 0
+// KEYFRAMES HELPERS
+
 
 function hasArrayValues(p: MotionProperties | undefined): boolean {
   if (!p) return false
@@ -404,9 +414,11 @@ function buildKeyframeCSS(
   return `@keyframes ${name} {\n${frames.join('\n')}\n}`
 }
 
-// ============================================
 // COMPONENT
-// ============================================
+
+function isDirectMotionElement(child: ReactNode): child is React.ReactElement<MotionProps> {
+  return React.isValidElement<MotionProps>(child) && child.type === Motion
+}
 
 export const Motion = forwardRef<HTMLElement, MotionProps>(function Motion(
   {
@@ -444,6 +456,7 @@ export const Motion = forwardRef<HTMLElement, MotionProps>(function Motion(
     onPointerDown,
     onPointerUp,
     onPointerCancel,
+    onKeyDown: onKeyDownProp,
     onFocus: onFocusProp,
     onBlur: onBlurProp,
     ...rest
@@ -516,96 +529,62 @@ export const Motion = forwardRef<HTMLElement, MotionProps>(function Motion(
     reducedMotion
   )
 
-  // layoutId: shared element transitions via FLIP
-  const layoutIdSnapshotRef = useRef<{ rect: DOMRect; opacity: number } | null>(null)
+  const sharedLayoutDuration = resolveDurationMs((layoutTransition || resolvedTransition)?.duration)
+  const sharedLayoutEasing = resolveEasingString((layoutTransition || resolvedTransition)?.easing)
+  const sharedLayoutPlayback = useRef<{ id: string; element: HTMLElement; animation?: Animation } | null>(null)
 
-  useLayoutEffect(() => {
-    if (!layoutId || reducedMotion) return
+  useBrowserLayoutEffect(() => {
     const el = innerRef.current
-    if (!el) return
-
-    // Check if the registry has a previous snapshot for this layoutId
-    const prev = layoutIdRegistry.snapshot(layoutId)
-    if (prev) {
-      layoutIdSnapshotRef.current = { rect: prev.rect, opacity: prev.opacity }
+    const previousPlayback = sharedLayoutPlayback.current
+    const keepPlayback = previousPlayback?.id === layoutId && previousPlayback?.element === el && !reducedMotion
+    if (!keepPlayback) previousPlayback?.animation?.cancel()
+    if (!layoutId || reducedMotion || !el) {
+      sharedLayoutPlayback.current = null
+      return
     }
 
-    // Register this element
-    layoutIdRegistry.register(layoutId, el)
+    const playback = { id: layoutId, element: el, animation: keepPlayback ? previousPlayback?.animation : undefined }
+    sharedLayoutPlayback.current = playback
 
-    // If a previous snapshot exists, run FLIP morph
-    if (layoutIdSnapshotRef.current) {
-      const oldRect = layoutIdSnapshotRef.current.rect
-      const newRect = el.getBoundingClientRect()
-
+    const prev = layoutIdRegistry.snapshot(layoutId)
+    const entry = layoutIdRegistry.register(layoutId, el)
+    const oldRect = prev?.rect
+    const newRect = entry.rect
+    if (!playback.animation && prev?.element !== el && oldRect?.width && oldRect.height && newRect.width && newRect.height) {
       const dx = oldRect.left - newRect.left
       const dy = oldRect.top - newRect.top
       const sw = oldRect.width / newRect.width
       const sh = oldRect.height / newRect.height
-
-      // INVERT: place the element where the old one was
-      el.style.transform = `translate(${dx}px, ${dy}px) scale(${sw}, ${sh})`
-      el.style.transformOrigin = '0 0'
-      el.style.opacity = '0'
-
-      // Force reflow so the inverse transform is painted
-      el.getBoundingClientRect()
-
-      // PLAY: animate to identity with cross-fade
-      const duration = resolveDurationMs(
-        (layoutTransition || resolvedTransition)?.duration
-      )
-      const easing = resolveEasingString(
-        (layoutTransition || resolvedTransition)?.easing
-      )
-
-      el.style.transition = `transform ${duration}ms ${easing}, opacity ${duration}ms ${easing}`
-      el.style.transform = 'none'
-      el.style.opacity = '1'
-
-      const cleanup = () => {
-        el.style.transition = ''
-        el.style.transform = ''
-        el.style.transformOrigin = ''
-        el.style.opacity = ''
-        el.removeEventListener('transitionend', cleanup)
-      }
-      el.addEventListener('transitionend', cleanup, { once: true })
-
-      layoutIdSnapshotRef.current = null
+      const inverse = `translate(${dx}px, ${dy}px) scale(${sw}, ${sh})`
+      playback.animation = playLayoutTransform(el, inverse, sharedLayoutDuration, sharedLayoutEasing, true)
     }
 
     return () => {
-      // Before unmount: snapshot the current rect, then unregister after a delay
-      // so the next mount of the same layoutId can read the snapshot
-      layoutIdRegistry.snapshot(layoutId)
-      setTimeout(() => layoutIdRegistry.unregister(layoutId), 100)
+      layoutIdRegistry.release(layoutId, entry)
+      // StrictMode can re-run setup for the same node before the microtask.
+      queueMicrotask(() => {
+        if (sharedLayoutPlayback.current !== playback) return
+        playback.animation?.cancel()
+        sharedLayoutPlayback.current = null
+      })
     }
-  }, [layoutId, reducedMotion, layoutTransition, resolvedTransition])
+  }, [layoutId, reducedMotion, sharedLayoutDuration, sharedLayoutEasing])
 
   const hasInitial = initial !== false && initial !== undefined
   const [mounted, setMounted] = useState(!hasInitial)
-  useLayoutEffect(() => {
-    if (!hasInitial) return
+  useBrowserLayoutEffect(() => {
+    if (!hasInitial || reducedMotion) return
     const id = requestAnimationFrame(() => setMounted(true))
     return () => cancelAnimationFrame(id)
-  }, [hasInitial])
+  }, [hasInitial, reducedMotion])
 
   // Exit coordination
-  const exitScheduled = useRef(false)
-  useEffect(() => {
-    if (isPresent || exitScheduled.current) return
-    exitScheduled.current = true
-    const duration =
-      resolveDurationMs(effectiveTransition?.duration) + (effectiveTransition?.delay ?? 0)
-    const timeout = reducedMotion ? 0 : duration
-    const id = window.setTimeout(() => onExitComplete?.(), timeout)
-    return () => window.clearTimeout(id)
-  }, [isPresent, effectiveTransition?.duration, effectiveTransition?.delay, reducedMotion, onExitComplete])
+  const exitComplete = useRef(onExitComplete)
+  useEffect(() => { exitComplete.current = onExitComplete }, [onExitComplete])
 
   // IntersectionObserver for whileInView
   useEffect(() => {
-    if (!whileInView) return
+    if (!whileInView || reducedMotion || typeof IntersectionObserver === 'undefined') return
     const node = innerRef.current
     if (!node) return
 
@@ -614,46 +593,23 @@ export const Motion = forwardRef<HTMLElement, MotionProps>(function Motion(
     const threshold = opts.threshold ?? 0.15
     const margin = opts.margin ?? '0px'
 
+    // Observe both events so dropping below the entrance threshold does not count as leaving.
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) {
+        // Browsers may report the ratio at single precision even when the threshold is a JS double.
+        if (entry.isIntersecting && Math.fround(entry.intersectionRatio) >= Math.fround(threshold)) {
           setInView(true)
           if (once) observer.disconnect()
-        } else if (!once) {
+        } else if (!entry.isIntersecting && !once) {
           setInView(false)
         }
       },
-      { threshold, rootMargin: margin }
+      { threshold: threshold === 0 ? 0 : [0, threshold], rootMargin: margin }
     )
 
     observer.observe(node)
     return () => observer.disconnect()
-  }, [whileInView, viewport?.once, viewport?.threshold, viewport?.margin])
-
-  // onAnimationComplete via transitionend debounce
-  useEffect(() => {
-    if (!onAnimationComplete) return
-    const node = innerRef.current
-    if (!node) return
-
-    let timer: ReturnType<typeof setTimeout> | null = null
-
-    const handler = () => {
-      if (timer) clearTimeout(timer)
-      timer = setTimeout(() => {
-        onAnimationComplete()
-        timer = null
-      }, 50)
-    }
-
-    node.addEventListener('transitionend', handler)
-    node.addEventListener('animationend', handler)
-    return () => {
-      node.removeEventListener('transitionend', handler)
-      node.removeEventListener('animationend', handler)
-      if (timer) clearTimeout(timer)
-    }
-  }, [onAnimationComplete])
+  }, [whileInView, viewport?.once, viewport?.threshold, viewport?.margin, reducedMotion])
 
   // ---- Drag handling ----
   const dragStartRef = useRef({ x: 0, y: 0 })
@@ -662,25 +618,36 @@ export const Motion = forwardRef<HTMLElement, MotionProps>(function Motion(
   const dragRafRef = useRef(0)
   const isDraggingRef = useRef(false)
   const dragOffsetRef = useRef({ x: 0, y: 0 })
+  const refDragBounds = useRef<{ top?: number; bottom?: number; left?: number; right?: number } | null>(null)
+  const dragReducesMotion = useRef(reducedMotion)
+  useEffect(() => {
+    dragReducesMotion.current = reducedMotion
+    if (reducedMotion && !isDraggingRef.current) {
+      cancelAnimationFrame(dragRafRef.current)
+      if (drag && dragSnapToOrigin) setDragOffset({ x: 0, y: 0 })
+    }
+  }, [drag, dragSnapToOrigin, reducedMotion])
 
   // Keep ref in sync with state for use inside pointer handlers
   useEffect(() => {
     dragOffsetRef.current = dragOffset
   }, [dragOffset])
 
-  const getDragConstraintBounds = useCallback(() => {
+  const getDragConstraintBounds = useCallback((baseOffset?: DragInfo['offset']) => {
     if (!dragConstraints) return null
     if ('current' in dragConstraints) {
+      if (!baseOffset) return refDragBounds.current
       const parent = dragConstraints.current
       const child = innerRef.current
       if (!parent || !child) return null
       const pr = parent.getBoundingClientRect()
       const cr = child.getBoundingClientRect()
+      // Rect distances are relative to the current position. Drag offsets are measured from the origin.
       return {
-        top: pr.top - cr.top,
-        bottom: pr.bottom - cr.bottom,
-        left: pr.left - cr.left,
-        right: pr.right - cr.right,
+        top: baseOffset.y + pr.top - cr.top,
+        bottom: baseOffset.y + pr.bottom - cr.bottom,
+        left: baseOffset.x + pr.left - cr.left,
+        right: baseOffset.x + pr.right - cr.right,
       }
     }
     return dragConstraints as { top?: number; bottom?: number; left?: number; right?: number }
@@ -718,6 +685,7 @@ export const Motion = forwardRef<HTMLElement, MotionProps>(function Motion(
       isDraggingRef.current = true
       dragStartRef.current = { x: e.clientX, y: e.clientY }
       dragBaseRef.current = { ...dragOffsetRef.current }
+      refDragBounds.current = getDragConstraintBounds(dragBaseRef.current)
       dragHistoryRef.current = [{ x: e.clientX, y: e.clientY, t: performance.now() }]
       cancelAnimationFrame(dragRafRef.current)
       setDragging(true)
@@ -797,6 +765,10 @@ export const Motion = forwardRef<HTMLElement, MotionProps>(function Motion(
       onDragEndProp?.(e, info)
 
       if (dragSnapToOrigin) {
+        if (dragReducesMotion.current) {
+          setDragOffset({ x: 0, y: 0 })
+          return
+        }
         let posX = endX
         let posY = endY
         const animateSnap = () => {
@@ -810,7 +782,7 @@ export const Motion = forwardRef<HTMLElement, MotionProps>(function Motion(
           dragRafRef.current = requestAnimationFrame(animateSnap)
         }
         dragRafRef.current = requestAnimationFrame(animateSnap)
-      } else if (dragMomentum) {
+      } else if (dragMomentum && !dragReducesMotion.current) {
         let posX = endX
         let posY = endY
         let velX = vx / 60
@@ -842,19 +814,28 @@ export const Motion = forwardRef<HTMLElement, MotionProps>(function Motion(
         if (drag !== 'y') clampedX = clampValue(clampedX, bounds.left, bounds.right)
         if (drag !== 'x') clampedY = clampValue(clampedY, bounds.top, bounds.bottom)
         setDragOffset({ x: clampedX, y: clampedY })
+      } else {
+        setDragOffset({ x: endX, y: endY })
       }
+    }
+
+    // Keep native HTML dragging from taking over the active pointer gesture.
+    const preventNativeDrag = (event: DragEvent) => {
+      if (isDraggingRef.current) event.preventDefault()
     }
 
     node.addEventListener('pointerdown', handlePointerDown)
     node.addEventListener('pointermove', handlePointerMove)
     node.addEventListener('pointerup', handlePointerUp)
     node.addEventListener('pointercancel', handlePointerUp)
+    node.addEventListener('dragstart', preventNativeDrag)
 
     return () => {
       node.removeEventListener('pointerdown', handlePointerDown)
       node.removeEventListener('pointermove', handlePointerMove)
       node.removeEventListener('pointerup', handlePointerUp)
       node.removeEventListener('pointercancel', handlePointerUp)
+      node.removeEventListener('dragstart', preventNativeDrag)
       cancelAnimationFrame(dragRafRef.current)
     }
   }, [drag, dragElastic, dragSnapToOrigin, dragMomentum, getDragConstraintBounds, applyElasticValue, clampValue, onDragStartProp, onDragProp, onDragEndProp])
@@ -873,9 +854,9 @@ export const Motion = forwardRef<HTMLElement, MotionProps>(function Motion(
     target = whileFocus as MotionProperties
   } else if (hovered && whileHover) {
     target = whileHover as MotionProperties
-  } else if (inView && whileInView) {
+  } else if ((inView || reducedMotion) && whileInView) {
     target = whileInView as MotionProperties
-  } else if (!mounted && initial) {
+  } else if (!mounted && !reducedMotion && initial) {
     target = initial as MotionProperties
   } else if (animate) {
     target = animate as MotionProperties
@@ -897,17 +878,48 @@ export const Motion = forwardRef<HTMLElement, MotionProps>(function Motion(
     hasTransformProps(whileFocus)
 
   // Keyframe animation handling
-  const keyframeNameRef = useRef<string | null>(null)
-  const styleTagRef = useRef<HTMLStyleElement | null>(null)
+  const animationId = useId().replace(/[^\w-]/g, '_')
+  const animName = `forge-motion-kf-${animationId}`
+  const keyframeCSS = useKeyframes && target && !reducedMotion
+    ? buildKeyframeCSS(animName, target, emitTransform, scaleFactor)
+    : ''
+
+  useBrowserLayoutEffect(() => {
+    if (!keyframeCSS) return
+    const tag = document.createElement('style')
+    tag.setAttribute('data-forge-motion', animName)
+    tag.textContent = keyframeCSS
+    document.head.appendChild(tag)
+    return () => tag.remove()
+  }, [animName, keyframeCSS])
+
+  const completion = useRef(onAnimationComplete)
+  useEffect(() => { completion.current = onAnimationComplete }, [onAnimationComplete])
+  const targetSignature = onAnimationComplete && target ? JSON.stringify(target) : undefined
 
   useEffect(() => {
-    return () => {
-      if (styleTagRef.current) {
-        styleTagRef.current.remove()
-        styleTagRef.current = null
-      }
+    const node = innerRef.current
+    if (!targetSignature || !node) return
+    const done = () => completion.current?.()
+    if (reducedMotion) {
+      const timer = setTimeout(done, 0)
+      return () => clearTimeout(timer)
     }
-  }, [])
+
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const onEnd = (event: Event) => {
+      if (event.target !== node) return
+      clearTimeout(timer)
+      timer = setTimeout(done, 50)
+    }
+    node.addEventListener('transitionend', onEnd)
+    node.addEventListener('animationend', onEnd)
+    return () => {
+      clearTimeout(timer)
+      node.removeEventListener('transitionend', onEnd)
+      node.removeEventListener('animationend', onEnd)
+    }
+  }, [targetSignature, reducedMotion])
 
   // Orchestration: child delay offset for `when` mode
   const parentDuration = resolveDurationMs(effectiveTransition?.duration)
@@ -917,36 +929,84 @@ export const Motion = forwardRef<HTMLElement, MotionProps>(function Motion(
     childDelayOffset = parentDuration + (effectiveTransition?.delay ?? 0)
   }
 
+  let parentExtraDelay = 0
+  if (when === 'afterChildren' && effectiveTransition) {
+    const delayChildren = effectiveTransition.delayChildren ?? 0
+    const staggerChildren = effectiveTransition.staggerChildren ?? 0
+    React.Children.forEach(children, (child, index) => {
+      const staggerDelay = delayChildren + index * staggerChildren
+      if (isDirectMotionElement(child)) {
+        const childTransition = { ...config.transition, ...child.props.transition }
+        const inherited = variants ? Math.max(0, staggerDelay) : 0
+        const end = inherited + (childTransition.delay ?? 0) + resolveDurationMs(childTransition.duration)
+        parentExtraDelay = Math.max(parentExtraDelay, end)
+      } else if (React.isValidElement(child)) {
+        // Opaque children may animate internally. Keep the parent-duration estimate for them.
+        parentExtraDelay = Math.max(parentExtraDelay, staggerDelay + parentDuration)
+      }
+    })
+  }
+
+  const finalTransition = parentExtraDelay > 0
+    ? { ...effectiveTransition, delay: (effectiveTransition?.delay ?? 0) + parentExtraDelay }
+    : effectiveTransition
+
+  const hasExitTarget = Boolean(exit)
+  useEffect(() => {
+    if (isPresent) return
+    const duration = resolveDurationMs(finalTransition?.duration) + (finalTransition?.delay ?? 0)
+    const timeout = reducedMotion ? 0 : duration
+    let active = true
+    let inspectionFrame = 0
+    let completionFrame = 0
+    const finish = () => {
+      if (!active) return
+      active = false
+      window.clearTimeout(timer)
+      exitComplete.current?.()
+    }
+    let timer = window.setTimeout(finish, timeout)
+    const el = innerRef.current
+    if (hasExitTarget && timeout > 0 && el && typeof el.getAnimations === 'function') {
+      inspectionFrame = window.requestAnimationFrame(() => {
+        if (!active) return
+        const transitions = el.getAnimations().filter(animation =>
+          'transitionProperty' in animation &&
+          motionTransitionProperties.has(animation.transitionProperty as string) &&
+          animation.playState !== 'finished' && animation.playState !== 'idle'
+        )
+        if (!transitions.length) return
+        // The CSS timeline may start on a later frame than the removal effect.
+        const endTime = Math.max(timeout, ...transitions.map(item => {
+          const end = item.effect?.getComputedTiming().endTime
+          return typeof end === 'number' ? end : 0
+        }))
+        window.clearTimeout(timer)
+        timer = window.setTimeout(finish, endTime + 100)
+        void Promise.allSettled(transitions.map(animation => animation.finished)).then(() => {
+          if (active) completionFrame = window.requestAnimationFrame(finish)
+        })
+      })
+    }
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+      window.cancelAnimationFrame(inspectionFrame)
+      window.cancelAnimationFrame(completionFrame)
+    }
+  }, [hasExitTarget, isPresent, finalTransition?.duration, finalTransition?.delay, reducedMotion])
+
   let mergedStyle: CSSProperties
 
-  if (useKeyframes && target && !reducedMotion) {
-    const animName = `forge-motion-kf-${++keyframeCounter}`
-    keyframeNameRef.current = animName
-
-    const css = buildKeyframeCSS(
-      animName,
-      target,
-      emitTransform,
-      Math.max(scaleFactor, 1)
-    )
-
-    if (css) {
-      if (styleTagRef.current) styleTagRef.current.remove()
-      const tag = document.createElement('style')
-      tag.setAttribute('data-forge-motion', animName)
-      tag.textContent = css
-      document.head.appendChild(tag)
-      styleTagRef.current = tag
-    }
-
-    const duration = resolveDurationMs(effectiveTransition?.duration)
-    const easing = resolveEasingString(effectiveTransition?.easing)
-    const delay = effectiveTransition?.delay ?? 0
+  if (keyframeCSS) {
+    const duration = resolveDurationMs(finalTransition?.duration)
+    const easing = resolveEasingString(finalTransition?.easing)
+    const delay = finalTransition?.delay ?? 0
 
     const resolved = resolveProps(target)
     const finalStyle = propsToStyle(
       resolved,
-      Math.max(scaleFactor, reducedMotion ? 0 : 1),
+      scaleFactor,
       emitTransform
     )
 
@@ -956,32 +1016,12 @@ export const Motion = forwardRef<HTMLElement, MotionProps>(function Motion(
       ...style,
     }
   } else {
-    if (styleTagRef.current) {
-      styleTagRef.current.remove()
-      styleTagRef.current = null
-    }
-
-    let parentExtraDelay = 0
-    if (when === 'afterChildren' && effectiveTransition) {
-      const count = React.Children.count(children)
-      const stagger = effectiveTransition.staggerChildren ?? 0
-      const childDel = effectiveTransition.delayChildren ?? 0
-      parentExtraDelay = childDel + stagger * Math.max(0, count - 1) + parentDuration
-    }
-
     const resolved = resolveProps(target)
     const animatedStyle = propsToStyle(
       resolved,
-      Math.max(scaleFactor, reducedMotion ? 0 : 1),
+      scaleFactor,
       emitTransform
     )
-
-    const finalTransition = parentExtraDelay > 0
-      ? {
-          ...effectiveTransition,
-          delay: (effectiveTransition?.delay ?? 0) + parentExtraDelay,
-        }
-      : effectiveTransition
 
     const transitionString = reducedMotion ? 'none' : buildTransitionString(finalTransition)
 
@@ -1058,6 +1098,7 @@ export const Motion = forwardRef<HTMLElement, MotionProps>(function Motion(
       }}
       onPointerDown={(e: React.PointerEvent<HTMLElement>) => {
         if (whileTap) setPressed(true)
+        if (whileFocus) setFocused(false)
         onPointerDown?.(e)
       }}
       onPointerUp={(e: React.PointerEvent<HTMLElement>) => {
@@ -1068,14 +1109,12 @@ export const Motion = forwardRef<HTMLElement, MotionProps>(function Motion(
         if (whileTap) setPressed(false)
         onPointerCancel?.(e)
       }}
+      onKeyDown={(e: React.KeyboardEvent<HTMLElement>) => {
+        if (whileFocus) setFocused(isKeyboardFocus(e.currentTarget))
+        onKeyDownProp?.(e)
+      }}
       onFocus={(e: React.FocusEvent<HTMLElement>) => {
-        if (whileFocus) {
-          try {
-            if (e.target.matches(':focus-visible')) setFocused(true)
-          } catch {
-            setFocused(true)
-          }
-        }
+        if (whileFocus) setFocused(isKeyboardFocus(e.target))
         onFocusProp?.(e)
       }}
       onBlur={(e: React.FocusEvent<HTMLElement>) => {

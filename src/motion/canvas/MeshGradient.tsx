@@ -1,9 +1,8 @@
 import { useEffect, useRef, type CSSProperties } from 'react'
+import { visibleCanvasFrames } from './visibleCanvasFrames'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 
-// ============================================
 // MESH GRADIENT
-// ============================================
 // Animated mesh gradient drawn on canvas. Several colored radial
 // gradients slowly drift around the canvas and blend via `globalCompositeOperation`
 // = 'lighter' for an organic blob feel à la Stripe / Linear / Pixel Launcher.
@@ -90,6 +89,19 @@ export function MeshGradient({
       }))
     }
 
+    const drawStatic = () => {
+      ctx.clearRect(0, 0, width, height)
+      ctx.filter = `blur(${blur}px)`
+      ctx.globalCompositeOperation = 'lighter'
+      for (const b of blobs) {
+        const grad = ctx.createRadialGradient(b.baseX, b.baseY, 0, b.baseX, b.baseY, blobRadius)
+        grad.addColorStop(0, b.color)
+        grad.addColorStop(1, 'transparent')
+        ctx.fillStyle = grad
+        ctx.fillRect(0, 0, width, height)
+      }
+    }
+
     const resize = () => {
       const rect = wrapper.getBoundingClientRect()
       width = rect.width
@@ -100,30 +112,14 @@ export function MeshGradient({
       canvas.style.height = `${height}px`
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       seed()
+      if (reduced) drawStatic()
     }
     resize()
     const ro = new ResizeObserver(resize)
     ro.observe(wrapper)
 
-    // Static render when reduced motion is on
-    if (reduced) {
-      const drawOnce = () => {
-        ctx.clearRect(0, 0, width, height)
-        ctx.filter = `blur(${blur}px)`
-        ctx.globalCompositeOperation = 'lighter'
-        for (const b of blobs) {
-          const grad = ctx.createRadialGradient(b.baseX, b.baseY, 0, b.baseX, b.baseY, blobRadius)
-          grad.addColorStop(0, b.color)
-          grad.addColorStop(1, 'transparent')
-          ctx.fillStyle = grad
-          ctx.fillRect(0, 0, width, height)
-        }
-      }
-      drawOnce()
-      return () => ro.disconnect()
-    }
+    if (reduced) return () => ro.disconnect()
 
-    let raf = 0
     const tick = (time: number) => {
       ctx.clearRect(0, 0, width, height)
       ctx.filter = `blur(${blur}px)`
@@ -138,13 +134,12 @@ export function MeshGradient({
         ctx.fillStyle = grad
         ctx.fillRect(0, 0, width, height)
       }
-      raf = requestAnimationFrame(tick)
     }
-    raf = requestAnimationFrame(tick)
+    const stop = visibleCanvasFrames(wrapper, tick)
 
     return () => {
       ro.disconnect()
-      cancelAnimationFrame(raf)
+      stop()
     }
   }, [colors, blobRadius, speed, blur, reduced])
 

@@ -1,0 +1,1 @@
+{"calendar-locales":{"LocalizeFnOptions":{"declaration":"export interface LocalizeFnOptions {\n    width?: LocaleWidth;\n    context?: \"formatting\" | \"standalone\";\n    unit?: LocaleUnit;\n}","variants":[],"signatures":[]}}}

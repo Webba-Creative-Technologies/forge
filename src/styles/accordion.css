@@ -1,0 +1,38 @@
+:where([data-forge-part="accordion-trigger"]:hover:not(:disabled, [data-disabled])) {
+  --forge-accordion-trigger-fill: var(--forge-accordion-hover-fill, var(--bg-tertiary));
+}
+
+:where([data-forge-part="accordion-trigger"]:hover:not(:disabled, [data-disabled]):not(:has([data-accordion-label]))),
+:where([data-forge-part="accordion-trigger"]:hover:not(:disabled, [data-disabled])) [data-accordion-label] {
+  text-decoration-line: var(--forge-accordion-hover-decoration, none);
+  text-underline-offset: 0.2em;
+}
+
+:where([data-forge-part="accordion-trigger"]):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+:where([data-forge-part="accordion-item"][data-disabled]) {
+  opacity: 0.5;
+}
+
+/* Find-in-page keeps closed panels in layout. Remove their box while preserving browser find. */
+:where([data-forge-part="accordion-content"][hidden="until-found"]) {
+  --forge-accordion-panel-padding: 0;
+}
+
+/* Fluent UI System Icons, ChevronDown20Regular. A pseudo-element keeps asChild and render composition intact. */
+:where([data-forge-part="accordion-trigger"]:not([data-accordion-trigger]))::after {
+  content: "";
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+  margin-inline-start: auto;
+  background-color: var(--text-muted);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M15.85 7.65c.2.2.2.5 0 .7l-5.46 5.49a.55.55 0 0 1-.78 0L4.15 8.35a.5.5 0 1 1 .7-.7L10 12.8l5.15-5.16c.2-.2.5-.2.7 0Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+:where([data-forge-part="accordion-trigger"][aria-expanded="true"])::after {
+  transform: rotate(180deg);
+}

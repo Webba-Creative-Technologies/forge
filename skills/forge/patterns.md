@@ -1,6 +1,21 @@
 # Patterns
 
-Common compositions using Forge. Every example compiles against the current public API. Copy and adapt.
+Use these compositions to choose the right Forge building blocks for an app task. Check exact props and imports against the app's installed API before adapting an example.
+
+## Choose the composition from the task
+
+| What the user needs to do | Start with | Verify in the app |
+| --- | --- | --- |
+| Find their way around an app | `Navbar` for top-level horizontal navigation, `Sidebar` for vertical sections | Actual link destinations, current item, nested disclosure, and mobile navigation |
+| Switch panels or change a filter | `Tabs` for related panels, `Pills` for filters, `ToggleGroup` for related toggle actions | Each control updates its target, and selection and focus behave correctly with the keyboard |
+| Edit and save information | `Field` and the appropriate input, with `InputGroup` for related accessories | Labels, retained values, submit result, error recovery, and pending state |
+| Compare and act on records | `Table` for comparison, `DropdownMenu` for contextual actions, a registry recipe for an existing workflow | Row identity, focus, loading and error states, and overflow near the last row |
+| Confirm a change or edit from context | `AlertDialog` for a decision, `Dialog` for a bounded task, `Sheet` for a supporting panel | A single dismissal, task actions in the footer, and focus returned to the trigger |
+| Show the result of an operation | `Toast` for transient feedback, `Alert` for persistent context, `Progress` for known progress, `Spinner` for an indefinite wait | The result reflects the actual operation and remains available where follow-up matters |
+| Show a document or media | `Card` for document surfaces, `Attachment` for files, `Watermark` for a repeated visual mark | Content remains readable and operable, with accessible descriptions for meaningful media |
+| Read and respond to a conversation | `MessageScroller` for the conversation and `Trace` for output events users can inspect | Stable message order, expected focus, and sufficient context for pending, failed, and successful actions |
+
+Sketch the reading and tab order before choosing visual treatments. Start with Forge's type, spacing and surface tokens. Use one primary action for an independent task, a distinct fill for a meaningful surface, and neutral defaults elsewhere. Solve narrow layouts by reflowing the content and keeping action targets reachable. See the [rendered review checklist](anti-patterns.md#generated-interface-review) before delivery.
 
 ## Recipes (by outcome)
 
@@ -9,35 +24,36 @@ Outcome-indexed recipes. Each snippet is compile-ready against the current API. 
 <a id="auth"></a>
 ### Auth: login + signup + forgot-password
 
-One `AuthLayout` shape. Swap fields per route. `Form` handles validation, `Divider` separates the social option, `Button variant="link"` for the route switches.
+Use one focused form layout across the authentication flow. Change the fields by mode and use `Form` for validation. Connect the social action only when the app has a provider configured.
 
 ```tsx
-import { Card, VStack, Heading, Text, Form, FormField, FormActions, Input, PasswordInput, Button, Divider } from 'wss3-forge'
+import { Card, VStack, Heading, Form, FormField, FormActions, Input, PasswordInput, Button, type FormProps } from 'wss3-forge'
 
 type Mode = 'login' | 'signup' | 'forgot'
 
-export function AuthScreen({ mode, onSwitch, onSubmit }: { mode: Mode; onSwitch: (m: Mode) => void; onSubmit: (v: any) => void }) {
+export function AuthScreen({ mode, onSwitch, onSubmit }: { mode: Mode; onSwitch: (mode: Mode) => void; onSubmit: FormProps['onSubmit'] }) {
   const title = mode === 'login' ? 'Sign in' : mode === 'signup' ? 'Create account' : 'Reset password'
   return (
     <div style={{ minHeight: 'var(--block-fill-height, 100vh)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 'var(--spacing-xl)' }}>
-      <Card variant="elevated" padding="xl" style={{ width: '100%', maxWidth: 420 }}>
+      <Card padding="xl" style={{ width: '100%', maxWidth: 420 }}>
         <VStack gap="lg">
           <Heading level={2} align="center">{title}</Heading>
           <Form onSubmit={onSubmit} initialValues={{ email: '', password: '', name: '' }}>
             {mode === 'signup' && (
-              <FormField name="name" rules={{ required: 'Required' }}><Input label="Name" /></FormField>
+              <FormField name="name" label="Name" rules={{ required: 'Name is required' }}>
+                {({ value, error, ...control }) => <Input {...control} value={String(value ?? '')} autoComplete="name" />}
+              </FormField>
             )}
-            <FormField name="email" rules={{ required: 'Required', pattern: { value: /.+@.+/, message: 'Invalid email' } }}>
-              <Input label="Email" type="email" />
+            <FormField name="email" label="Email" rules={{ required: 'Email is required', pattern: { value: /.+@.+/, message: 'Invalid email' } }}>
+              {({ value, error, ...control }) => <Input {...control} value={String(value ?? '')} type="email" autoComplete="email" />}
             </FormField>
             {mode !== 'forgot' && (
-              <FormField name="password" rules={{ required: 'Required', minLength: { value: 8, message: 'At least 8 characters' } }}>
-                <PasswordInput label="Password" />
+              <FormField name="password" label="Password" rules={{ required: 'Password is required' }}>
+                {({ value, error, ...control }) => <PasswordInput {...control} value={String(value ?? '')} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} />}
               </FormField>
             )}
             <FormActions><Button type="submit" fullWidth>{title}</Button></FormActions>
           </Form>
-          {mode !== 'forgot' && (<><Divider label="or" /><Button variant="outline" fullWidth>Continue with Google</Button></>)}
           <VStack gap="xs" align="center">
             {mode === 'login' && <Button variant="link" onClick={() => onSwitch('forgot')}>Forgot password?</Button>}
             {mode === 'login'  && <Button variant="link" onClick={() => onSwitch('signup')}>Create an account</Button>}
@@ -54,43 +70,53 @@ export function AuthScreen({ mode, onSwitch, onSubmit }: { mode: Mode; onSwitch:
 The same component covers forgot-password by passing `mode="forgot"`. The layout, validation, and route switches stay consistent across all three flows.
 
 <a id="settings"></a>
-### Settings: profile + billing + team
+### Settings: profile and billing
 
-`Tabs` switches between sections; each tab owns one `Form`. Keep the chrome stable so the user does not lose their place.
+`Tabs` switches between settings sections. Compose `TabsList`, `TabsTrigger` and `TabsContent` under one root so each trigger owns its panel. Pass the app's save handlers to the two forms.
 
 ```tsx
-import { Card, Tabs, VStack, Form, FormField, FormActions, Input, Button, Table, Badge } from 'wss3-forge'
+import { useState } from 'react'
+import { Card, Tabs, TabsList, TabsTrigger, TabsContent, VStack, Form, FormField, FormActions, Input, Button, type FormProps } from 'wss3-forge'
 
 const tabs = [
   { id: 'profile', label: 'Profile' },
   { id: 'billing', label: 'Billing' },
-  { id: 'team',    label: 'Team' }
 ]
 
-export function SettingsPage() {
+export function SettingsPage({ saveProfile, saveBilling }: {
+  saveProfile: FormProps['onSubmit']
+  saveBilling: FormProps['onSubmit']
+}) {
   const [active, setActive] = useState('profile')
   return (
     <Card padding="lg">
-      <VStack gap="lg">
-        <Tabs items={tabs} value={active} onChange={setActive} />
-        {active === 'profile' && (
-          <Form onSubmit={save} initialValues={{ name: '', email: '' }}>
-            <FormField name="name" rules={{ required: 'Required' }}><Input label="Display name" /></FormField>
-            <FormField name="email"><Input label="Email" type="email" /></FormField>
-            <FormActions><Button type="submit">Save changes</Button></FormActions>
-          </Form>
-        )}
-        {active === 'billing' && (
-          <Form onSubmit={save} initialValues={{ company: '', vat: '' }}>
-            <FormField name="company"><Input label="Company" /></FormField>
-            <FormField name="vat"><Input label="VAT number" /></FormField>
-            <FormActions><Button type="submit">Update billing</Button></FormActions>
-          </Form>
-        )}
-        {active === 'team' && (
-          <Table data={members} columns={teamCols} keyField="id" searchable />
-        )}
-      </VStack>
+      <Tabs value={active} onValueChange={setActive}>
+        <VStack gap="lg">
+          <TabsList aria-label="Settings sections">{tabs.map(({ id, label }) => <TabsTrigger key={id} value={id}>{label}</TabsTrigger>)}</TabsList>
+          <TabsContent value="profile">
+            <Form onSubmit={saveProfile} initialValues={{ name: '', email: '' }}>
+              <FormField name="name" label="Display name" rules={{ required: 'Display name is required' }}>
+                {({ value, error, ...control }) => <Input {...control} value={String(value ?? '')} />}
+              </FormField>
+              <FormField name="email" label="Email">
+                {({ value, error, ...control }) => <Input {...control} value={String(value ?? '')} type="email" />}
+              </FormField>
+              <FormActions><Button type="submit">Save profile</Button></FormActions>
+            </Form>
+          </TabsContent>
+          <TabsContent value="billing">
+            <Form onSubmit={saveBilling} initialValues={{ company: '', vat: '' }}>
+              <FormField name="company" label="Company">
+                {({ value, error, ...control }) => <Input {...control} value={String(value ?? '')} />}
+              </FormField>
+              <FormField name="vat" label="VAT number">
+                {({ value, error, ...control }) => <Input {...control} value={String(value ?? '')} />}
+              </FormField>
+              <FormActions><Button type="submit">Update billing</Button></FormActions>
+            </Form>
+          </TabsContent>
+        </VStack>
+      </Tabs>
     </Card>
   )
 }
@@ -117,7 +143,7 @@ export function MarketingPage() {
       </PageSection>
       <PageSection id="pricing" size="lg" tone="subtle">
         <VStack gap="xl" align="center">
-          <Pills selected={period} onChange={setPeriod} options={[{ id: 'monthly', label: 'Monthly' }, { id: 'yearly', label: 'Yearly, save 20%' }]} />
+          <Pills value={period} onChange={setPeriod} options={[{ id: 'monthly', label: 'Monthly' }, { id: 'yearly', label: 'Yearly, save 20%' }]} />
           <Grid columns={{ xs: 1, md: 3 }} gap="lg">
             {tiers.map(t => <PricingCard key={t.tier} {...t} price={period === 'yearly' ? t.yearly : t.monthly} />)}
           </Grid>
@@ -126,7 +152,7 @@ export function MarketingPage() {
       <PageSection size="lg">
         <Grid columns={{ xs: 1, md: 3 }} gap="lg">
           {quotes.map(q => (
-            <Card key={q.author} padding="lg" variant="outlined">
+            <Card key={q.author} padding="lg">
               <VStack gap="md">
                 <Text>{q.text}</Text>
                 <HStack gap="sm" align="center">
@@ -166,26 +192,32 @@ export function DataScreen() {
       <Card padding="none">
         <Table data={rows} columns={cols} keyField="id" searchable pagination filters={[{ key: 'status', label: 'Status', options: ['open', 'closed'] }]} onRowClick={(r) => setOpenId(r.id)} />
       </Card>
-      <Sheet open={!!open} onClose={() => setOpenId(null)} position="right" size="md" title={open?.name}>
+      <Sheet open={!!open} onOpenChange={next => { if (!next) setOpenId(null) }} position="right" size="md" title={open?.name}>
         {open && <VStack gap="md"><Text color="muted">Owner</Text><Text>{open.owner}</Text></VStack>}
       </Sheet>
     </>
   )
 }
 
-// kanban (one SortableList per column)
-export function Kanban({ columns, onMove }: KanbanProps) {
+// Reorder tasks within their current column.
+type KanbanProps = {
+  columns: { id: string; title: string; items: { id: string; title: string }[] }[]
+  onReorder: (columnId: string, orderedTaskIds: string[]) => void
+}
+
+export function Kanban({ columns, onReorder }: KanbanProps) {
   return (
     <HStack gap="lg" align="start">
       {columns.map(col => (
-        <Card key={col.id} padding="md" style={{ flex: 1, minWidth: 280 }}>
-          <VStack gap="md">
-            <Heading level={5}>{col.title}</Heading>
-            <SortableList items={col.items} keyField="id" onReorder={(items) => onMove(col.id, items)} renderItem={(item) => (
-              <Card padding="sm" variant="raised"><Text>{item.title}</Text></Card>
-            )} />
-          </VStack>
-        </Card>
+        <VStack key={col.id} gap="md" style={{ flex: 1, minWidth: 280 }}>
+          <Heading level={5}>{col.title}</Heading>
+          <SortableList
+            aria-label={col.title}
+            items={col.items.map(task => ({ id: task.id, content: task.title }))}
+            onReorder={items => onReorder(col.id, items.map(item => item.id))}
+            showMoveButtons
+          />
+        </VStack>
       ))}
     </HStack>
   )
@@ -198,7 +230,7 @@ export function Kanban({ columns, onMove }: KanbanProps) {
 One card slot covers all three states. The shape stays identical so the page does not jump.
 
 ```tsx
-import { Card, EmptyState, Banner, Spinner, VStack, Button } from 'wss3-forge'
+import { Alert, AlertAction, AlertDescription, AlertTitle, Card, Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle, Spinner, VStack, Button } from 'wss3-forge'
 import { BoxDismiss24Regular } from '@fluentui/react-icons'
 
 export function ListSlot({ status, items, onRetry, onCreate }: SlotProps) {
@@ -206,22 +238,32 @@ export function ListSlot({ status, items, onRetry, onCreate }: SlotProps) {
     return <Card padding="xl"><VStack align="center" gap="md"><Spinner size="lg" label="Loading" /></VStack></Card>
   }
   if (status === 'error') {
-    return <Card padding="xl"><Banner variant="error" title="Something went wrong" action={{ label: 'Retry', onClick: onRetry }}>We could not load this list. Try again.</Banner></Card>
+    return (
+      <Card padding="xl">
+        <Alert variant="error">
+          <AlertTitle>Unable to load this list</AlertTitle>
+          <AlertDescription>Try loading the list again.</AlertDescription>
+          <AlertAction><Button variant="secondary" onClick={onRetry}>Retry</Button></AlertAction>
+        </Alert>
+      </Card>
+    )
   }
   if (items.length === 0) {
-    return <Card padding="xl"><EmptyState icon={<BoxDismiss24Regular />} title="No projects yet" description="Create your first project to get started." action={{ label: 'New project', onClick: onCreate }} /></Card>
+    return <Card padding="xl"><Empty><EmptyHeader><EmptyMedia><BoxDismiss24Regular aria-hidden="true" /></EmptyMedia>
+      <EmptyTitle>No projects yet</EmptyTitle><EmptyDescription>Create your first project to get started.</EmptyDescription></EmptyHeader>
+      <EmptyContent><Button onClick={onCreate}>New project</Button></EmptyContent></Empty></Card>
   }
   return <ListView items={items} />
 }
 ```
 
 <a id="docs"></a>
-### Docs site (Navbar + AppSidebar + main + TOC)
+### Docs site (Navbar + Sidebar + main + TOC)
 
-The canonical docs layout used by Forge's own docs, Mantine, Shadcn, Tailwind, MDN. Three zones below a top `Navbar`:
+Forge's documentation layout. Three zones below a top `Navbar`:
 
 1. `Navbar` at the top, full width, persists across the whole site (landing AND docs). Carries the brand wordmark, primary nav, right-side actions.
-2. `AppSidebar` on the left of the docs subtree. Fixed to the viewport (full height under the Navbar, never overlaps it). Sectioned nav of pages. **No `logo` prop** because the Navbar above already owns the logo.
+2. `Sidebar` on the left of the docs subtree. Fixed to the viewport (full height under the Navbar, never overlaps it). Sectioned nav of pages. **No `logo` prop** because the Navbar above already owns the logo.
 3. Main content in the middle, with a per-page right-rail `TableOfContents` (also fixed to the viewport edge) for in-page section anchors.
 
 ```tsx
@@ -245,7 +287,7 @@ export function App() {
 
 // DocsLayout.tsx: sidebar on the left, Outlet on the right.
 import { Outlet, useNavigate, useParams } from 'react-router-dom'
-import { AppSidebar } from 'wss3-forge'
+import { Sidebar } from 'wss3-forge'
 import { docsSections } from '../data/docs'
 
 export function DocsLayout() {
@@ -255,7 +297,7 @@ export function DocsLayout() {
   return (
     <div className="docs-shell">
       <aside className="docs-sidebar">
-        <AppSidebar
+        <Sidebar
           sections={docsSections}
           value={slug ?? 'quick-start'}
           onNavigate={(id) => navigate(`/docs/${id}`)}
@@ -296,7 +338,7 @@ and `padding-right`, no grid needed:
 }
 @media (max-width: 720px) {
   .docs-shell { padding-left: 0; }
-  .docs-sidebar { display: none; } /* swap to AppSidebar mode="drawer" + hamburger if needed. */
+  .docs-sidebar { display: none; } /* swap to Sidebar mode="drawer" + hamburger if needed. */
 }
 
 /* DocPage internal layout: content + fixed TOC anchored to the viewport edge. */
@@ -322,19 +364,19 @@ and `padding-right`, no grid needed:
 
 Rules:
 - The `Navbar` wraps the whole app at the App level. It does NOT live inside `DocsLayout`. Hoist it one level up so it persists across routes.
-- `AppSidebar` does NOT receive a `logo` prop in this pattern. The Navbar above owns the logo. Passing one duplicates the brand mark.
+- `Sidebar` does NOT receive a `logo` prop in this pattern. The Navbar above owns the logo. Passing one duplicates the brand mark.
 - `TableOfContents` lives inside `DocPage` (the right rail), not inside `DocsLayout`. Each page generates its own TOC from its `<Heading level={2}>` anchors. The right rail is `position: fixed` to the viewport so it truly anchors to the page edge regardless of the article column width or any flex/grid container in between. `position: sticky` collapses inside grids when the parent has no fixed height, which is why fixed wins here.
 - The Navbar wordmark links to `/` (the site home). Breadcrumbs inside `DocPage` use `homeHref="/"` so the home crumb also lands on the site home, not on the design system's own home.
-- For mobile, swap the inline `AppSidebar` to `mode="drawer"` triggered by a hamburger button in the Navbar's left action slot. Do not redesign the chrome.
+- For mobile, swap the inline `Sidebar` to `mode="drawer"` triggered by a hamburger button in the Navbar's left action slot. Do not redesign the chrome.
 
 ## Dashboard (sidebar + content)
 
-Responsive sidebar. Inline on desktop, native drawer on mobile. Never wrap `AppSidebar` in a `Sheet`. Use `mode="drawer"` instead. It ships with overlay, backdrop, Escape, and body-scroll lock.
+Responsive sidebar. Inline on desktop, native drawer on mobile. Never wrap `Sidebar` in a `Sheet`. Use `mode="drawer"` instead. It ships with overlay, backdrop, Escape, and body-scroll lock.
 
 ```tsx
 import { useState } from 'react'
 import {
-  AppSidebar, VStack, HStack, Heading, Text, IconButton, useIsMobile
+  Sidebar, VStack, HStack, Heading, Text, Button, useIsMobile
 } from 'wss3-forge'
 import { Navigation20Regular } from '@fluentui/react-icons'
 
@@ -354,7 +396,7 @@ export default function Dashboard() {
     <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: 'var(--bg-primary)' }}>
       {!isMobile && (
         <div style={{ position: 'sticky', top: 0, height: '100vh', alignSelf: 'flex-start', flexShrink: 0, display: 'flex' }}>
-          <AppSidebar
+          <Sidebar
             sections={sections}
             value={active}
             onNavigate={setActive}
@@ -365,7 +407,7 @@ export default function Dashboard() {
         </div>
       )}
       {isMobile && (
-        <AppSidebar
+        <Sidebar
           mode="drawer"
           open={navOpen}
           onClose={() => setNavOpen(false)}
@@ -380,7 +422,7 @@ export default function Dashboard() {
         <VStack gap="lg">
           <HStack justify="between" align="center">
             {isMobile && (
-              <IconButton icon={<Navigation20Regular />} variant="ghost" size="sm" onClick={() => setNavOpen(true)} />
+              <Button variant="ghost" size="icon-sm" aria-label="Open navigation" onClick={() => setNavOpen(true)}><Navigation20Regular /></Button>
             )}
             <Heading level={2}>Dashboard</Heading>
           </HStack>
@@ -396,7 +438,7 @@ export default function Dashboard() {
 
 The canonical multi-page dashboard layout: a row of `KpiCard` tiles, then
 chart cards that wrap a Forge `LineChart` / `MultiLineChart` /
-`StackedAreaChart` / `DonutChart`, then a `Table` for the data list, with
+`StackedAreaChart` / `PieChart`, then a `Table` for the data list, with
 `Sheet` for row-click detail. Built entirely from Forge primitives, no
 custom card / pill / drawer.
 
@@ -404,7 +446,7 @@ custom card / pill / drawer.
 import {
   Card, Grid, VStack, HStack, Text, Pills,
   KpiCard, LineChart, MultiLineChart, StackedAreaChart, StackedBar,
-  DonutChart, ChartLegend, Sparkline, Badge,
+  PieChart, ChartLegend, Sparkline, Badge,
   Table, type TableColumn, Sheet
 } from 'wss3-forge'
 
@@ -433,7 +475,7 @@ import {
         <Text weight="semibold" style={{ fontSize: 17 }}>Portfolio value</Text>
         <Text size="sm" color="secondary">+$120K (+11.4%) over 1Y</Text>
       </VStack>
-      <Pills selected={range} onChange={setRange} options={ranges} />
+      <Pills value={range} onChange={setRange} options={ranges} />
     </HStack>
     <div style={{ height: 320 }}>
       <LineChart
@@ -491,22 +533,16 @@ import {
   showTooltip
 />
 
-// 6. Donut with the center anchored to the SVG bounds.
+// 6. Distribution with an asset count centered in the ring.
 <Card padding="lg">
-  <VStack gap="lg">
-    <Text weight="semibold">Allocation</Text>
-    <div style={{ display: 'flex', justifyContent: 'center' }}>
-      <DonutChart
-        data={allocation.map(a => ({ label: a.label, value: a.value, color: a.color }))}
-        size={240}
-        thickness={28}
-        showLegend={false}
-        centerContent={<>...</>}
-      />
-    </div>
-    {/* Render the legend OUTSIDE the donut for layout clarity. */}
-    <ChartLegend items={allocation.map(a => ({ color: a.color, label: a.label, value: '32%' }))} />
-  </VStack>
+  <PieChart
+    title="Allocation"
+    variant="donut"
+    data={allocation.map(a => ({ label: a.label, value: a.value, color: a.color }))}
+    size={240}
+    innerRadiusRatio={0.77}
+    centerContent={<Text weight="semibold">{allocation.length} assets</Text>}
+  />
 </Card>
 
 // 7. Data list. Forge Table, never a hand-rolled <table>.
@@ -535,7 +571,7 @@ const columns: TableColumn<HoldingRow>[] = [
 </Card>
 
 // 8. Detail drawer. Sheet, never a custom slide panel.
-<Sheet open={!!open} onClose={() => setOpenId(null)} position="right" size="md" title={open?.name}>
+<Sheet open={!!open} onOpenChange={next => { if (!next) setOpenId(null) }} position="right" size="md" title={open?.name}>
   {open && <DetailContent row={open} />}
 </Sheet>
 ```
@@ -550,7 +586,7 @@ const columns: TableColumn<HoldingRow>[] = [
 - Hero chart in a card: explicit `height: 320` on the `<div>` wrapping the chart, never `100%` (charts collapse in a flex column)
 - Sparkline in `KpiCard`: default 88×36, fits without crushing
 - Sparkline in a `Table` row: 80×26
-- DonutChart: `size={240}`, `thickness={28}` minimum so segments read
+- PieChart in donut mode: start with `size={240}` and `innerRadiusRatio={0.77}` for a ring around centered content
 - StackedAreaChart: `height={260}`
 - StackedBar: `height={12}`
 
@@ -559,21 +595,25 @@ const columns: TableColumn<HoldingRow>[] = [
 `Form` + `FormField` provides built-in validation and error rendering.
 
 ```tsx
-import { Form, FormField, FormActions, Input, Textarea, Button } from 'wss3-forge'
+import { Form, FormField, FormActions, Input, Textarea, Button, type FormProps } from 'wss3-forge'
 
-<Form onSubmit={(values) => console.log(values)} initialValues={{ email: '', message: '' }}>
-  <FormField name="email" rules={{ required: 'Email is required', pattern: { value: /.+@.+/, message: 'Invalid email' } }}>
-    <Input label="Email" type="email" />
-  </FormField>
+export function ContactForm({ sendMessage }: { sendMessage: FormProps['onSubmit'] }) {
+  return (
+    <Form onSubmit={sendMessage} initialValues={{ email: '', message: '' }}>
+      <FormField name="email" label="Email" rules={{ required: 'Email is required', pattern: { value: /.+@.+/, message: 'Invalid email' } }}>
+        {({ value, error, ...control }) => <Input {...control} value={String(value ?? '')} type="email" />}
+      </FormField>
 
-  <FormField name="message" rules={{ minLength: { value: 10, message: 'At least 10 characters' } }}>
-    <Textarea label="Message" rows={4} />
-  </FormField>
+      <FormField name="message" label="Message" rules={{ minLength: { value: 10, message: 'At least 10 characters' } }}>
+        {({ value, error, ...control }) => <Textarea {...control} value={String(value ?? '')} rows={4} />}
+      </FormField>
 
-  <FormActions>
-    <Button type="submit">Send</Button>
-  </FormActions>
-</Form>
+      <FormActions>
+        <Button type="submit">Send message</Button>
+      </FormActions>
+    </Form>
+  )
+}
 ```
 
 Without `Form`, individual inputs still expose `label`, `error`, `hint`, `required` so you can manage state yourself.
@@ -585,36 +625,40 @@ import { Card, VStack, Grid, Heading, Input, Button } from 'wss3-forge'
   <VStack gap="md">
     <Heading level={3}>Profile</Heading>
     <Grid columns={{ xs: 1, md: 2 }} gap="md">
-      <Input label="First name" value={first} onChange={setFirst} />
-      <Input label="Last name" value={last} onChange={setLast} />
+      <Input label="First name" value={first} onValueChange={setFirst} />
+      <Input label="Last name" value={last} onValueChange={setLast} />
     </Grid>
-    <Input label="Email" type="email" value={email} onChange={setEmail} error={emailError} />
+    <Input label="Email" type="email" value={email} onValueChange={setEmail} error={emailError} />
     <Button onClick={save} loading={saving}>Save</Button>
   </VStack>
 </Card>
 ```
 
-## Modal with form
+## Dialog with form
 
 ```tsx
 import { useState } from 'react'
-import { Modal, Button, Input, Textarea, VStack } from 'wss3-forge'
+import { Button, Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Textarea, VStack } from 'wss3-forge'
 
-function EditModal({ open, onClose, onSave }: Props) {
+function EditPostDialog({ open, onClose, onSave }: Props) {
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
 
   return (
-    <Modal open={open} onClose={onClose} title="New post" size="md">
+    <Dialog open={open} onOpenChange={next => { if (!next) onClose() }}>
+      <DialogContent size="md">
+        <DialogHeader><DialogTitle>New post</DialogTitle></DialogHeader>
+        <DialogBody>
       <VStack gap="md">
-        <Input label="Title" value={title} onChange={setTitle} />
-        <Textarea label="Body" value={body} onChange={setBody} autoResize />
+        <Input label="Title" value={title} onValueChange={setTitle} />
+        <Textarea label="Body" value={body} onValueChange={setBody} autoResize />
       </VStack>
-      <Modal.Footer>
-        <Button variant="secondary" onClick={onClose}>Cancel</Button>
+        </DialogBody>
+        <DialogFooter><DialogClose>Cancel</DialogClose>
         <Button onClick={() => onSave({ title, body })}>Publish</Button>
-      </Modal.Footer>
-    </Modal>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 ```
@@ -666,7 +710,7 @@ import { PageSection, VStack, Heading, Text, Grid, Card, Button } from 'wss3-for
 <PageSection id="features" size="lg" tone="subtle">
   <Grid columns={{ xs: 1, md: 2, lg: 3 }} gap="lg">
     {features.map(f => (
-      <Card key={f.title} padding="lg" variant="outlined">
+      <Card key={f.title} padding="lg">
         <VStack gap="sm">
           <Heading level={4}>{f.title}</Heading>
           <Text color="muted">{f.description}</Text>
@@ -696,7 +740,7 @@ const [period, setPeriod] = useState('monthly')
 
 <PageSection id="pricing" size="xl">
   <Pills
-    selected={period}
+    value={period}
     onChange={setPeriod}
     options={[
       { id: 'monthly', label: 'Monthly' },
@@ -740,7 +784,7 @@ import { Counter, KpiCard } from 'wss3-forge'
 
 ## Logo strip / "trusted by"
 
-`Marquee` with `fadeEdges` is the right call: pure CSS scroll, edges dissolve into the bg, no hard-cropped logos. Keep `pauseOnHover={false}` for a non-interactive logo wall.
+Use `Marquee` with `fadeEdges` to soften the crop at the edges of a logo strip. Provide a persistent pause/resume control with `paused` when the strip moves automatically alongside other content.
 
 ```tsx
 import { Marquee, PageSection } from 'wss3-forge'
@@ -817,9 +861,9 @@ The input is anchored to the viewport center via the same 3-column grid that pow
 Pair `density="compact"` with `hoverEffect="border-left"` (or `"dot"`) for a dense product sidebar where the user needs to see many sections at a glance and the indicator is a sharp visual anchor rather than a soft bg.
 
 ```tsx
-import { AppSidebar } from 'wss3-forge'
+import { Sidebar } from 'wss3-forge'
 
-<AppSidebar
+<Sidebar
   density="compact"
   hoverEffect="border-left"
   sections={[
@@ -836,24 +880,21 @@ For a dot-style nav, swap to `hoverEffect="dot"`. For a minimalist editorial loo
 ## Empty state
 
 ```tsx
-import { Card, EmptyState, Button } from 'wss3-forge'
+import { Card, Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle, Button } from 'wss3-forge'
 import { BoxDismiss24Regular } from '@fluentui/react-icons'
 
 <Card padding="xl">
-  <EmptyState
-    icon={<BoxDismiss24Regular />}
-    title="No projects yet"
-    description="Create your first project to get started."
-    action={<Button>New project</Button>}
-  />
+  <Empty><EmptyHeader><EmptyMedia><BoxDismiss24Regular aria-hidden="true" /></EmptyMedia>
+    <EmptyTitle>No projects yet</EmptyTitle>
+    <EmptyDescription>Create your first project to get started.</EmptyDescription></EmptyHeader>
+    <EmptyContent><Button>New project</Button></EmptyContent></Empty>
 </Card>
 ```
 
 ## Table with search, filters, and pagination
 
 ```tsx
-import { Table, Badge, IconButton } from 'wss3-forge'
-import { MoreVertical20Regular } from '@fluentui/react-icons'
+import { Table, Badge } from 'wss3-forge'
 
 const columns = [
   { key: 'name', header: 'Name', sortable: true },
@@ -915,7 +956,7 @@ Before shipping, verify these for each pattern:
 
 - **Dashboard**: mobile drawer closes on navigate (handled by Forge), focus returns to the trigger, sticky sidebar does not block content scroll; `tsc --noEmit` clean.
 - **Form with validation**: every field has a `label`; errors go through the `error` prop (not a sibling `<p>`) so `role="alert"` fires; submit button `loading` during async work; no default browser tooltip (`noValidate` or trust Forge messages).
-- **Modal with form**: `title` prop set (becomes `aria-label`); Escape and outside click close; focus traps in the modal; focus returns to the trigger on close.
+- **Dialog with form**: `DialogTitle` provides the accessible name; Escape and outside click close; focus traps in the modal; focus returns to the trigger on close.
 - **List with actions**: row actions reachable by keyboard; `Avatar` has `name`; `Badge variant` matches status semantic (`success` only for actually-good states, `error` for failures).
 - **Page layout (marketing)**: hero `Heading level={1}` is the only level-1 on the page; `Container maxWidth` matches the content density; motion respects reduced-motion (automatic via `ForgeProvider`).
 - **Navbar + hero + content**: sticky navbar does not cover the main heading on scroll; mobile menu trigger has `aria-label`; actions buttons are not icon-only without `aria-label`.
@@ -927,7 +968,7 @@ Before shipping, verify these for each pattern:
 
 # Block creation
 
-Block templates live under `src/pages/blocks/blocks/{category}/{slug}/`. They are shadcn-style: a multi-file folder with a manifest, a registry entry, and one or more components. The docs site's `/blocks` page previews them and lets users copy the full source.
+Block templates live under `src/pages/blocks/blocks/{category}/{slug}/`. Each block has a folder with a manifest, a registry entry and one or more components. The docs site's `/blocks` page previews them and lets users copy the full source.
 
 ## Folder structure
 
@@ -1057,94 +1098,35 @@ Open any block folder and check:
 
 Then run `npx vite build` and fix any build failures.
 
-## Existing blocks (20 total)
+## Find a block
 
-- **marketing**: `hero-classic`, `hero-split`, `feature-grid`, `cta-banner`, `landing-page`
-- **dashboard**: `admin-overview`, `analytics`, `inbox`, `empty-state`
-- **auth**: `login-simple`, `login-split`, `register`
-- **commerce**: `checkout`, `pricing-3-tier`, `product-listing`
-- **content**: `blog-index`, `docs-layout`
-- **settings**: `account-settings`, `billing`
-- **utility**: `not-found`
+Use `npx --no-install wss3-forge list` for the installed registry or `npx --no-install wss3-forge find "sign in" --json` to search blocks and primitives together. Inspect a match with `api login-form --json` and `view login-form`. Preview the destination and dependencies with `add login-form --dry-run` before applying the recipe.
 
 ## Block composition templates
 
-### Centered card (auth)
+### Sign-in page
+
+Install or reuse the `login-form` recipe for password or email sign-in. It owns its form controls, status feedback and card. Put the recipe inside the page layout and supply the application's authentication handler. Use a split layout only when the adjacent content helps people understand which product or workspace they are signing into.
 
 ```tsx
-import { Card, VStack, Input, PasswordInput, Button, Heading } from 'wss3-forge'
+import { Center } from 'wss3-forge'
+import { LoginForm, type LoginFormProps } from '@/components/forge/login-form'
 
-export default function LoginPage() {
+export function SignInPage(props: LoginFormProps) {
   return (
-    <div style={{
-      minHeight: 'var(--block-fill-height, 100vh)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: 'var(--spacing-xl)'
-    }}>
-      <Card padding="xl" style={{ width: '100%', maxWidth: 420 }}>
-        <VStack gap="lg">
-          <Heading level={2} align="center">Sign in</Heading>
-          <Input label="Email" type="email" />
-          <PasswordInput label="Password" />
-          <Button fullWidth>Sign in</Button>
-        </VStack>
-      </Card>
-    </div>
+    <Center p="lg" style={{ minHeight: '100dvh' }}>
+      <LoginForm {...props} />
+    </Center>
   )
 }
 ```
 
-### Split layout (auth / marketing)
-
-```tsx
-import { Card, VStack, useIsMobile, Heading, Text, Input, PasswordInput, Button } from 'wss3-forge'
-
-export default function LoginSplit() {
-  const isMobile = useIsMobile()
-  return (
-    <div style={{ display: 'flex', minHeight: 'var(--block-fill-height, 100vh)' }}>
-      {!isMobile && (
-        <div style={{
-          flex: 1,
-          backgroundColor: 'var(--brand-primary)',
-          color: 'white',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '3rem'
-        }}>
-          <VStack gap="lg" align="center">
-            <Heading level={2} style={{ color: 'white' }}>Welcome back</Heading>
-            <Text style={{ color: 'rgba(255,255,255,0.9)' }}>Sign in to continue.</Text>
-          </VStack>
-        </div>
-      )}
-      <div style={{
-        flex: 1,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: isMobile ? '1.5rem' : '3rem'
-      }}>
-        <Card padding="xl" style={{ width: '100%', maxWidth: 420 }}>
-          <VStack gap="md">
-            <Input label="Email" type="email" />
-            <PasswordInput label="Password" />
-            <Button fullWidth>Sign in</Button>
-          </VStack>
-        </Card>
-      </div>
-    </div>
-  )
-}
-```
+Use the installed relative path or the app's configured alias for the recipe. For an email-only flow, set `mode="email"` and connect the handler to the project's sign-in link endpoint.
 
 ### Feature grid (marketing)
 
 ```tsx
-import { Container, VStack, Heading, Grid, Card, IconBox, Text } from 'wss3-forge'
+import { Container, VStack, Heading, Grid, Card, Text } from 'wss3-forge'
 
 export default function FeatureGrid() {
   return (
@@ -1153,9 +1135,9 @@ export default function FeatureGrid() {
         <Heading level={2} align="center">Features</Heading>
         <Grid columns={{ xs: 1, md: 2, lg: 3 }} gap="lg">
           {features.map(f => (
-            <Card key={f.title} padding="lg" variant="outlined">
+            <Card key={f.title} padding="lg">
               <VStack gap="sm">
-                <IconBox color={f.color}>{f.icon}</IconBox>
+                {f.icon}
                 <Heading level={4}>{f.title}</Heading>
                 <Text color="muted">{f.description}</Text>
               </VStack>

@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 
-// ============================================
 // NUMBER COUNTER
-// ============================================
 // Animates a number from `from` to `to` using requestAnimationFrame.
 // Common on dashboards, pricing pages, stat counters.
 

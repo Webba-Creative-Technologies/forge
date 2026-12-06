@@ -1,0 +1,30 @@
+[data-forge-part="card"] { box-sizing: border-box; min-width: 0; color: var(--text-primary); }
+[data-forge-part="card"][data-clickable],
+a:any-link:has(> [data-forge-part="card"]),
+a:any-link > [data-forge-part="card"] { cursor: pointer; }
+[data-forge-part="card"] > :is([data-forge-part="card-header"], [data-forge-part="card-content"], [data-forge-part="card-footer"]) + *,
+[data-forge-part="card"] > img + [data-forge-part="card-header"] { margin-block-start: var(--card-spacing); }
+[data-forge-part="card-header"] { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; row-gap: 4px; }
+[data-forge-part="card-header"]:has(> [data-forge-part="card-action"]) { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--spacing-sm); }
+[data-forge-part="card-title"], [data-forge-part="card-description"] { grid-column: 1; min-width: 0; overflow-wrap: anywhere; }
+[data-forge-part="card-title"] { font-weight: 600; color: var(--text-primary); line-height: 1.3; }
+[data-forge-part="card-description"] { font-size: .875rem; line-height: 1.5; color: var(--text-secondary); }
+[data-forge-part="card-action"] { grid-column: 2; grid-row: 1 / span 2; justify-self: end; align-self: start; }
+[data-forge-part="card-content"], [data-forge-part="card-footer"] { min-width: 0; }
+[data-forge-part="card-footer"] { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-sm); }
+[data-forge-part="card"] > img:first-child, [data-forge-part="card"] > img:last-child {
+  display: block; box-sizing: border-box; width: calc(100% + var(--card-spacing) + var(--card-spacing));
+  max-width: none; margin-inline: calc(-1 * var(--card-spacing)); object-fit: cover;
+}
+[data-forge-part="card"] > img:first-child {
+  margin-block-start: calc(-1 * var(--card-spacing));
+  border-start-start-radius: inherit; border-start-end-radius: inherit;
+}
+[data-forge-part="card"] > img:last-child {
+  margin-block-end: calc(-1 * var(--card-spacing));
+  border-end-start-radius: inherit; border-end-end-radius: inherit;
+}
+[data-forge-part="card"]:focus-visible, [data-forge-part="card"]:has(> .forge-card-main-action:focus-visible) {
+  outline: var(--forge-focus-outline, 2px solid var(--focus-ring)); outline-offset: 2px;
+}
+.forge-card-main-action { position: absolute; width: 1px; height: 1px; margin: -1px; border: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }

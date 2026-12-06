@@ -1,16 +1,22 @@
-import React, { CSSProperties, InputHTMLAttributes, TextareaHTMLAttributes, ReactNode, useState, useRef, useEffect, useId, forwardRef } from 'react'
+import React, { CSSProperties, InputHTMLAttributes, TextareaHTMLAttributes, ReactNode, useState, useRef, useEffect, forwardRef } from 'react'
 import { Search20Regular, Dismiss20Regular, ChevronDown16Regular, Checkmark16Regular, Checkmark12Regular, Subtract12Regular } from '@fluentui/react-icons'
+import { ExpressiveCheckboxGlyph, type CheckboxAnimation } from '../primitives/checkboxGlyph'
 import { SIZES } from './Button'
-import { COLORS, Z_INDEX } from '../constants'
+import { PickerFormControl } from './PickerFormControl'
+import '../styles/select.css'
+import '../styles/input-control.css'
+import '../styles/textarea.css'
+import { Z_INDEX } from '../constants'
+import { useForwardedElement } from '../hooks/useForwardedElement'
+import { useBrowserLayoutEffect, useOverlayPosition } from '../hooks/useOverlayPosition'
+import { mergeDescriptions, useFieldIds, useNativeChecked, useNativeReset } from '../hooks/useFieldControl'
 
-// ============================================
 // BASE STYLES
-// ============================================
 export const inputStyle: CSSProperties = {
   width: '100%',
   height: SIZES.md.height,
   padding: SIZES.md.padding,
-  backgroundColor: 'var(--bg-secondary)',
+  backgroundColor: 'var(--field-surface, var(--bg-secondary))',
   border: '1px solid var(--border-color)',
   borderRadius: 'var(--radius-sm)',
   color: 'var(--text-primary)',
@@ -24,7 +30,7 @@ export const inputStyle: CSSProperties = {
 export const textareaStyle: CSSProperties = {
   width: '100%',
   padding: '0.75rem',
-  backgroundColor: 'var(--bg-secondary)',
+  backgroundColor: 'var(--field-surface, var(--bg-secondary))',
   border: '1px solid var(--border-color)',
   borderRadius: 'min(var(--radius-sm), 12px)',
   color: 'var(--text-primary)',
@@ -45,10 +51,8 @@ export const labelStyle: CSSProperties = {
   color: 'var(--text-secondary)'
 }
 
-// ============================================
 // INPUT
-// ============================================
-interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size' | 'onChange'> {
+export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size' | 'onChange'> {
   label?: string
   error?: string
   hint?: string
@@ -57,7 +61,7 @@ interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size' 
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'
   clearable?: boolean
   showCount?: boolean
-  onChange?: (value: string) => void
+  onValueChange?: (value: string) => void
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({
@@ -71,32 +75,51 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({
   showCount,
   required,
   disabled,
-  onChange,
+  onValueChange: onChange,
   maxLength,
   value,
+  defaultValue,
+  id,
   className,
   style,
   ...props
 }, ref) {
   const s = SIZES[size]
-  const hasRightContent = rightIcon || (clearable && value)
-  const hintId = useId()
-  const errorId = useId()
-  const describedBy = [error ? errorId : null, hint ? hintId : null].filter(Boolean).join(' ') || undefined
+  const field = useFieldIds(id)
+  const { element: inputRef, attach } = useForwardedElement(ref)
+  const [internalValue, setInternalValue] = useState(defaultValue ?? '')
+  const currentValue = value ?? internalValue
+  const canClear = clearable && currentValue !== '' && !disabled && !props.readOnly
+  const hasRightContent = rightIcon || canClear
+  const countId = showCount && maxLength !== undefined ? `${field.id}-count` : undefined
+  const describedBy = mergeDescriptions(props['aria-describedby'], error ? field.errorId : hint ? field.hintId : undefined, countId)
+
+  useNativeReset(inputRef, control => {
+    if (value === undefined) setInternalValue(control.value)
+  })
+
+  function clearValue() {
+    if (value === undefined && inputRef.current) {
+      inputRef.current.value = ''
+      setInternalValue('')
+    }
+    onChange?.('')
+    inputRef.current?.focus()
+  }
 
   return (
-    <div className={className} style={style}>
+    <div className={className} data-slot="input-field" style={{ minWidth: 0, ...style }}>
       {label && (
-        <label style={labelStyle}>
+        <label htmlFor={field.id} style={labelStyle}>
           {label}
-          {required && <span style={{ color: COLORS.error, marginLeft: 4 }}>*</span>}
+          {required && <span aria-hidden="true" style={{ color: 'var(--error-text)', marginInlineStart: 4 }}>*</span>}
         </label>
       )}
       <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
         {icon && (
-          <div style={{
+          <div aria-hidden="true" style={{
             position: 'absolute',
-            left: '0.75rem',
+            insetInlineStart: '0.75rem',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -108,46 +131,49 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({
           </div>
         )}
         <input
-          ref={ref}
+          ref={attach}
           {...props}
+          data-slot="input"
+          id={field.id}
           value={value}
+          defaultValue={value === undefined ? defaultValue : undefined}
           maxLength={maxLength}
           disabled={disabled}
-          aria-invalid={error ? true : undefined}
+          required={required}
+          aria-invalid={error ? true : props['aria-invalid']}
           aria-describedby={describedBy}
-          aria-required={required || undefined}
-          onChange={e => onChange?.(e.target.value)}
+          onChange={event => {
+            const next = event.currentTarget.value
+            if (value === undefined) setInternalValue(next)
+            onChange?.(next)
+          }}
           style={{
             ...inputStyle,
             height: s.height,
             padding: s.padding,
             fontSize: s.fontSize,
             borderRadius: s.borderRadius,
-            paddingLeft: icon ? '2.5rem' : s.padding,
-            paddingRight: hasRightContent ? '2.5rem' : s.padding,
-            borderColor: error ? COLORS.error : 'var(--border-color)',
+            ...(icon && { paddingInlineStart: '2.5rem' }),
+            ...(hasRightContent && { paddingInlineEnd: canClear && rightIcon ? '4rem' : '2.5rem' }),
+            borderColor: error || props['aria-invalid'] === true || props['aria-invalid'] === 'true' ? 'var(--error-text)' : 'var(--border-color)',
+            outline: undefined,
             opacity: disabled ? 0.5 : 1
-          }}
-          onFocus={e => {
-            if (!error) e.target.style.borderColor = 'var(--brand-primary)'
-          }}
-          onBlur={e => {
-            if (!error) e.target.style.borderColor = 'var(--border-color)'
           }}
         />
         {hasRightContent && (
           <div style={{
             position: 'absolute',
-            right: '0.75rem',
+            insetInlineEnd: '0.75rem',
             display: 'flex',
             alignItems: 'center',
             gap: '0.25rem',
             height: s.height
           }}>
-            {clearable && value && (
+            {canClear && (
               <button
                 type="button"
-                onClick={() => onChange?.('')}
+                aria-label="Clear input"
+                onClick={clearValue}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -166,7 +192,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({
               </button>
             )}
             {rightIcon && (
-              <span style={{ display: 'flex', color: 'var(--text-muted)', pointerEvents: 'none' }}>
+              <span aria-hidden="true" style={{ display: 'flex', color: 'var(--text-muted)', pointerEvents: 'none' }}>
                 {rightIcon}
               </span>
             )}
@@ -174,40 +200,38 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({
         )}
       </div>
       {error && (
-        <p id={errorId} role="alert" style={{ color: COLORS.error, fontSize: '0.75rem', marginTop: '0.25rem' }}>
+        <p id={field.errorId} role="alert" style={{ color: 'var(--error-text)', fontSize: '0.75rem', marginTop: '0.25rem' }}>
           {error}
         </p>
       )}
       {hint && !error && (
-        <p id={hintId} style={{ color: 'var(--text-muted)', fontSize: '0.75rem', marginTop: '0.25rem' }}>
+        <p id={field.hintId} style={{ color: 'var(--text-muted)', fontSize: '0.75rem', marginTop: '0.25rem' }}>
           {hint}
         </p>
       )}
-      {showCount && maxLength && (
-        <p style={{
+      {countId && (
+        <p id={countId} style={{
           color: 'var(--text-muted)',
           fontSize: '0.7rem',
           marginTop: '0.25rem',
-          textAlign: 'right'
+          textAlign: 'end'
         }}>
-          {String(value || '').length}/{maxLength}
+          {String(currentValue).length}/{maxLength}
         </p>
       )}
     </div>
   )
 })
 
-// ============================================
 // TEXTAREA
-// ============================================
-interface TextareaProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'onChange'> {
+export interface TextareaProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'onChange'> {
   label?: string
   error?: string
   hint?: string
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'
   autoResize?: boolean
   showCount?: boolean
-  onChange?: (value: string) => void
+  onValueChange?: (value: string) => void
 }
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function Textarea({
@@ -222,83 +246,99 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
   rows = 4,
   maxLength,
   value,
-  onChange,
+  defaultValue,
+  id,
+  onValueChange: onChange,
   className,
   style,
   ...props
 }, ref) {
-  const internalRef = useRef<HTMLTextAreaElement | null>(null)
+  const { element: internalRef, attach } = useForwardedElement(ref)
   const s = SIZES[size]
+  const field = useFieldIds(id)
+  const [internalValue, setInternalValue] = useState(defaultValue ?? '')
+  const currentValue = value ?? internalValue
 
-  const handleResize = () => {
-    const el = internalRef.current
-    if (el && autoResize) {
-      el.style.height = 'auto'
-      el.style.height = el.scrollHeight + 'px'
+  const countId = showCount && maxLength !== undefined ? `${field.id}-count` : undefined
+  useBrowserLayoutEffect(() => {
+    const element = internalRef.current
+    if (!autoResize || !element) return
+    function fitContent(control: HTMLTextAreaElement) {
+      control.style.height = ''
+      const borders = control.offsetHeight - control.clientHeight
+      control.style.height = `${control.scrollHeight + borders}px`
     }
-  }
+    fitContent(element)
+    let lastWidth = element.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (element.clientWidth === lastWidth) return
+      lastWidth = element.clientWidth
+      fitContent(element)
+    })
+    observer.observe(element)
+    return () => {
+      observer.disconnect()
+      element.style.height = ''
+    }
+  }, [autoResize, currentValue, rows, size])
 
-  const setRefs = (el: HTMLTextAreaElement | null) => {
-    internalRef.current = el
-    if (typeof ref === 'function') ref(el)
-    else if (ref) (ref as React.MutableRefObject<HTMLTextAreaElement | null>).current = el
-  }
+  useNativeReset(internalRef, control => {
+    if (value === undefined) setInternalValue(control.value)
+  })
 
   return (
     <div className={className} style={style}>
       {label && (
-        <label style={labelStyle}>
+        <label htmlFor={field.id} style={labelStyle}>
           {label}
-          {required && <span style={{ color: COLORS.error, marginLeft: 4 }}>*</span>}
+          {required && <span aria-hidden="true" style={{ color: 'var(--error-text)', marginInlineStart: 4 }}>*</span>}
         </label>
       )}
       <textarea
-        ref={setRefs}
+        ref={attach}
         {...props}
+        data-forge-part="textarea-control"
+        id={field.id}
         rows={rows}
         value={value}
+        defaultValue={value === undefined ? defaultValue : undefined}
         maxLength={maxLength}
         disabled={disabled}
-        onChange={e => {
-          onChange?.(e.target.value)
-          if (autoResize) handleResize()
+        required={required}
+        aria-invalid={error ? true : props['aria-invalid']}
+        aria-describedby={mergeDescriptions(props['aria-describedby'], error ? field.errorId : hint ? field.hintId : undefined, countId)}
+        onChange={event => {
+          const next = event.currentTarget.value
+          if (value === undefined) setInternalValue(next)
+          onChange?.(next)
         }}
         style={{
-          ...textareaStyle,
           fontSize: s.fontSize,
-          borderColor: error ? COLORS.error : 'var(--border-color)',
-          opacity: disabled ? 0.5 : 1,
-          resize: autoResize ? 'none' : 'vertical',
+          resize: autoResize ? 'none' : undefined,
           overflow: autoResize ? 'hidden' : undefined
-        }}
-        onFocus={e => {
-          if (!error) e.target.style.borderColor = 'var(--brand-primary)'
-        }}
-        onBlur={e => {
-          if (!error) e.target.style.borderColor = 'var(--border-color)'
         }}
       />
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
         <div>
           {error && (
-            <p style={{ color: COLORS.error, fontSize: '0.75rem', marginTop: '0.25rem' }}>
+            <p id={field.errorId} role="alert" style={{ color: 'var(--error-text)', fontSize: '0.75rem', marginTop: '0.25rem' }}>
               {error}
             </p>
           )}
           {hint && !error && (
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.75rem', marginTop: '0.25rem' }}>
+            <p id={field.hintId} style={{ color: 'var(--text-muted)', fontSize: '0.75rem', marginTop: '0.25rem' }}>
               {hint}
             </p>
           )}
         </div>
-        {showCount && maxLength && (
-          <p style={{
+        {countId && (
+          <p id={countId} style={{
             color: 'var(--text-muted)',
             fontSize: '0.7rem',
             marginTop: '0.25rem',
             flexShrink: 0
           }}>
-            {String(value || '').length}/{maxLength}
+            {String(currentValue).length}/{maxLength}
           </p>
         )}
       </div>
@@ -306,56 +346,70 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
   )
 })
 
-// ============================================
 // SELECT (Custom dropdown)
-// ============================================
 interface SelectOption {
   value: string
   label: string
 }
 
-interface SelectProps {
+export interface SelectProps extends Pick<InputHTMLAttributes<HTMLInputElement>, 'id' | 'name' | 'form' | 'aria-label' | 'aria-labelledby' | 'aria-describedby' | 'aria-invalid' | 'aria-required'> {
   label?: string
   value?: string
+  defaultValue?: string
   options: (string | SelectOption)[]
   placeholder?: string
-  onChange?: (value: string) => void
+  onValueChange?: (value: string) => void
   required?: boolean
   disabled?: boolean
   error?: string
   hint?: string
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'
+  /** Visual treatment of the trigger. The options menu keeps its filled surface. */
+  variant?: 'default' | 'ghost'
   searchable?: boolean
   clearable?: boolean
   className?: string
   style?: CSSProperties
 }
 
-export function Select({
+export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select({
   label,
   value,
+  defaultValue,
   options,
   placeholder = 'Select...',
   required,
   disabled,
-  onChange,
+  onValueChange: onChange,
   error,
   hint,
   size = 'md',
+  variant = 'default',
   searchable,
   clearable,
   className,
-  style
-}: SelectProps) {
+  style,
+  ...props
+}, forwardedRef) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [highlightedIndex, setHighlightedIndex] = useState(-1)
   const [flipUp, setFlipUp] = useState(false)
+  const [internalValue, setInternalValue] = useState(defaultValue ?? '')
+  const [validationError, setValidationError] = useState('')
   const ref = useRef<HTMLDivElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
+  const { element: triggerRef, attach } = useForwardedElement(forwardedRef)
   const searchRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const nestedInPopover = open && !!triggerRef.current?.closest('[data-slot="popover-content"]')
+  const menuPosition = useOverlayPosition(nestedInPopover, triggerRef, menuRef, 'bottom', 'start', 4)
   const s = SIZES[size]
+  const field = useFieldIds(props.id)
+  const listId = `${field.id}-options`
+  const currentValue = value ?? internalValue
+  const feedback = error || (required && !currentValue ? validationError : '')
+  const description = mergeDescriptions(props['aria-describedby'], feedback ? field.errorId : hint ? field.hintId : undefined)
 
   const normalizedOptions = options.map(opt =>
     typeof opt === 'string' ? { value: opt, label: opt } : opt
@@ -365,7 +419,17 @@ export function Select({
     ? normalizedOptions.filter(o => o.label.toLowerCase().includes(search.toLowerCase()))
     : normalizedOptions
 
-  const selected = normalizedOptions.find(o => o.value === value)
+  const selected = normalizedOptions.find(option => option.value === currentValue)
+  const activeOption = open && filteredOptions[highlightedIndex] ? `${listId}-${highlightedIndex}` : undefined
+
+  function selectOption(nextValue: string) {
+    if (value === undefined) setInternalValue(nextValue)
+    setValidationError('')
+    onChange?.(nextValue)
+    setOpen(false)
+    setSearch('')
+    triggerRef.current?.focus()
+  }
 
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
@@ -379,29 +443,40 @@ export function Select({
   }, [])
 
   useEffect(() => {
-    if (open && searchable) setTimeout(() => searchRef.current?.focus(), 0)
+    if (open && searchable) {
+      const timer = setTimeout(() => searchRef.current?.focus(), 0)
+      return () => clearTimeout(timer)
+    }
     if (!open) { setSearch(''); setHighlightedIndex(-1) }
   }, [open, searchable])
 
   useEffect(() => {
     if (highlightedIndex >= 0 && listRef.current) {
-      const el = listRef.current.children[highlightedIndex] as HTMLElement
-      if (el) el.scrollIntoView({ block: 'nearest' })
+      const list = listRef.current
+      const option = list.children[highlightedIndex]
+      if (!option) return
+      const bounds = list.getBoundingClientRect()
+      const item = option.getBoundingClientRect()
+      if (item.top < bounds.top) list.scrollTop += item.top - bounds.top
+      else if (item.bottom > bounds.bottom) list.scrollTop += item.bottom - bounds.bottom
     }
   }, [highlightedIndex])
 
   const handleOpen = () => {
     if (disabled) return
     if (!open && triggerRef.current) {
+      triggerRef.current.focus({ preventScroll: true })
       const rect = triggerRef.current.getBoundingClientRect()
       setFlipUp(window.innerHeight - rect.bottom < 280)
+      setHighlightedIndex(Math.max(0, normalizedOptions.findIndex(option => option.value === currentValue)))
     }
     setOpen(!open)
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.defaultPrevented || e.nativeEvent.isComposing) return
     if (!open) {
-      if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault()
         handleOpen()
       }
@@ -417,49 +492,98 @@ export function Select({
         setHighlightedIndex(prev => prev > 0 ? prev - 1 : filteredOptions.length - 1)
         break
       case 'Enter':
+      case ' ':
+        if (e.key === ' ' && e.target === searchRef.current) break
         e.preventDefault()
         if (highlightedIndex >= 0 && highlightedIndex < filteredOptions.length) {
-          onChange?.(filteredOptions[highlightedIndex].value)
-          setOpen(false)
-          setSearch('')
+          selectOption(filteredOptions[highlightedIndex].value)
         }
         break
       case 'Escape':
         e.preventDefault()
+        e.stopPropagation()
         setOpen(false)
         setSearch('')
+        triggerRef.current?.focus()
+        break
+      case 'Tab':
+        setOpen(false)
+        triggerRef.current?.focus()
+        break
+      case 'Home':
+      case 'End':
+        if (e.target === searchRef.current) break
+        e.preventDefault()
+        setHighlightedIndex(e.key === 'Home' ? 0 : filteredOptions.length - 1)
         break
     }
   }
 
   return (
-    <div ref={ref} onKeyDown={handleKeyDown} className={className} style={style}>
+    <div ref={ref} className={className} style={style}>
       {label && (
-        <label style={labelStyle}>
+        <label id={field.labelId} htmlFor={field.id} style={labelStyle}>
           {label}
-          {required && <span style={{ color: COLORS.error, marginLeft: 4 }}>*</span>}
+          {required && <span aria-hidden="true" style={{ color: 'var(--error-text)', marginInlineStart: 4 }}>*</span>}
         </label>
       )}
 
       <div style={{ position: 'relative' }}>
+        <PickerFormControl
+          options={normalizedOptions}
+          name={props.name}
+          form={props.form}
+          value={currentValue}
+          resetValue={value ?? defaultValue ?? ''}
+          required={required}
+          disabled={disabled}
+          onChange={next => selectOption(String(next))}
+          onInvalid={() => {
+            setValidationError('Please select an option.')
+            triggerRef.current?.focus()
+          }}
+          onReset={() => {
+            if (value === undefined) setInternalValue(defaultValue ?? '')
+            setValidationError('')
+            setOpen(false)
+          }}
+        />
         <button
-          ref={triggerRef}
+          ref={attach}
+          id={field.id}
           type="button"
+          data-slot="select-trigger"
+          data-size={size}
+          data-variant={variant}
+          role={searchable ? undefined : 'combobox'}
+          disabled={disabled}
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-controls={open ? listId : undefined}
+          aria-activedescendant={searchable ? undefined : activeOption}
+          aria-label={props['aria-label']}
+          aria-labelledby={props['aria-labelledby'] ?? (!props['aria-label'] && label ? field.labelId : undefined)}
+          aria-describedby={description}
+          aria-invalid={feedback ? true : props['aria-invalid']}
+          aria-required={!searchable ? required || props['aria-required'] : undefined}
           onClick={handleOpen}
+          onKeyDown={handleKeyDown}
           style={{
             width: '100%',
-            height: s.height,
-            padding: '0 0.75rem',
-            paddingRight: clearable && value ? '2.5rem' : '0.75rem',
+            height: size === 'sm' ? undefined : s.height,
+            padding: size === 'sm' ? undefined : '0 0.75rem',
+            paddingInlineEnd: clearable && currentValue ? '2.5rem' : undefined,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: '0.75rem',
-            backgroundColor: 'var(--bg-secondary)',
-            border: `1px solid ${error ? COLORS.error : open ? 'var(--brand-primary)' : 'var(--border-color)'}`,
+            gap: size === 'sm' ? undefined : '0.75rem',
+            backgroundColor: variant === 'ghost' ? undefined : 'var(--field-surface, var(--bg-secondary))',
+            borderColor: feedback ? 'var(--error-text)' : undefined,
+            outlineColor: 'var(--focus-ring)',
+            outlineOffset: 2,
             borderRadius: s.borderRadius,
             color: selected ? 'var(--text-primary)' : 'var(--text-muted)',
-            fontSize: s.fontSize,
+            fontSize: size === 'sm' ? undefined : s.fontSize,
             cursor: disabled ? 'not-allowed' : 'pointer',
             opacity: disabled ? 0.5 : 1,
             transition: 'border-color 0.15s ease',
@@ -477,13 +601,14 @@ export function Select({
           }} />
         </button>
 
-        {clearable && value && !disabled && (
+        {clearable && currentValue && !disabled && (
           <button
             type="button"
-            onClick={e => { e.stopPropagation(); onChange?.('') }}
+            aria-label="Clear selection"
+            onClick={() => selectOption('')}
             style={{
               position: 'absolute',
-              right: '2rem',
+              insetInlineEnd: '2rem',
               top: '50%',
               transform: 'translateY(-50%)',
               display: 'flex',
@@ -504,23 +629,33 @@ export function Select({
         )}
 
         {open && (
-          <div style={{
-            position: 'absolute',
-            ...(flipUp ? { bottom: '100%', marginBottom: 4 } : { top: '100%', marginTop: 4 }),
-            left: 0,
-            right: 0,
+          <div ref={menuRef} style={{
+            ...(nestedInPopover ? {
+              position: 'fixed', top: menuPosition.top, left: menuPosition.left,
+              width: menuPosition.anchorWidth, boxSizing: 'border-box', visibility: menuPosition.ready ? 'visible' : 'hidden',
+            } : {
+              position: 'absolute', left: 0, right: 0,
+              ...(flipUp ? { bottom: '100%', marginBottom: 4 } : { top: '100%', marginTop: 4 }),
+            }),
             backgroundColor: 'var(--bg-dropdown)',
             borderRadius: 8,
             boxShadow: 'var(--shadow-dropdown)',
             zIndex: Z_INDEX.dropdown,
             padding: 6,
-            animation: 'scaleIn 0.15s ease-out'
+            animation: 'var(--forge-motion-animation, scaleIn 0.15s ease-out)'
           }}>
             {searchable && (
               <div style={{ padding: '0 6px 6px' }}>
                 <input
                   ref={searchRef}
                   type="text"
+                  role="combobox"
+                  aria-label="Search options"
+                  aria-expanded="true"
+                  aria-controls={listId}
+                  aria-activedescendant={activeOption}
+                  aria-autocomplete="list"
+                  onKeyDown={handleKeyDown}
                   value={search}
                   onChange={e => { setSearch(e.target.value); setHighlightedIndex(0) }}
                   placeholder="Search..."
@@ -536,14 +671,14 @@ export function Select({
                     outline: 'none',
                     boxSizing: 'border-box'
                   }}
-                  onFocus={e => e.target.style.borderColor = 'var(--brand-primary)'}
-                  onBlur={e => e.target.style.borderColor = 'var(--border-color)'}
+                  onFocus={e => e.currentTarget.style.outline = 'var(--forge-focus-outline, 2px solid var(--focus-ring))'}
+                  onBlur={e => e.currentTarget.style.outline = 'none'}
                 />
               </div>
             )}
-            <div ref={listRef} style={{ maxHeight: 200, overflowY: 'auto' }}>
+            <div ref={listRef} id={listId} role="listbox" aria-label={label || 'Options'} style={{ maxHeight: 200, overflowY: 'auto' }}>
               {filteredOptions.length === 0 ? (
-                <div style={{
+                <div role="status" style={{
                   padding: '0.5rem 0.75rem',
                   color: 'var(--text-muted)',
                   fontSize: '0.8125rem',
@@ -553,13 +688,17 @@ export function Select({
                 </div>
               ) : (
                 filteredOptions.map((opt, index) => {
-                  const isSelected = opt.value === value
+                  const isSelected = opt.value === currentValue
                   const isHighlighted = index === highlightedIndex
                   return (
                     <button
                       key={opt.value}
+                      id={`${listId}-${index}`}
                       type="button"
-                      onClick={() => { onChange?.(opt.value); setOpen(false); setSearch('') }}
+                      role="option"
+                      tabIndex={-1}
+                      aria-selected={isSelected}
+                      onClick={() => selectOption(opt.value)}
                       className={!isSelected && !isHighlighted ? 'interactive-row' : undefined}
                       style={{
                         display: 'flex',
@@ -568,16 +707,16 @@ export function Select({
                         width: '100%',
                         padding: '0.5rem 0.75rem',
                         backgroundColor: isSelected
-                          ? 'var(--brand-primary)'
+                          ? 'var(--bg-active)'
                           : isHighlighted
                             ? 'var(--bg-hover)'
                             : 'transparent',
                         border: 'none',
                         borderRadius: 'var(--radius-sm)',
-                        color: isSelected ? 'white' : 'var(--text-primary)',
+                        color: 'var(--text-primary)',
                         fontSize: '0.875rem',
                         cursor: 'pointer',
-                        textAlign: 'left'
+                        textAlign: 'start'
                       }}
                     >
                       <span style={{ flex: 1 }}>{opt.label}</span>
@@ -591,27 +730,25 @@ export function Select({
         )}
       </div>
 
-      {error && (
-        <p style={{ color: COLORS.error, fontSize: '0.75rem', marginTop: '0.25rem' }}>
-          {error}
+      {feedback && (
+        <p id={field.errorId} role="alert" style={{ color: 'var(--error-text)', fontSize: '0.75rem', marginTop: '0.25rem' }}>
+          {feedback}
         </p>
       )}
-      {hint && !error && (
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.75rem', marginTop: '0.25rem' }}>
+      {hint && !feedback && (
+        <p id={field.hintId} style={{ color: 'var(--text-muted)', fontSize: '0.75rem', marginTop: '0.25rem' }}>
           {hint}
         </p>
       )}
     </div>
   )
-}
+})
 
-// ============================================
 // SEARCH INPUT
-// ============================================
-interface SearchInputProps {
-  value: string
-  onChange: (value: string) => void
-  placeholder?: string
+export interface SearchInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size' | 'type' | 'value' | 'defaultValue' | 'onChange'> {
+  value?: string
+  defaultValue?: string
+  onValueChange?: (value: string) => void
   size?: 'sm' | 'md'
   autoFocus?: boolean
   onKeyDown?: (e: React.KeyboardEvent) => void
@@ -619,18 +756,26 @@ interface SearchInputProps {
   style?: CSSProperties
 }
 
-export function SearchInput({
+export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(function SearchInput({
   value,
-  onChange,
+  defaultValue,
+  onValueChange: onChange,
   placeholder = 'Search...',
   size = 'md',
   autoFocus,
   onKeyDown,
   className,
-  style
-}: SearchInputProps) {
+  style,
+  ...props
+}, forwardedRef) {
   const sizeConfig = size === 'sm' ? SIZES.sm : SIZES.md
   const iconSize = size === 'sm' ? 14 : 16
+  const { element: ref, attach } = useForwardedElement(forwardedRef)
+  const [internalValue, setInternalValue] = useState(defaultValue ?? '')
+  const canClear = Boolean(value ?? internalValue) && !props.disabled && !props.readOnly
+  useNativeReset(ref, control => {
+    if (value === undefined) setInternalValue(control.value)
+  })
 
   return (
     <div className={className} style={{
@@ -641,15 +786,24 @@ export function SearchInput({
     }}>
       <Search20Regular style={{
         position: 'absolute',
-        left: size === 'sm' ? 10 : 12,
+        insetInlineStart: size === 'sm' ? 10 : 12,
         color: 'var(--text-muted)',
         fontSize: iconSize,
         pointerEvents: 'none'
       }} />
       <input
+        ref={attach}
+        {...props}
         type="text"
+        role="searchbox"
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        defaultValue={value === undefined ? defaultValue : undefined}
+        aria-label={props['aria-label'] ?? (!props['aria-labelledby'] && !props.id ? placeholder : undefined)}
+        onChange={event => {
+          const next = event.currentTarget.value
+          if (value === undefined) setInternalValue(next)
+          onChange?.(next)
+        }}
         placeholder={placeholder}
         autoFocus={autoFocus}
         onKeyDown={onKeyDown}
@@ -657,26 +811,43 @@ export function SearchInput({
           width: '100%',
           height: sizeConfig.height,
           padding: sizeConfig.padding,
-          paddingLeft: size === 'sm' ? '2rem' : '2.5rem',
-          backgroundColor: 'var(--bg-secondary)',
+          paddingInlineStart: size === 'sm' ? '2rem' : '2.5rem',
+          paddingInlineEnd: canClear ? '2.25rem' : undefined,
+          backgroundColor: 'var(--field-surface, var(--bg-secondary))',
           border: '1px solid var(--border-color)',
           borderRadius: 'var(--radius-sm)',
           color: 'var(--text-primary)',
           fontSize: sizeConfig.fontSize,
           outline: 'none',
+          outlineOffset: 2,
           transition: 'border-color 0.15s ease',
           boxSizing: 'border-box'
         }}
-        onFocus={(e) => e.target.style.borderColor = 'var(--brand-primary)'}
-        onBlur={(e) => e.target.style.borderColor = 'var(--border-color)'}
+        onFocus={event => {
+          event.currentTarget.style.outline = 'var(--forge-focus-outline, 2px solid var(--focus-ring))'
+          props.onFocus?.(event)
+        }}
+        onBlur={event => {
+          event.currentTarget.style.outline = 'none'
+          props.onBlur?.(event)
+        }}
       />
-      {value && (
+      {canClear && (
         <button
-          onClick={() => onChange('')}
+          type="button"
+          aria-label="Clear search"
+          onClick={() => {
+            if (value === undefined && ref.current) {
+              ref.current.value = ''
+              setInternalValue('')
+            }
+            onChange?.('')
+            ref.current?.focus()
+          }}
           className="interactive-icon"
           style={{
             position: 'absolute',
-            right: 8,
+            insetInlineEnd: 8,
             width: 20,
             height: 20,
             display: 'flex',
@@ -694,15 +865,16 @@ export function SearchInput({
       )}
     </div>
   )
-}
+})
 
-// ============================================
 // CHECKBOX
-// ============================================
-interface CheckboxProps {
-  label?: string
-  checked: boolean
-  onChange: (checked: boolean) => void
+export interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'size' | 'onChange' | 'children'> {
+  /** Draw the selected mark with a slight rebound. @default 'default' */
+  animation?: CheckboxAnimation
+  label?: ReactNode
+  variant?: 'plain' | 'card'
+  checked?: boolean
+  onCheckedChange?: (checked: boolean) => void
   disabled?: boolean
   indeterminate?: boolean
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'
@@ -712,20 +884,30 @@ interface CheckboxProps {
   style?: CSSProperties
 }
 
-export function Checkbox({
+export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Checkbox({
   label,
+  variant = 'plain',
+  animation = 'default',
   checked,
-  onChange,
+  defaultChecked,
+  onCheckedChange: onChange,
   disabled,
   indeterminate,
+  readOnly,
   size = 'md',
   hint,
   error,
   className,
-  style
-}: CheckboxProps) {
+  style,
+  ...props
+}, forwardedRef) {
   const [hovered, setHovered] = useState(false)
-  const [pressing, setPressing] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const field = useFieldIds(props.id)
+  const { ref, attach, selected, control } = useNativeChecked(checked, defaultChecked, onChange, forwardedRef)
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = Boolean(indeterminate)
+  }, [ref, indeterminate, selected])
 
   const sizeStyles = {
     xs: { box: 14, icon: 9,  gap: '0.3125rem', fontSize: '0.75rem' },
@@ -736,14 +918,19 @@ export function Checkbox({
   }
 
   const s = sizeStyles[size]
-  const isActive = checked || indeterminate
+  const isActive = selected || indeterminate
+  const invalid = !!error || (!!props['aria-invalid'] && props['aria-invalid'] !== 'false')
 
   return (
     <div className={className} style={style}>
     <label
+      htmlFor={field.id}
       style={{
+        position: 'relative',
         display: 'flex',
         alignItems: hint ? 'flex-start' : 'center',
+        ...(variant === 'card' && { padding: 'var(--spacing-md)', borderRadius: 'var(--radius-md)',
+          border: '1px solid var(--border-color)', backgroundColor: 'var(--field-surface, var(--bg-secondary))' }),
         gap: s.gap,
         cursor: disabled ? 'not-allowed' : 'pointer',
         opacity: disabled ? 0.5 : 1,
@@ -751,63 +938,79 @@ export function Checkbox({
         WebkitUserSelect: 'none'
       }}
       onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => { setHovered(false); setPressing(false) }}
-      onMouseDown={() => setPressing(true)}
-      onMouseUp={() => setPressing(false)}
+      onMouseLeave={() => setHovered(false)}
     >
       {/* Hidden native input for accessibility */}
       <input
+        ref={attach}
+        {...props}
+        {...control}
+        id={field.id}
         type="checkbox"
-        checked={checked}
-        onChange={e => onChange(e.target.checked)}
         disabled={disabled}
+        readOnly={readOnly}
+        aria-readonly={readOnly || props['aria-readonly']}
+        aria-checked={indeterminate ? 'mixed' : undefined}
+        aria-labelledby={props['aria-labelledby'] ?? (!props['aria-label'] && label ? field.labelId : undefined)}
+        aria-describedby={mergeDescriptions(props['aria-describedby'], hint ? field.hintId : undefined, error ? field.errorId : undefined)}
+        aria-invalid={error ? true : props['aria-invalid']}
+        onChange={event => {
+          if (!readOnly) control.onChange(event)
+          event.currentTarget.indeterminate = Boolean(indeterminate)
+        }}
+        onClick={event => {
+          if (readOnly) event.preventDefault()
+          props.onClick?.(event)
+        }}
+        onFocus={event => { setFocused(true); props.onFocus?.(event) }}
+        onBlur={event => { setFocused(false); props.onBlur?.(event) }}
         style={{
           position: 'absolute',
           opacity: 0,
-          width: 0,
-          height: 0,
-          pointerEvents: 'none'
+          width: s.box,
+          height: s.box,
+          margin: 0,
+          insetInlineStart: variant === 'card' ? 'var(--spacing-md)' : 0,
+          cursor: 'inherit'
         }}
       />
 
       {/* Custom checkbox box */}
       <span
+        aria-hidden="true"
+        data-animation={animation}
+        data-selected={selected || undefined}
+        data-indeterminate={indeterminate || undefined}
+        data-disabled={disabled || undefined}
         className={isActive ? 'checkbox-active' : ''}
         style={{
           width: s.box,
           height: s.box,
           minWidth: s.box,
-          borderRadius: 5,
-          border: isActive
+          outline: focused ? 'var(--forge-focus-outline, 2px solid var(--focus-ring))' : undefined,
+          outlineOffset: focused ? 2 : undefined,
+          borderRadius: 'var(--radius-xs)',
+          boxSizing: 'border-box',
+          border: invalid ? '2px solid var(--error-text)' : isActive
             ? 'none'
-            : `2px solid ${hovered && !disabled ? 'var(--brand-primary)' : 'var(--border-color)'}`,
-          backgroundColor: isActive ? 'var(--brand-primary)' : 'transparent',
+            : `2px solid ${hovered && !disabled ? 'var(--text-primary)' : 'var(--border-control)'}`,
+          backgroundColor: isActive ? 'var(--text-primary)' : 'transparent',
+          color: 'var(--bg-primary)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          transition: 'all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275)',
-          transform: pressing && !disabled
-            ? 'scale(0.85)'
-            : hovered && !disabled
-              ? 'scale(1.1)'
-              : 'scale(1)',
-          boxShadow: isActive
-            ? hovered && !disabled
-              ? '0 0 0 4px color-mix(in srgb, var(--brand-primary) 25%, transparent), 0 2px 8px color-mix(in srgb, var(--brand-primary) 30%, transparent)'
-              : '0 2px 6px color-mix(in srgb, var(--brand-primary) 25%, transparent)'
-            : hovered && !disabled
-              ? '0 0 0 4px color-mix(in srgb, var(--brand-primary) 10%, transparent)'
-              : 'none'
+          transition: 'background-color 0.15s, border-color 0.15s',
+          boxShadow: 'none'
         }}
       >
-        {isActive && (
+        {animation === 'expressive' ? <ExpressiveCheckboxGlyph size={s.icon} /> : isActive && (
           <span
             style={{
-              color: 'white',
+              color: 'var(--bg-primary)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              animation: 'checkmarkBounce 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)'
+              animation: 'var(--forge-motion-animation, checkmarkBounce 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275))'
             }}
           >
             {indeterminate ? (
@@ -823,7 +1026,7 @@ export function Checkbox({
       {(label || hint) && (
         <span style={{ display: 'flex', flexDirection: 'column', gap: '0.125rem' }}>
           {label && (
-            <span style={{
+            <span id={field.labelId} style={{
               fontSize: s.fontSize,
               color: 'var(--text-primary)',
               lineHeight: 1.3,
@@ -833,7 +1036,7 @@ export function Checkbox({
             </span>
           )}
           {hint && (
-            <span style={{
+            <span id={field.hintId} style={{
               fontSize: '0.75rem',
               color: 'var(--text-muted)',
               lineHeight: 1.4
@@ -845,30 +1048,8 @@ export function Checkbox({
       )}
     </label>
     {error && (
-      <p style={{ color: COLORS.error, fontSize: '0.75rem', marginTop: '0.25rem' }}>{error}</p>
+      <p id={field.errorId} role="alert" style={{ color: 'var(--error-text)', fontSize: '0.75rem', marginTop: '0.25rem' }}>{error}</p>
     )}
     </div>
   )
-}
-
-// ============================================
-// FORM GROUP
-// ============================================
-interface FormGroupProps {
-  children: ReactNode
-  row?: boolean
-  columns?: number
-}
-
-export function FormGroup({ children, row, columns }: FormGroupProps) {
-  return (
-    <div style={{
-      display: row || columns ? 'grid' : 'block',
-      gridTemplateColumns: columns ? `repeat(${columns}, 1fr)` : row ? 'repeat(auto-fit, minmax(200px, 1fr))' : undefined,
-      gap: '1rem',
-      marginBottom: '1.5rem'
-    }}>
-      {children}
-    </div>
-  )
-}
+})

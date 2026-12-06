@@ -1,0 +1,11 @@
+[data-slot="popover-positioner"], [data-slot="popover-content"] { z-index: 300; }
+[data-slot="popover-content"] {
+  box-sizing: border-box; width: 18rem; max-width: min(100vw - 1rem, var(--available-width, 100vw));
+  max-height: min(85dvh, var(--available-height, 85dvh)); overflow: auto; overscroll-behavior: contain;
+  padding: var(--spacing-lg, .75rem); background: var(--bg-dropdown); color: var(--text-primary);
+  border: 1px solid var(--border-color); border-radius: var(--radius-md); box-shadow: var(--shadow-dropdown);
+}
+[data-slot="popover-content"]:has(.rdp-root, [data-slot="calendar"]) { width: max-content; padding: var(--spacing-sm); }
+[data-slot="popover-header"] { display: flex; flex-direction: column; gap: .2rem; }
+[data-slot="popover-title"] { margin: 0; font-size: .9375rem; font-weight: 600; }
+[data-slot="popover-description"] { margin: 0; font-size: .875rem; color: var(--text-secondary); }

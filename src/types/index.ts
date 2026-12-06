@@ -1,6 +1,4 @@
-// ================================
 // Forge Design System - Shared Types
-// ================================
 
 // Base entity interface
 export interface BaseEntity {
@@ -42,16 +40,10 @@ export interface BaseComponentProps {
 }
 
 // Button variant type
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'outline' | 'link'
+export type ButtonVariant = 'default' | 'destructive' | 'primary' | 'secondary' | 'ghost' | 'danger' | 'outline' | 'link'
 
 // Badge variant type
-export type BadgeVariant = 'default' | 'primary' | 'success' | 'warning' | 'error' | 'info'
-
-// Modal types
-export interface ModalState {
-  open: boolean
-  data?: unknown
-}
+export type BadgeVariant = 'default' | 'secondary' | 'danger' | 'destructive' | 'outline' | 'ghost' | 'link' | 'primary' | 'success' | 'warning' | 'error' | 'info'
 
 // Search result type
 export interface SearchResult {
@@ -62,7 +54,7 @@ export interface SearchResult {
   icon?: React.ReactNode
   route?: string
   keywords?: string[]
-  aliases?: string[]  // Common names from other frameworks (e.g., "Alert" for Banner)
+  aliases?: string[]  // Alternate search terms, such as "Snackbar" for Toast
 }
 
 // AI Response types

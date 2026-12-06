@@ -1,192 +1,23 @@
-import { useState, useRef, useEffect, useCallback } from 'react'
-import { SHADOWS } from '../constants'
-import { useInteractionState } from '../hooks/useInteractionState'
+import '../styles/video-player.css'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import {
-  Play20Filled,
-  Pause20Filled,
-  Play48Filled,
-  SpeakerMute20Regular,
-  Speaker220Regular,
-  Speaker020Regular,
-  Speaker120Regular,
-  FullScreenMaximize20Regular,
-  FullScreenMinimize20Regular,
-  PictureInPicture20Regular,
-  SkipForward1020Filled,
-  SkipBack1020Filled,
-  TopSpeed20Regular,
-  Checkmark16Regular
+  ClosedCaption20Regular, Settings20Regular, FullScreenMaximize20Regular, FullScreenMinimize20Regular, Pause20Filled, Play20Filled, PictureInPicture20Regular,
+  SkipBack1020Filled, SkipForward1020Filled, Speaker220Regular, SpeakerMute20Regular
 } from '@fluentui/react-icons'
-import { Text } from './Typography'
-import { Slider } from './Slider'
+import { Button } from './Button'
+import { Popover, PopoverContent, PopoverTrigger } from './Popover'
+import { RadioGroup, RadioGroupItem } from './Radio'
+import { formatMediaTime, MediaRange, MediaStatus, MediaTranscript, useMediaPlayback, type PlaybackProps } from './mediaPlayback'
 
-// ============================================
-// SPEED MENU - Direct speed selection
-// ============================================
-interface SpeedMenuProps {
-  playbackSpeed: number
-  onSpeedChange: (speed: number) => void
-}
-
-function SpeedMenu({ playbackSpeed, onSpeedChange }: SpeedMenuProps) {
-  const speeds = [0.5, 0.75, 1, 1.25, 1.5, 2]
-
-  return (
-    <div
-      style={{
-        position: 'absolute',
-        bottom: '100%',
-        right: 0,
-        marginBottom: 8,
-        backgroundColor: 'rgba(20, 20, 20, 0.95)',
-        borderRadius: 'var(--radius-lg)',
-        overflow: 'hidden',
-        minWidth: 120,
-        backdropFilter: 'blur(8px)',
-        border: '1px solid rgba(255, 255, 255, 0.1)',
-        padding: 4
-      }}
-      onClick={(e) => e.stopPropagation()}
-    >
-      {speeds.map((speed) => (
-        <button
-          key={speed}
-          onClick={() => onSpeedChange(speed)}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            width: '100%',
-            padding: '8px 12px',
-            backgroundColor: playbackSpeed === speed ? 'rgba(255, 255, 255, 0.1)' : 'transparent',
-            border: 'none',
-            color: playbackSpeed === speed ? 'var(--brand-primary)' : 'white',
-            cursor: 'pointer',
-            textAlign: 'left',
-            fontSize: '0.8125rem',
-            borderRadius: 'var(--radius-sm)',
-            transition: 'background-color 0.1s ease'
-          }}
-          onMouseEnter={(e) => {
-            if (playbackSpeed !== speed) {
-              e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.05)'
-            }
-          }}
-          onMouseLeave={(e) => {
-            if (playbackSpeed !== speed) {
-              e.currentTarget.style.backgroundColor = 'transparent'
-            }
-          }}
-        >
-          <span>{speed === 1 ? 'Normal' : `${speed}x`}</span>
-          {playbackSpeed === speed && <Checkmark16Regular />}
-        </button>
-      ))}
-    </div>
-  )
-}
-
-
-// ============================================
-// PLAY BUTTON OVERLAY
-// ============================================
-interface PlayButtonOverlayProps {
-  onClick: () => void
-}
-
-function PlayButtonOverlay({ onClick }: PlayButtonOverlayProps) {
-  const { hovered, pressed, bind } = useInteractionState()
-
-  return (
-    <button
-      onClick={onClick}
-      {...bind}
-      style={{
-        position: 'absolute',
-        top: '50%',
-        left: '50%',
-        transform: `translate(-50%, -50%) ${pressed ? 'scale(0.9)' : hovered ? 'scale(1.1)' : 'scale(1)'}`,
-        width: 80,
-        height: 80,
-        borderRadius: 'var(--radius-full)',
-        backgroundColor: hovered ? 'rgba(0, 0, 0, 0.8)' : 'rgba(0, 0, 0, 0.6)',
-        border: 'none',
-        color: 'white',
-        cursor: 'pointer',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
-        backdropFilter: 'blur(4px)'
-      }}
-    >
-      <Play48Filled />
-    </button>
-  )
-}
-
-// ============================================
-// CONTROL BUTTON
-// ============================================
-interface ControlButtonProps {
-  onClick: () => void
-  children: React.ReactNode
-  title?: string
-  active?: boolean
-}
-
-function ControlButton({ onClick, children, title, active }: ControlButtonProps) {
-  const { hovered, pressed, bind } = useInteractionState()
-
-  return (
-    <button
-      onClick={onClick}
-      title={title}
-      {...bind}
-      style={{
-        backgroundColor: hovered ? 'rgba(255, 255, 255, 0.15)' : 'transparent',
-        border: 'none',
-        color: active ? 'var(--brand-primary)' : 'white',
-        cursor: 'pointer',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 8,
-        borderRadius: 'var(--radius-sm)',
-        transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
-        transform: pressed ? 'scale(0.9)' : hovered ? 'scale(1.1)' : 'scale(1)'
-      }}
-    >
-      {children}
-    </button>
-  )
-}
-
-// ============================================
-// CONTROL GROUP
-// ============================================
-function ControlGroup({ children }: { children: React.ReactNode }) {
-  return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 2,
-        backgroundColor: 'rgba(0, 0, 0, 0.3)',
-        borderRadius: 'var(--radius-md)',
-        padding: '2px 4px'
-      }}
-    >
-      {children}
-    </div>
-  )
-}
-
-// ============================================
-// VIDEO PLAYER
-// ============================================
-interface VideoPlayerProps {
+export interface VideoTextTrack {
   src: string
+  label: string
+  srcLang: string
+  kind?: 'captions' | 'subtitles' | 'descriptions' | 'chapters' | 'metadata'
+  default?: boolean
+}
+
+export interface VideoPlayerProps extends PlaybackProps {
   poster?: string
   autoPlay?: boolean
   muted?: boolean
@@ -194,605 +25,316 @@ interface VideoPlayerProps {
   controls?: boolean
   width?: number | string
   height?: number | string
-  onPlay?: () => void
-  onPause?: () => void
-  onEnded?: () => void
-  onTimeUpdate?: (currentTime: number, duration: number) => void
+  ariaLabel?: string
+  tracks?: VideoTextTrack[]
+  crossOrigin?: 'anonymous' | 'use-credentials'
   className?: string
   style?: React.CSSProperties
 }
 
-export function VideoPlayer({
-  src,
-  poster,
-  autoPlay = false,
-  muted = false,
-  loop = false,
-  controls = true,
-  width = '100%',
-  height = 'auto',
-  onPlay,
-  onPause,
-  onEnded,
-  onTimeUpdate,
-  className,
-  style
+export function VideoPlayer(props: VideoPlayerProps) {
+  return <VideoPlayback key={props.src} {...props} />
+}
+
+const speeds = [0.5, 0.75, 1, 1.25, 1.5, 2]
+function VideoPlayback({
+  poster, autoPlay = false, muted = false, loop = false, controls = true, width = '100%', height = 'auto',
+  ariaLabel = 'Video player', tracks = [], crossOrigin, className, style, ...props
 }: VideoPlayerProps) {
-  const videoRef = useRef<HTMLVideoElement>(null)
-  const containerRef = useRef<HTMLDivElement>(null)
-  const progressRef = useRef<HTMLDivElement>(null)
-  const [isPlaying, setIsPlaying] = useState(autoPlay)
-  const [isMuted, setIsMuted] = useState(muted)
-  const [volume, setVolume] = useState(1)
-  const [currentTime, setCurrentTime] = useState(0)
-  const [duration, setDuration] = useState(0)
-  const [isFullscreen, setIsFullscreen] = useState(false)
-  const [showControls, setShowControls] = useState(true)
-  const [buffered, setBuffered] = useState(0)
-  const [playbackSpeed, setPlaybackSpeed] = useState(1)
-  const [showSpeedMenu, setShowSpeedMenu] = useState(false)
-  const [showVolumePopup, setShowVolumePopup] = useState(false)
-  const [isDraggingVolume, setIsDraggingVolume] = useState(false)
-  const [hoverTime, setHoverTime] = useState<number | null>(null)
-  const [hoverPosition, setHoverPosition] = useState(0)
-  const [isDraggingProgress, setIsDraggingProgress] = useState(false)
-  const hideControlsTimeoutRef = useRef<NodeJS.Timeout>()
-  const lastClickTimeRef = useRef<number>(0)
+  const media = useMediaPlayback<HTMLVideoElement>(props, muted)
+  const root = useRef<HTMLDivElement>(null)
+  const transport = useRef<HTMLDivElement>(null)
+  const clickTimer = useRef<ReturnType<typeof setTimeout>>()
+  const [fullscreen, setFullscreen] = useState(false)
+  const [fullscreenAvailable, setFullscreenAvailable] = useState(false)
+  const [pipAvailable, setPipAvailable] = useState(false)
+  const [inPip, setInPip] = useState(false)
+  const [speed, setSpeed] = useState(1)
+  const [caption, setCaption] = useState('')
+  const previousCaption = useRef('')
+  const idleTimer = useRef<ReturnType<typeof setTimeout>>()
+  const touch = useRef(false)
+  const [idle, setIdle] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [bufferedEnd, setBufferedEnd] = useState(0)
+  const disabled = !media.hasSource || media.error
+  const audioMuted = media.muted || media.volume === 0
+  const hideControls = media.playing && idle && !settingsOpen
+  const captionTrack = caption === '' ? undefined : media.ref.current?.textTracks[Number(caption)]
+  const captionOptions = tracks.map((track, index) => ({ track, index }))
+    .filter(({ track }) => track.kind === undefined || track.kind === 'captions' || track.kind === 'subtitles')
 
-  // Format time
-  const formatTime = (seconds: number): string => {
-    if (isNaN(seconds) || !isFinite(seconds)) return '0:00'
-    const hrs = Math.floor(seconds / 3600)
-    const mins = Math.floor((seconds % 3600) / 60)
-    const secs = Math.floor(seconds % 60)
-    if (hrs > 0) {
-      return `${hrs}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
-    }
-    return `${mins}:${secs.toString().padStart(2, '0')}`
+  function revealControls() {
+    clearTimeout(idleTimer.current)
+    setIdle(false)
+    idleTimer.current = setTimeout(() => setIdle(true), 2500)
   }
 
-  // Play/Pause
-  const togglePlay = useCallback(() => {
-    if (!videoRef.current) return
+  useEffect(() => {
+    if (media.playing) revealControls()
+    else setIdle(false)
+    return () => clearTimeout(idleTimer.current)
+  }, [media.playing])
 
-    if (isPlaying) {
-      videoRef.current.pause()
-      onPause?.()
-    } else {
-      videoRef.current.play()
-      onPlay?.()
+  useEffect(() => {
+    const video = media.ref.current
+    const bar = transport.current
+    if (!video || !bar || !controls || !captionTrack || inPip) return
+    const shifted = new Map<VTTCue, LineAlignSetting>()
+    function redraw(cue: VTTCue) {
+      // Changing an active cue's coordinates alone leaves a stale painted cue in Chromium.
+      const track = cue.track
+      if (track?.mode === 'showing' && Array.from(track.activeCues ?? []).includes(cue)) {
+        track.removeCue(cue)
+        track.addCue(cue)
+      }
     }
-    setIsPlaying(!isPlaying)
-  }, [isPlaying, onPlay, onPause])
-
-  // Handle video click (single click = play/pause, double click = fullscreen)
-  const handleVideoClick = () => {
-    const now = Date.now()
-    const timeSinceLastClick = now - lastClickTimeRef.current
-    lastClickTimeRef.current = now
-
-    if (timeSinceLastClick < 300) {
-      // Double click - toggle fullscreen
-      toggleFullscreen()
-    } else {
-      // Single click - toggle play (with delay to check for double click)
-      setTimeout(() => {
-        if (Date.now() - lastClickTimeRef.current >= 300) {
-          togglePlay()
+    function restore(cue: VTTCue, align: LineAlignSetting) {
+      cue.line = 'auto'
+      cue.lineAlign = align
+      cue.snapToLines = true
+      shifted.delete(cue)
+      redraw(cue)
+    }
+    function restoreAll() {
+      shifted.forEach((align, cue) => restore(cue, align))
+    }
+    function placeCaptions() {
+      if (!video || !bar || !captionTrack) return
+      if (getComputedStyle(bar).pointerEvents === 'none') { restoreAll(); return }
+      // Native WebVTT positions are relative to the rendered picture, excluding letterboxing.
+      const box = video.getBoundingClientRect()
+      if (!video.videoWidth || !box.height) return
+      const pictureHeight = Math.min(box.height, box.width * video.videoHeight / video.videoWidth)
+      const pictureTop = box.top + (box.height - pictureHeight) / 2
+      const progressTop = bar.firstElementChild?.getBoundingClientRect().top ?? bar.getBoundingClientRect().top
+      if (progressTop >= pictureTop + pictureHeight) { restoreAll(); return }
+      const line = Math.max(0, Math.round((progressTop - pictureTop - 4) / pictureHeight * 100))
+      const active = new Set(Array.from(captionTrack.activeCues ?? []))
+      shifted.forEach((align, cue) => { if (!active.has(cue)) restore(cue, align) })
+      for (const entry of active) {
+        const cue = entry as VTTCue
+        if (!shifted.has(cue)) {
+          if (cue.line !== 'auto' || !cue.snapToLines || cue.vertical || cue.region) continue
+          shifted.set(cue, cue.lineAlign)
         }
-      }, 300)
+        if (cue.line === line) continue
+        cue.snapToLines = false
+        cue.lineAlign = 'end'
+        cue.line = line
+        redraw(cue)
+      }
     }
-  }
-
-  // Mute/Unmute
-  const toggleMute = () => {
-    if (!videoRef.current) return
-    videoRef.current.muted = !isMuted
-    setIsMuted(!isMuted)
-  }
-
-  // Volume change
-  const handleVolumeChange = (value: number) => {
-    if (!videoRef.current) return
-    videoRef.current.volume = value
-    setVolume(value)
-    setIsMuted(value === 0)
-  }
-
-  // Seek
-  const handleSeek = useCallback((value: number) => {
-    if (!videoRef.current) return
-    const clampedValue = Math.max(0, Math.min(duration, value))
-    videoRef.current.currentTime = clampedValue
-    setCurrentTime(clampedValue)
-  }, [duration])
-
-  // Progress bar drag
-  const handleProgressDrag = useCallback((e: MouseEvent | React.MouseEvent) => {
-    if (!progressRef.current || duration === 0) return
-    const rect = progressRef.current.getBoundingClientRect()
-    const percent = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
-    handleSeek(percent * duration)
-  }, [duration, handleSeek])
-
-  // Mouse down on progress bar
-  const handleProgressMouseDown = (e: React.MouseEvent) => {
-    e.preventDefault()
-    setIsDraggingProgress(true)
-    handleProgressDrag(e)
-  }
-
-  // Global mouse events for progress drag
-  useEffect(() => {
-    if (!isDraggingProgress) return
-
-    const handleMouseMove = (e: MouseEvent) => {
-      handleProgressDrag(e)
+    placeCaptions()
+    const observer = new ResizeObserver(placeCaptions)
+    observer.observe(video)
+    observer.observe(bar)
+    const player = root.current
+    let frame = 0
+    const afterFocusChange = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(placeCaptions)
     }
-
-    const handleMouseUp = () => {
-      setIsDraggingProgress(false)
-    }
-
-    document.addEventListener('mousemove', handleMouseMove)
-    document.addEventListener('mouseup', handleMouseUp)
-
+    player?.addEventListener('focusout', afterFocusChange)
+    captionTrack.addEventListener('cuechange', placeCaptions)
+    video.addEventListener('loadedmetadata', placeCaptions)
     return () => {
-      document.removeEventListener('mousemove', handleMouseMove)
-      document.removeEventListener('mouseup', handleMouseUp)
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+      player?.removeEventListener('focusout', afterFocusChange)
+      captionTrack.removeEventListener('cuechange', placeCaptions)
+      video.removeEventListener('loadedmetadata', placeCaptions)
+      restoreAll()
     }
-  }, [isDraggingProgress, handleProgressDrag])
+  }, [media.ref, captionTrack, controls, hideControls, inPip])
 
-  // Global mouse up for volume drag
   useEffect(() => {
-    if (!isDraggingVolume) return
-
-    const handleMouseUp = () => {
-      setIsDraggingVolume(false)
-      setShowVolumePopup(false)
+    const video = media.ref.current
+    const container = root.current
+    if (!video || !container) return
+    const document = container.ownerDocument
+    setFullscreenAvailable(Boolean(document.fullscreenEnabled && container.requestFullscreen))
+    setPipAvailable(Boolean(document.pictureInPictureEnabled && video.requestPictureInPicture))
+    const syncFullscreen = () => setFullscreen(document.fullscreenElement === container)
+    const syncPip = () => setInPip(document.pictureInPictureElement === video)
+    const syncCaption = () => {
+      const active = Array.from(video.textTracks).findIndex(track =>
+        (track.kind === 'captions' || track.kind === 'subtitles') && track.mode === 'showing'
+      )
+      setCaption(active < 0 ? '' : String(active))
     }
-
-    document.addEventListener('mouseup', handleMouseUp)
-    return () => document.removeEventListener('mouseup', handleMouseUp)
-  }, [isDraggingVolume])
-
-  // Skip forward/backward
-  const skip = (seconds: number) => {
-    if (!videoRef.current) return
-    const newTime = Math.max(0, Math.min(duration, videoRef.current.currentTime + seconds))
-    videoRef.current.currentTime = newTime
-    setCurrentTime(newTime)
-  }
-
-  // Playback speed
-  const handleSpeedChange = (speed: number) => {
-    if (!videoRef.current) return
-    videoRef.current.playbackRate = speed
-    setPlaybackSpeed(speed)
-    setShowSpeedMenu(false)
-  }
-
-  // Fullscreen
-  const toggleFullscreen = useCallback(() => {
-    if (!containerRef.current) return
-
-    if (!isFullscreen) {
-      if (containerRef.current.requestFullscreen) {
-        containerRef.current.requestFullscreen()
-      }
-    } else {
-      if (document.exitFullscreen) {
-        document.exitFullscreen()
-      }
+    document.addEventListener('fullscreenchange', syncFullscreen)
+    video.addEventListener('enterpictureinpicture', syncPip)
+    video.addEventListener('leavepictureinpicture', syncPip)
+    video.textTracks.addEventListener('change', syncCaption)
+    video.textTracks.addEventListener('addtrack', syncCaption)
+    video.textTracks.addEventListener('removetrack', syncCaption)
+    syncCaption()
+    return () => {
+      clearTimeout(clickTimer.current)
+      document.removeEventListener('fullscreenchange', syncFullscreen)
+      video.removeEventListener('enterpictureinpicture', syncPip)
+      video.removeEventListener('leavepictureinpicture', syncPip)
+      video.textTracks.removeEventListener('change', syncCaption)
+      video.textTracks.removeEventListener('addtrack', syncCaption)
+      video.textTracks.removeEventListener('removetrack', syncCaption)
     }
-  }, [isFullscreen])
+  }, [media.ref])
 
-  // Picture in Picture
-  const togglePiP = async () => {
-    if (!videoRef.current) return
-
+  async function toggleFullscreen() {
+    const element = root.current
+    if (!element || !fullscreenAvailable) return
     try {
-      if (document.pictureInPictureElement) {
-        await document.exitPictureInPicture()
-      } else {
-        await videoRef.current.requestPictureInPicture()
-      }
-    } catch (error) {
-      console.error('PiP not supported')
-    }
+      if (element.ownerDocument.fullscreenElement === element) await element.ownerDocument.exitFullscreen()
+      else await element.requestFullscreen()
+    } catch { /* A browser or embedded document may disallow fullscreen. */ }
   }
 
-  // Progress bar hover
-  const handleProgressHover = (e: React.MouseEvent) => {
-    if (!progressRef.current || duration === 0) return
-    const rect = progressRef.current.getBoundingClientRect()
-    const percent = (e.clientX - rect.left) / rect.width
-    setHoverTime(percent * duration)
-    setHoverPosition(e.clientX - rect.left)
+  async function togglePip() {
+    const video = media.ref.current
+    if (!video || !pipAvailable) return
+    try {
+      if (video.ownerDocument.pictureInPictureElement === video) await video.ownerDocument.exitPictureInPicture()
+      else await video.requestPictureInPicture()
+    } catch { /* The browser may restrict picture-in-picture to playable media. */ }
   }
 
-  // Video events
-  useEffect(() => {
-    const video = videoRef.current
+  function selectCaption(value: string) {
+    const video = media.ref.current
     if (!video) return
-
-    const handleTimeUpdate = () => {
-      if (!isDraggingProgress) {
-        setCurrentTime(video.currentTime)
-      }
-      onTimeUpdate?.(video.currentTime, video.duration)
-    }
-
-    const handleLoadedMetadata = () => {
-      setDuration(video.duration)
-    }
-
-    const handleProgress = () => {
-      if (video.buffered.length > 0) {
-        setBuffered(video.buffered.end(video.buffered.length - 1))
+    for (const [index, track] of Array.from(video.textTracks).entries()) {
+      if (track.kind === 'captions' || track.kind === 'subtitles') {
+        track.mode = String(index) === value ? 'showing' : 'disabled'
       }
     }
+    if (value) previousCaption.current = value
+    setCaption(value)
+  }
 
-    const handleEnded = () => {
-      setIsPlaying(false)
-      onEnded?.()
+  function toggleCaptions() {
+    if (!captionOptions.length) return
+    const preferred = captionOptions.find(({ index }) => String(index) === previousCaption.current)
+      ?? captionOptions.find(({ track }) => track.default) ?? captionOptions[0]
+    selectCaption(caption ? '' : String(preferred.index))
+  }
+
+  function skip(seconds: number) {
+    if (media.ref.current) media.seek(media.ref.current.currentTime + seconds)
+  }
+
+  function handleShortcut(event: KeyboardEvent<HTMLDivElement>) {
+    const target = event.target as HTMLElement
+    const seekBar = target.closest('.forge-video-progress')
+    if (event.altKey || event.ctrlKey || event.metaKey || disabled || event.defaultPrevented ||
+      target.closest('[role="dialog"], .forge-video-transcript, [contenteditable="true"]') ||
+      (!seekBar && (target.matches('input, select, textarea') || (target !== event.currentTarget && event.key === ' ')))) return
+    const actions: Record<string, () => unknown> = {
+      ' ': media.toggle, k: media.toggle, m: media.toggleMute, f: toggleFullscreen, c: toggleCaptions,
+      arrowleft: () => skip(-5), j: () => skip(-10),
+      arrowright: () => skip(5), l: () => skip(10),
+      arrowup: () => media.changeVolume(Math.min(1, (media.ref.current?.volume ?? 1) + 0.05)),
+      arrowdown: () => media.changeVolume(Math.max(0, (media.ref.current?.volume ?? 1) - 0.05)),
+      home: () => media.seek(0), end: () => media.seek(media.duration)
     }
-
-    const handleFullscreenChange = () => {
-      setIsFullscreen(!!document.fullscreenElement)
-    }
-
-    const handlePlay = () => setIsPlaying(true)
-    const handlePause = () => setIsPlaying(false)
-
-    video.addEventListener('timeupdate', handleTimeUpdate)
-    video.addEventListener('loadedmetadata', handleLoadedMetadata)
-    video.addEventListener('progress', handleProgress)
-    video.addEventListener('ended', handleEnded)
-    video.addEventListener('play', handlePlay)
-    video.addEventListener('pause', handlePause)
-    document.addEventListener('fullscreenchange', handleFullscreenChange)
-
-    return () => {
-      video.removeEventListener('timeupdate', handleTimeUpdate)
-      video.removeEventListener('loadedmetadata', handleLoadedMetadata)
-      video.removeEventListener('progress', handleProgress)
-      video.removeEventListener('ended', handleEnded)
-      video.removeEventListener('play', handlePlay)
-      video.removeEventListener('pause', handlePause)
-      document.removeEventListener('fullscreenchange', handleFullscreenChange)
-    }
-  }, [onTimeUpdate, onEnded, isDraggingProgress])
-
-  // Auto hide controls
-  const handleMouseMove = () => {
-    setShowControls(true)
-    if (hideControlsTimeoutRef.current) {
-      clearTimeout(hideControlsTimeoutRef.current)
-    }
-    if (isPlaying && !isDraggingProgress) {
-      hideControlsTimeoutRef.current = setTimeout(() => {
-        setShowControls(false)
-        setShowSpeedMenu(false)
-        setShowVolumePopup(false)
-      }, 3000)
+    const action = /^[0-9]$/.test(event.key) ? () => media.seek(media.duration * Number(event.key) / 10) : actions[event.key.toLowerCase()]
+    if (action) {
+      event.preventDefault()
+      revealControls()
+      action()
     }
   }
 
-  // Keyboard controls
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (!containerRef.current?.contains(document.activeElement)) return
+  function handleVideoClick(detail: number) {
+    clearTimeout(clickTimer.current)
+    root.current?.focus({ preventScroll: true })
+    revealControls()
+    if (touch.current && controls && media.playing) return
+    if (detail > 1) void toggleFullscreen()
+    else clickTimer.current = setTimeout(() => void media.toggle(), 220)
+  }
 
-      switch (e.key) {
-        case ' ':
-        case 'k':
-          e.preventDefault()
-          togglePlay()
-          break
-        case 'f':
-          e.preventDefault()
-          toggleFullscreen()
-          break
-        case 'm':
-          e.preventDefault()
-          toggleMute()
-          break
-        case 'ArrowLeft':
-        case 'j':
-          e.preventDefault()
-          skip(-10)
-          break
-        case 'ArrowRight':
-        case 'l':
-          e.preventDefault()
-          skip(10)
-          break
-        case 'ArrowUp':
-          e.preventDefault()
-          handleVolumeChange(Math.min(1, volume + 0.1))
-          break
-        case 'ArrowDown':
-          e.preventDefault()
-          handleVolumeChange(Math.max(0, volume - 0.1))
-          break
-      }
-    }
-
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [togglePlay, toggleFullscreen, volume])
-
-  // Get volume icon
-  const VolumeIcon = isMuted || volume === 0
-    ? SpeakerMute20Regular
-    : volume < 0.33
-      ? Speaker020Regular
-      : volume < 0.66
-        ? Speaker120Regular
-        : Speaker220Regular
-
-  const progressPercent = duration > 0 ? (currentTime / duration) * 100 : 0
+  const playButton = {
+    icon: media.playing ? <Pause20Filled /> : <Play20Filled />,
+    'aria-label': media.playing ? 'Pause video' : 'Play video',
+    onClick: () => void media.toggle(),
+    disabled
+  }
+  const button = { type: 'button', size: 'icon-sm', variant: 'ghost', className: 'forge-video-button' } as const
+  const progress = media.duration ? media.position / media.duration * 100 : 0
+  const buffered = media.duration ? bufferedEnd / media.duration * 100 : 0
+  const volume = audioMuted ? 0 : Math.round(media.volume * 100)
 
   return (
-    <div
-      ref={containerRef}
-      className={className}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={() => {
-        if (isPlaying && !isDraggingProgress) {
-          setShowControls(false)
-          setShowSpeedMenu(false)
-          setShowVolumePopup(false)
-        }
-        setHoverTime(null)
-      }}
-      onClick={() => {
-        setShowSpeedMenu(false)
-        setShowVolumePopup(false)
-      }}
-      tabIndex={0}
-      style={{
-        position: 'relative',
-        width,
-        height,
-        backgroundColor: '#000',
-        borderRadius: 'var(--radius-lg)',
-        overflow: 'hidden',
-        outline: 'none',
-        userSelect: isDraggingProgress ? 'none' : 'auto',
-        ...style
-      }}
-    >
-      <video
-        ref={videoRef}
-        src={src}
-        poster={poster}
-        autoPlay={autoPlay}
-        muted={muted}
-        loop={loop}
-        onClick={handleVideoClick}
-        style={{
-          display: 'block',
-          width: '100%',
-          height: '100%',
-          objectFit: 'contain',
-          cursor: 'pointer'
-        }}
-      />
-
-      {/* Play button overlay */}
-      {!isPlaying && <PlayButtonOverlay onClick={togglePlay} />}
-
-      {/* Controls */}
-      {controls && (
-        <div
-          style={{
-            position: 'absolute',
-            bottom: 0,
-            left: 0,
-            right: 0,
-            background: 'linear-gradient(transparent, rgba(0, 0, 0, 0.9))',
-            padding: '48px 12px 10px',
-            opacity: showControls || isDraggingProgress ? 1 : 0,
-            transition: 'opacity 0.3s ease',
-            pointerEvents: showControls || isDraggingProgress ? 'auto' : 'none'
+    <div ref={root} className={['forge-video-player', className].filter(Boolean).join(' ')}
+      role="group" aria-label={ariaLabel} tabIndex={0} onKeyDown={handleShortcut} style={{ width, ...style }}>
+      <div className="forge-video-stage" style={{ height: height === 'auto' ? undefined : height }}
+        onPointerMove={revealControls} onPointerDown={event => { touch.current = event.pointerType === 'touch'; revealControls() }}
+        onFocusCapture={revealControls}>
+        <video ref={media.ref} crossOrigin={crossOrigin} src={media.hasSource ? props.src : undefined} poster={poster} playsInline
+          autoPlay={autoPlay} muted={muted} loop={loop} preload={props.preload ?? 'metadata'} {...media.events}
+          onRateChange={event => setSpeed(event.currentTarget.playbackRate)}
+          onProgress={event => {
+            const ranges = event.currentTarget.buffered
+            setBufferedEnd(ranges.length ? ranges.end(ranges.length - 1) : 0)
           }}
-        >
-          {/* Progress bar */}
-          <div
-            ref={progressRef}
-            style={{
-              position: 'relative',
-              height: isDraggingProgress ? 8 : 5,
-              backgroundColor: 'rgba(255, 255, 255, 0.2)',
-              borderRadius: 4,
-              cursor: 'pointer',
-              marginBottom: 10,
-              transition: 'height 0.1s ease'
-            }}
-            onMouseDown={handleProgressMouseDown}
-            onMouseMove={handleProgressHover}
-            onMouseLeave={() => !isDraggingProgress && setHoverTime(null)}
-          >
-            {/* Buffered */}
-            <div
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                height: '100%',
-                width: `${(buffered / duration) * 100 || 0}%`,
-                backgroundColor: 'rgba(255, 255, 255, 0.3)',
-                borderRadius: 4,
-                pointerEvents: 'none'
-              }}
-            />
-            {/* Progress */}
-            <div
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                height: '100%',
-                width: `${progressPercent}%`,
-                backgroundColor: 'var(--brand-primary)',
-                borderRadius: 4,
-                pointerEvents: 'none'
-              }}
-            />
-            {/* Progress thumb */}
-            <div
-              style={{
-                position: 'absolute',
-                top: '50%',
-                left: `${progressPercent}%`,
-                transform: 'translate(-50%, -50%)',
-                width: isDraggingProgress ? 16 : 14,
-                height: isDraggingProgress ? 16 : 14,
-                backgroundColor: 'var(--brand-primary)',
-                borderRadius: '50%',
-                boxShadow: SHADOWS.soft.xs,
-                transition: 'width 0.1s ease, height 0.1s ease',
-                pointerEvents: 'none'
-              }}
-            />
-            {/* Hover time tooltip */}
-            {hoverTime !== null && !isDraggingProgress && (
-              <div
-                style={{
-                  position: 'absolute',
-                  bottom: '100%',
-                  left: hoverPosition,
-                  transform: 'translateX(-50%)',
-                  marginBottom: 8,
-                  padding: '4px 8px',
-                  backgroundColor: 'rgba(0, 0, 0, 0.9)',
-                  borderRadius: 'var(--radius-sm)',
-                  whiteSpace: 'nowrap',
-                  pointerEvents: 'none'
-                }}
-              >
-                <Text size="xs" style={{ color: 'white' }}>
-                  {formatTime(hoverTime)}
-                </Text>
+          onClick={event => handleVideoClick(event.detail)}>
+          {tracks.map(track => <track key={`${track.kind}-${track.srcLang}-${track.src}`} src={track.src}
+            label={track.label} srcLang={track.srcLang} kind={track.kind ?? 'captions'} default={track.default} />)}
+        </video>
+        {!disabled && !media.playing && (
+          <Button type="button" {...playButton} size="icon-xl" variant="ghost" className="forge-video-center"
+            tabIndex={controls ? -1 : undefined}
+            onClick={() => { root.current?.focus({ preventScroll: true }); void media.toggle() }} />
+        )}
+        {controls && (
+          <div ref={transport} className="forge-video-controls" data-hidden={hideControls}>
+            <div className="forge-video-progress" style={{ '--video-progress': progress + '%', '--video-buffered': buffered + '%' } as CSSProperties}>
+              <MediaRange label="Video position" value={media.position} max={media.duration} disabled={disabled}
+                valueText={`${formatMediaTime(media.position)} of ${formatMediaTime(media.duration)}`} onChange={media.seek} />
+            </div>
+            <div className="forge-video-row">
+              <Button {...button} {...playButton} />
+              <Button {...button} className="forge-video-button forge-video-skip" aria-label="Rewind video 10 seconds"
+                disabled={disabled || !media.duration} icon={<SkipBack1020Filled />} onClick={() => skip(-10)} />
+              <Button {...button} className="forge-video-button forge-video-skip" aria-label="Forward video 10 seconds"
+                disabled={disabled || !media.duration} icon={<SkipForward1020Filled />} onClick={() => skip(10)} />
+              <div className="forge-video-volume" style={{ '--video-progress': volume + '%' } as CSSProperties}>
+                <Button {...button} aria-label={audioMuted ? 'Unmute video' : 'Mute video'}
+                  icon={audioMuted ? <SpeakerMute20Regular /> : <Speaker220Regular />} disabled={disabled} onClick={media.toggleMute} />
+                <MediaRange label="Video volume" value={volume} max={100} disabled={disabled}
+                  valueText={volume + '%'} onChange={value => media.changeVolume(value / 100)} />
               </div>
-            )}
+              <span className="forge-video-time" dir="ltr">{formatMediaTime(media.position)} / {formatMediaTime(media.duration)}</span>
+              {captionOptions.length > 0 && <Button {...button} aria-label="Captions" aria-pressed={caption !== ''} disabled={disabled}
+                icon={<ClosedCaption20Regular />} onClick={toggleCaptions} />}
+              <Popover open={settingsOpen} onOpenChange={open => { setSettingsOpen(open); revealControls() }}>
+                <PopoverTrigger><Button {...button} aria-label="Playback settings" disabled={disabled} icon={<Settings20Regular />}
+                  onClick={event => event.currentTarget.focus({ preventScroll: true })} /></PopoverTrigger>
+                <PopoverContent className="forge-video-settings-list" aria-label="Playback settings" side="top" align="end" width="auto"
+                  container={fullscreen ? root.current : undefined}>
+                  <RadioGroup label="Playback speed" value={String(speed)} onValueChange={value => {
+                    if (media.ref.current) media.ref.current.playbackRate = Number(value)
+                  }}>
+                    <div className="forge-video-speeds">
+                      {speeds.map(rate => <label key={rate} className="forge-video-setting"><RadioGroupItem value={String(rate)} />{rate}×</label>)}
+                    </div>
+                  </RadioGroup>
+                  {captionOptions.length > 0 && <RadioGroup label="Caption language" value={caption} onValueChange={selectCaption}>
+                    <label className="forge-video-setting"><RadioGroupItem value="" />Off</label>
+                    {captionOptions.map(({ track, index }) => <label key={index} className="forge-video-setting"><RadioGroupItem value={String(index)} />{track.label}</label>)}
+                  </RadioGroup>}
+                </PopoverContent>
+              </Popover>
+              {pipAvailable && <Button {...button} className="forge-video-button forge-video-pip" aria-label="Picture in picture" aria-pressed={inPip}
+                disabled={disabled} icon={<PictureInPicture20Regular />} onClick={() => void togglePip()} />}
+              {fullscreenAvailable && <Button {...button} aria-label={fullscreen ? 'Exit fullscreen' : 'Fullscreen'} disabled={!media.hasSource}
+                icon={fullscreen ? <FullScreenMinimize20Regular /> : <FullScreenMaximize20Regular />} onClick={() => void toggleFullscreen()} />}
+            </div>
           </div>
-
-          {/* Control buttons */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            {/* Left group: Play + Skip */}
-            <ControlGroup>
-              <ControlButton onClick={togglePlay} title={isPlaying ? 'Pause (K)' : 'Play (K)'}>
-                {isPlaying ? <Pause20Filled /> : <Play20Filled />}
-              </ControlButton>
-              <ControlButton onClick={() => skip(-10)} title="Rewind 10s (J)">
-                <SkipBack1020Filled />
-              </ControlButton>
-              <ControlButton onClick={() => skip(10)} title="Forward 10s (L)">
-                <SkipForward1020Filled />
-              </ControlButton>
-            </ControlGroup>
-
-            {/* Volume group with inline slider */}
-            <ControlGroup>
-              <div
-                style={{ display: 'flex', alignItems: 'center' }}
-                onMouseEnter={() => setShowVolumePopup(true)}
-                onMouseLeave={() => {
-                  if (!isDraggingVolume) {
-                    setShowVolumePopup(false)
-                  }
-                }}
-              >
-                <ControlButton onClick={toggleMute} title={isMuted ? 'Activer le son (m)' : 'Couper le son (m)'}>
-                  <VolumeIcon />
-                </ControlButton>
-                {/* Horizontal volume slider inline */}
-                <div
-                  style={{
-                    width: showVolumePopup ? 100 : 0,
-                    overflow: 'hidden',
-                    transition: 'width 0.2s ease'
-                  }}
-                  onMouseDown={() => setIsDraggingVolume(true)}
-                >
-                  <div style={{ width: 100, padding: '0 12px' }}>
-                    <Slider
-                      value={isMuted ? 0 : Math.round(volume * 100)}
-                      onChange={(v) => handleVolumeChange(v / 100)}
-                      min={0}
-                      max={100}
-                      size="sm"
-                      showValue={false}
-                      showTooltip={false}
-                      animated={false}
-                    />
-                  </div>
-                </div>
-              </div>
-            </ControlGroup>
-
-            {/* Time */}
-            <Text size="xs" style={{ color: 'rgba(255, 255, 255, 0.9)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-              {formatTime(currentTime)} / {formatTime(duration)}
-            </Text>
-
-            <div style={{ flex: 1 }} />
-
-            {/* Right group: Speed + PiP + Fullscreen */}
-            <ControlGroup>
-              {/* Speed */}
-              <div
-                style={{ position: 'relative' }}
-                onMouseEnter={() => setShowSpeedMenu(true)}
-                onMouseLeave={() => setShowSpeedMenu(false)}
-              >
-                <ControlButton
-                  onClick={() => setShowSpeedMenu(!showSpeedMenu)}
-                  title="Playback speed"
-                  active={playbackSpeed !== 1}
-                >
-                  {playbackSpeed !== 1 ? (
-                    <Text size="xs" style={{ color: 'inherit', fontWeight: 600 }}>{playbackSpeed}x</Text>
-                  ) : (
-                    <TopSpeed20Regular />
-                  )}
-                </ControlButton>
-                {showSpeedMenu && (
-                  <>
-                    {/* Invisible bridge to prevent menu closing */}
-                    <div
-                      style={{
-                        position: 'absolute',
-                        bottom: '100%',
-                        left: 0,
-                        right: 0,
-                        height: 12
-                      }}
-                    />
-                    <SpeedMenu
-                      playbackSpeed={playbackSpeed}
-                      onSpeedChange={handleSpeedChange}
-                    />
-                  </>
-                )}
-              </div>
-
-              {/* PiP */}
-              <ControlButton onClick={togglePiP} title="Picture in Picture">
-                <PictureInPicture20Regular />
-              </ControlButton>
-
-              {/* Fullscreen */}
-              <ControlButton onClick={toggleFullscreen} title={isFullscreen ? 'Exit fullscreen (F)' : 'Fullscreen (F)'}>
-                {isFullscreen ? <FullScreenMinimize20Regular /> : <FullScreenMaximize20Regular />}
-              </ControlButton>
-            </ControlGroup>
-          </div>
-        </div>
-      )}
+        )}
+        <div className="forge-video-status"><MediaStatus state={media} /></div>
+      </div>
+      {props.transcript && <div className="forge-video-transcript"><MediaTranscript>{props.transcript}</MediaTranscript></div>}
     </div>
   )
 }

@@ -1,11 +1,11 @@
-import { useState, useRef, useEffect } from 'react'
+import { forwardRef, useState, useRef, useEffect } from 'react'
 import { ChevronDown20Regular, Search20Regular } from '@fluentui/react-icons'
 import { Z_INDEX } from '../constants'
 import { useInteractionState } from '../hooks/useInteractionState'
+import { useForwardedElement } from '../hooks/useForwardedElement'
+import { mergeDescriptions, useFieldIds, useNativeReset } from '../hooks/useFieldControl'
 
-// ============================================
 // COUNTRY DATA
-// ============================================
 const COUNTRIES = [
   { code: 'FR', name: 'France', dial: '+33', flag: '🇫🇷' },
   { code: 'BE', name: 'Belgium', dial: '+32', flag: '🇧🇪' },
@@ -36,12 +36,19 @@ const COUNTRIES = [
 
 export type Country = typeof COUNTRIES[number]
 
-// ============================================
 // PHONE INPUT
-// ============================================
-interface PhoneInputProps {
+export interface PhoneInputProps {
   value?: string
-  onChange?: (value: string, country: Country) => void
+  defaultValue?: string
+  id?: string
+  name?: string
+  form?: string
+  required?: boolean
+  'aria-label'?: string
+  'aria-labelledby'?: string
+  'aria-describedby'?: string
+  'aria-invalid'?: React.AriaAttributes['aria-invalid']
+  onValueChange?: (value: string, country: Country) => void
   defaultCountry?: string
   label?: string
   placeholder?: string
@@ -53,9 +60,25 @@ interface PhoneInputProps {
   style?: React.CSSProperties
 }
 
-export function PhoneInput({
-  value = '',
-  onChange,
+function formatPhone(input: string, preferred: Country) {
+  const compact = input.replace(/[^+\d]/g, '')
+  const candidates = compact.startsWith('+') ? COUNTRIES.filter(country => compact.startsWith(country.dial)) : []
+  const country = candidates.reduce((best, current) => current.dial.length > best.dial.length ? current : best,
+    candidates.find(candidate => candidate.code === preferred.code) ?? candidates[0] ?? preferred)
+  const local = (compact.startsWith(country.dial) ? compact.slice(country.dial.length) : compact).replace(/\D/g, '')
+  const number = country.code === 'FR' ? (local.slice(0, 10).match(/\d{1,2}/g) ?? []).join(' ') : local
+  return { country, number }
+}
+
+export const PhoneInput = forwardRef<HTMLInputElement, PhoneInputProps>(function PhoneInput({
+  value,
+  defaultValue = '',
+  id, name, form, required,
+  'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledBy,
+  'aria-describedby': ariaDescribedBy,
+  'aria-invalid': ariaInvalid,
+  onValueChange,
   defaultCountry = 'FR',
   label,
   placeholder = '6 12 34 56 78',
@@ -65,16 +88,29 @@ export function PhoneInput({
   size = 'md',
   className,
   style
-}: PhoneInputProps) {
-  const [selectedCountry, setSelectedCountry] = useState(
-    COUNTRIES.find(c => c.code === defaultCountry) || COUNTRIES[0]
-  )
-  const [phone, setPhone] = useState(value)
+}, forwardedRef) {
+  const [selection, setSelection] = useState(() => formatPhone(value ?? defaultValue,
+    COUNTRIES.find(country => country.code === defaultCountry) ?? COUNTRIES[0]))
+  const { country: selectedCountry, number: phone } = selection
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const [search, setSearch] = useState('')
   const { focused, bind } = useInteractionState()
   const containerRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
+  const countryRef = useRef<HTMLButtonElement>(null)
+  const { element: inputRef, attach } = useForwardedElement(forwardedRef)
+  const fieldIds = useFieldIds(id)
+  const countriesId = `${fieldIds.labelId}-countries`
+  const digits = phone.replace(/\D/g, '')
+  useNativeReset(inputRef, () => {
+    setSelection(formatPhone(value ?? defaultValue, COUNTRIES.find(country => country.code === defaultCountry) ?? COUNTRIES[0]))
+    setDropdownOpen(false)
+    setSearch('')
+  })
+
+  useEffect(() => {
+    if (value !== undefined) setSelection(previous => formatPhone(value, previous.country))
+  }, [value])
 
   const sizeConfig = {
     xs: { height: 28, fontSize: '0.75rem',   flagSize: '0.875rem', dialWidth: 34 },
@@ -98,34 +134,24 @@ export function PhoneInput({
   }, [])
 
   useEffect(() => {
-    if (dropdownOpen && searchRef.current) {
-      setTimeout(() => searchRef.current?.focus(), 50)
-    }
+    if (!dropdownOpen) return
+    const frame = requestAnimationFrame(() => searchRef.current?.focus())
+    return () => cancelAnimationFrame(frame)
   }, [dropdownOpen])
 
-  const formatPhoneNumber = (input: string): string => {
-    const digits = input.replace(/\D/g, '')
-    if (selectedCountry.code === 'FR' && digits.length > 0) {
-      const parts = []
-      for (let i = 0; i < digits.length && i < 10; i += 2) {
-        parts.push(digits.slice(i, i + 2))
-      }
-      return parts.join(' ')
-    }
-    return digits
-  }
-
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const formatted = formatPhoneNumber(e.target.value)
-    setPhone(formatted)
-    onChange?.(selectedCountry.dial + formatted.replace(/\s/g, ''), selectedCountry)
+    const next = formatPhone(e.target.value, selectedCountry)
+    setSelection(next)
+    onValueChange?.(next.country.dial + next.number.replace(/\D/g, ''), next.country)
   }
 
   const handleCountrySelect = (country: Country) => {
-    setSelectedCountry(country)
+    const next = formatPhone(phone, country)
+    setSelection(next)
     setDropdownOpen(false)
     setSearch('')
-    onChange?.(country.dial + phone.replace(/\s/g, ''), country)
+    countryRef.current?.focus({ preventScroll: true })
+    onValueChange?.(country.dial + next.number.replace(/\D/g, ''), country)
   }
 
   const filteredCountries = search
@@ -137,9 +163,18 @@ export function PhoneInput({
     : COUNTRIES
 
   return (
-    <div ref={containerRef} className={className} style={{ position: 'relative', ...style }}>
+    <div ref={containerRef} className={className} style={{ position: 'relative', ...style }} onKeyDown={event => {
+      if (dropdownOpen && event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
+        setDropdownOpen(false)
+        setSearch('')
+        countryRef.current?.focus({ preventScroll: true })
+      }
+    }}>
+      {name && <input type="hidden" form={form} name={name} value={digits ? selectedCountry.dial + digits : ''} disabled={disabled} />}
       {label && (
-        <label style={{
+        <label htmlFor={fieldIds.id} style={{
           display: 'block',
           fontSize: '0.8125rem',
           fontWeight: 500,
@@ -154,18 +189,24 @@ export function PhoneInput({
         display: 'flex',
         alignItems: 'stretch',
         height: config.height,
-        border: `1px solid ${error ? 'var(--error)' : focused ? 'var(--brand-primary)' : 'var(--border-color)'}`,
+        border: `1px solid ${error ? 'var(--error-text)' : 'var(--border-color)'}`,
         borderRadius: 'var(--radius-md)',
-        backgroundColor: disabled ? 'var(--bg-tertiary)' : 'var(--bg-secondary)',
-        boxShadow: focused ? '0 0 0 3px rgba(163, 91, 255, 0.1)' : 'none',
+        backgroundColor: disabled ? 'var(--bg-tertiary)' : 'var(--field-surface, var(--bg-secondary))',
+        outline: focused ? 'var(--forge-focus-outline, 2px solid var(--focus-ring))' : undefined,
+        outlineOffset: 2,
         transition: 'all 0.15s ease',
         overflow: 'visible'
       }}>
         {/* Country Selector */}
         <button
+          ref={countryRef}
           type="button"
           onClick={() => !disabled && setDropdownOpen(!dropdownOpen)}
           disabled={disabled}
+          aria-label={`Country code: ${selectedCountry.name} (${selectedCountry.dial})`}
+          aria-expanded={dropdownOpen}
+          aria-haspopup="dialog"
+          aria-controls={dropdownOpen ? countriesId : undefined}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -200,14 +241,24 @@ export function PhoneInput({
 
         {/* Phone Input */}
         <input
+          ref={attach}
+          id={fieldIds.id}
+          form={form}
           type="tel"
+          autoComplete="tel-national"
           value={phone}
           onChange={handlePhoneChange}
           {...bind}
           placeholder={placeholder}
           disabled={disabled}
+          required={required}
+          aria-label={ariaLabel}
+          aria-labelledby={ariaLabelledBy}
+          aria-describedby={mergeDescriptions(ariaDescribedBy, error ? fieldIds.errorId : hint ? fieldIds.hintId : undefined)}
+          aria-invalid={error ? true : ariaInvalid}
           style={{
             flex: 1,
+            minWidth: 0,
             height: '100%',
             padding: '0 0.75rem',
             border: 'none',
@@ -221,7 +272,7 @@ export function PhoneInput({
 
       {/* Dropdown */}
       {dropdownOpen && (
-        <div style={{
+        <div id={countriesId} role="dialog" aria-label="Choose a country code" style={{
           position: 'absolute',
           top: '100%',
           left: 0,
@@ -248,6 +299,7 @@ export function PhoneInput({
             <input
               ref={searchRef}
               type="text"
+              aria-label="Search country codes"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search..."
@@ -319,22 +371,20 @@ export function PhoneInput({
       )}
 
       {error && (
-        <p style={{
+        <p id={fieldIds.errorId} style={{
           margin: '0.375rem 0 0',
           fontSize: '0.75rem',
-          color: 'var(--error)'
+          color: 'var(--error-text)'
         }}>
           {error}
         </p>
       )}
       {hint && !error && (
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.75rem', marginTop: '0.25rem' }}>{hint}</p>
+        <p id={fieldIds.hintId} style={{ color: 'var(--text-muted)', fontSize: '0.75rem', marginTop: '0.25rem' }}>{hint}</p>
       )}
     </div>
   )
-}
+})
 
-// ============================================
 // EXPORT COUNTRIES LIST
-// ============================================
 export { COUNTRIES }

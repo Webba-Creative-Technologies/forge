@@ -57,91 +57,110 @@ const DEFAULT_LABELS: Required<TimeAgoLabels> = {
   inDays: (n) => `in ${n}d`
 }
 
-/**
- * Format a past/future date as a relative time string ("2m ago", "in 3h").
- * Pure function, no React.
- */
-export function formatTimeAgo(date: Date | string | number, labels?: TimeAgoLabels, now: number = Date.now()): string {
-  const ts = typeof date === 'number' ? date : new Date(date).getTime()
-  const diff = now - ts  // positive = past, negative = future
-  const abs = Math.abs(diff)
-  const l = { ...DEFAULT_LABELS, ...labels }
+type LabelPair = readonly [keyof TimeAgoLabels, keyof TimeAgoLabels]
+interface TimeUnit {
+  unit: Intl.RelativeTimeFormatUnit
+  duration: number
+  past: LabelPair
+  future?: LabelPair
+}
 
-  if (diff >= 0) {
-    // Past
-    if (abs < 10 * SECOND) return l.now
-    if (abs < MINUTE) return l.secondsAgo(Math.floor(abs / SECOND))
-    if (abs < 2 * MINUTE) return l.minuteAgo
-    if (abs < HOUR) return l.minutesAgo(Math.floor(abs / MINUTE))
-    if (abs < 2 * HOUR) return l.hourAgo
-    if (abs < DAY) return l.hoursAgo(Math.floor(abs / HOUR))
-    if (abs < 2 * DAY) return l.dayAgo
-    if (abs < WEEK) return l.daysAgo(Math.floor(abs / DAY))
-    if (abs < 2 * WEEK) return l.weekAgo
-    if (abs < MONTH) return l.weeksAgo(Math.floor(abs / WEEK))
-    if (abs < 2 * MONTH) return l.monthAgo
-    if (abs < YEAR) return l.monthsAgo(Math.floor(abs / MONTH))
-    if (abs < 2 * YEAR) return l.yearAgo
-    return l.yearsAgo(Math.floor(abs / YEAR))
+const UNITS: TimeUnit[] = [
+  { unit: 'second', duration: SECOND, past: ['secondsAgo', 'secondsAgo'], future: ['inSeconds', 'inSeconds'] },
+  { unit: 'minute', duration: MINUTE, past: ['minuteAgo', 'minutesAgo'], future: ['inMinute', 'inMinutes'] },
+  { unit: 'hour', duration: HOUR, past: ['hourAgo', 'hoursAgo'], future: ['inHour', 'inHours'] },
+  { unit: 'day', duration: DAY, past: ['dayAgo', 'daysAgo'], future: ['inDay', 'inDays'] },
+  { unit: 'week', duration: WEEK, past: ['weekAgo', 'weeksAgo'] },
+  { unit: 'month', duration: MONTH, past: ['monthAgo', 'monthsAgo'] },
+  { unit: 'year', duration: YEAR, past: ['yearAgo', 'yearsAgo'] },
+]
+
+function relativeTime(timestamp: number, now: number) {
+  const difference = timestamp - now
+  if (difference < SECOND && difference > -10 * SECOND) {
+    return { key: 'now' as const, unit: 'second' as const, value: 0, delay: difference + 10 * SECOND }
   }
 
-  // Future
-  if (abs < MINUTE) return l.inSeconds(Math.floor(abs / SECOND))
-  if (abs < 2 * MINUTE) return l.inMinute
-  if (abs < HOUR) return l.inMinutes(Math.floor(abs / MINUTE))
-  if (abs < 2 * HOUR) return l.inHour
-  if (abs < DAY) return l.inHours(Math.floor(abs / HOUR))
-  if (abs < 2 * DAY) return l.inDay
-  return l.inDays(Math.floor(abs / DAY))
+  const future = difference > 0
+  const distance = Math.abs(difference)
+  let index = 0
+  while (index + 1 < UNITS.length) {
+    const next = UNITS[index + 1]
+    if (distance < next.duration || (future && !next.future)) break
+    index++
+  }
+  const bucket = UNITS[index]
+  const count = Math.floor(distance / bucket.duration)
+  const keys = future && bucket.future ? bucket.future : bucket.past
+  // Future values decrease just after the boundary. Past values move at the
+  // boundary, including the switch from four weeks to one 30-day month.
+  const remainder = distance % bucket.duration
+  const delay = future ? remainder + 1 : Math.min(
+    bucket.duration - remainder,
+    (UNITS[index + 1]?.duration ?? Infinity) - distance
+  )
+  return { key: keys[count === 1 ? 0 : 1], unit: bucket.unit, value: future ? count : -count, delay }
 }
 
-/**
- * Subscribe to a live-updating relative time string.
- * Recomputes every `interval` ms (default 60s for anything older than 1 minute).
- */
-export function useTimeAgo(date: Date | string | number, labels?: TimeAgoLabels, interval?: number): string {
-  const [, tick] = useState(0)
+/** Format one relative timestamp. Supply a reference time in milliseconds for deterministic output. */
+export function formatTimeAgo(date: Date | string | number, labels?: TimeAgoLabels, now = Date.now(), locale?: string): string {
+  const timestamp = new Date(date).getTime()
+  if (!Number.isFinite(timestamp) || !Number.isFinite(now)) return ''
+  const { key, unit, value } = relativeTime(timestamp, now)
+  const label = labels?.[key] ?? (locale ? undefined : DEFAULT_LABELS[key])
+  if (typeof label === 'function') return label(Math.abs(value))
+  if (label !== undefined) return label
+  return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(value, unit)
+}
+
+/** Refresh when the displayed unit changes, or at the supplied interval in milliseconds. */
+export function useTimeAgo(date: Date | string | number, labels?: TimeAgoLabels, interval?: number, locale?: string): string {
+  const timestamp = new Date(date).getTime()
+  const [now, setNow] = useState(Date.now)
 
   useEffect(() => {
-    const ts = typeof date === 'number' ? date : new Date(date).getTime()
-    const age = Math.abs(Date.now() - ts)
-    const next = interval ?? (age < MINUTE ? SECOND : age < HOUR ? MINUTE : HOUR)
-    const id = setInterval(() => tick(v => v + 1), next)
-    return () => clearInterval(id)
-  }, [date, interval])
+    if (!Number.isFinite(timestamp)) return
+    let timer: ReturnType<typeof setTimeout>
+    function refresh() {
+      const current = Date.now()
+      setNow(current)
+      const delay = interval !== undefined && Number.isFinite(interval) && interval > 0
+        ? interval
+        : relativeTime(timestamp, current).delay
+      timer = setTimeout(refresh, Math.min(2_147_483_647, Math.max(1, delay)))
+    }
+    refresh()
+    return () => clearTimeout(timer)
+  }, [timestamp, interval])
 
-  return formatTimeAgo(date, labels)
+  return formatTimeAgo(timestamp, labels, now, locale)
 }
 
-interface TimeAgoProps {
-  /** The date or timestamp to render relatively. */
+export interface TimeAgoProps {
+  /** Target date, ISO string, or Unix timestamp in milliseconds. */
   date: Date | string | number
-  /** Custom labels. Falls back to English defaults. */
+  /** Override individual past, present, or future labels. */
   labels?: TimeAgoLabels
-  /** Refresh interval in ms. Defaults to smart: 1s for <1m, 1m for <1h, 1h after. */
+  /** BCP 47 language tag for the relative label and absolute title. */
+  locale?: string
+  /** Refresh cadence in milliseconds. By default the next label change schedules the update. */
   interval?: number
-  /** Show the absolute date on hover as a `title` attribute. Default `true`. */
+  /** Include the exact local date and time in the native title. */
   showTitle?: boolean
   className?: string
   style?: CSSProperties
 }
 
-/**
- * Render a live-updating relative time. Wraps `useTimeAgo` with a `<time>` element.
- *
- * @example
- *   <TimeAgo date={post.createdAt} />
- *   <TimeAgo date={comment.date} labels={{ now: 'right now' }} />
- */
-export function TimeAgo({ date, labels, interval, showTitle = true, className, style }: TimeAgoProps) {
-  const text = useTimeAgo(date, labels, interval)
-  const iso = typeof date === 'number' ? new Date(date).toISOString() : new Date(date).toISOString()
-  const absolute = new Date(date).toLocaleString()
+export function TimeAgo({ date, labels, locale, interval, showTitle = true, className, style }: TimeAgoProps) {
+  const instant = new Date(date)
+  const text = useTimeAgo(instant, labels, interval, locale)
+  if (!Number.isFinite(instant.getTime())) return null
 
   return (
     <time
-      dateTime={iso}
-      title={showTitle ? absolute : undefined}
+      dateTime={instant.toISOString()}
+      lang={locale}
+      title={showTitle ? instant.toLocaleString(locale) : undefined}
       className={className}
       style={style}
     >

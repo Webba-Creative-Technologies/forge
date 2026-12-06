@@ -1,0 +1,69 @@
+.forge-notification-stack {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  width: min(25rem, calc(100% - 2rem));
+  pointer-events: none;
+}
+.forge-notification-stack[data-position^="top"] { top: max(1rem, env(safe-area-inset-top)); }
+.forge-notification-stack[data-position^="bottom"] { bottom: max(1rem, env(safe-area-inset-bottom)); flex-direction: column-reverse; }
+.forge-notification-stack[data-position$="left"] { left: 1rem; }
+.forge-notification-stack[data-position$="right"] { right: 1rem; }
+.forge-notification-stack[data-position$="center"] { left: 50%; transform: translateX(-50%); }
+
+.forge-notification {
+  --entry-x: 3rem;
+  --entry-y: 0px;
+  --icon-hold: calc(100% - 2rem);
+  --surface-origin: right center;
+}
+.forge-notification[data-position$="left"] { --entry-x: -3rem; --icon-hold: .5rem; --surface-origin: left center; }
+.forge-notification[data-position$="center"] { --entry-x: 0px; --icon-hold: calc(50% - .75rem); --surface-origin: center; }
+.forge-notification[data-position="top-center"] { --entry-y: -3rem; }
+.forge-notification[data-position="bottom-center"] { --entry-y: 3rem; }
+.forge-notification[data-entrance="slide"] { animation: var(--forge-motion-animation, forge-notification-slide .26s ease-out); }
+.forge-notification[data-entrance="expressive"] {
+  position: relative;
+  isolation: isolate;
+  animation: var(--forge-motion-animation, forge-notification-stage 1.05s);
+}
+.forge-notification[data-entrance="expressive"]::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  visibility: hidden;
+  pointer-events: none;
+  border-radius: inherit;
+  background: var(--bg-secondary);
+  border: inherit;
+  transform-origin: var(--surface-origin);
+  animation: var(--forge-motion-animation, forge-notification-grow 1.05s ease-in-out);
+}
+.forge-notification[data-entrance="expressive"] [data-notification-icon] {
+  position: relative;
+  animation: var(--forge-motion-animation, forge-notification-icon 1.05s ease-in-out);
+}
+.forge-notification[data-entrance="expressive"] [data-notification-body] {
+  animation: var(--forge-motion-animation, forge-alert-copy 1.05s ease-out);
+}
+@keyframes forge-notification-slide {
+  from { opacity: 0; transform: translate(var(--entry-x), var(--entry-y)); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes forge-notification-stage {
+  from, to { background-color: transparent; border-color: transparent; box-shadow: none; }
+}
+@keyframes forge-notification-grow {
+  0%, 56% { visibility: visible; opacity: 0; transform: scale(.08, .35); }
+  92%, 100% { visibility: visible; opacity: 1; transform: scale(1); }
+}
+@keyframes forge-notification-icon {
+  0% { opacity: 0; left: var(--icon-hold); transform: translate(var(--entry-x), var(--entry-y)) scale(1.85); }
+  18%, 56% { opacity: 1; left: var(--icon-hold); transform: scale(1.85); }
+  92%, 100% { left: 0; transform: none; }
+}
+.forge-notification:dir(rtl) { --icon-hold: -.5rem; }
+.forge-notification[data-position$="left"]:dir(rtl) { --icon-hold: calc(-100% + 2rem); }
+.forge-notification[data-position$="center"]:dir(rtl) { --icon-hold: calc(-50% + .75rem); }

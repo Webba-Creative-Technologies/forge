@@ -1,10 +1,8 @@
 import { Children, type CSSProperties, type ReactNode } from 'react'
 
-// ============================================
 // ORBITAL
-// ============================================
 // Places children around a central node, rotating around it on a shared
-// orbit. Pure CSS — no JS scheduling, no rAF.
+// orbit. Pure CSS; no JS scheduling, no rAF.
 //
 // How it works:
 // - Each orbiting child lives inside a 0x0 "ring" pinned at the wrapper's
@@ -106,7 +104,8 @@ export function Orbital({
           left: '50%',
           width: 0,
           height: 0,
-          animation: `forge-orbital-spin ${duration}s linear ${delay} infinite ${ringDirection}`,
+          transform: `rotate(${angle}deg)`,
+          animation: `var(--forge-motion-animation, forge-orbital-spin ${duration}s linear ${delay} infinite ${ringDirection})`,
           willChange: 'transform'
         }
 
@@ -123,7 +122,8 @@ export function Orbital({
         const counterStyle: CSSProperties | undefined = counterRotate
           ? {
               display: 'inline-block',
-              animation: `forge-orbital-spin ${duration}s linear ${delay} infinite ${counterDirection}`,
+              transform: `rotate(${-angle}deg)`,
+              animation: `var(--forge-motion-animation, forge-orbital-spin ${duration}s linear ${delay} infinite ${counterDirection})`,
               willChange: 'transform'
             }
           : undefined

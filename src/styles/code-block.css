@@ -1,0 +1,50 @@
+[data-slot="code-block"] { position:relative; box-sizing:border-box; overflow:hidden; min-width:0; width:100%; max-width:100%; color:var(--text-primary); background:var(--bg-secondary); border:1px solid var(--border-subtle); border-radius:var(--radius-md); }
+[data-slot="code-block"][data-variant="destructive"] { border-color:var(--color-error); }
+[data-slot="code-block-header"], [data-slot="code-block-footer"] { display:flex; align-items:center; min-width:0; gap:.5rem; padding:.45rem .75rem; font-size:.8125rem; }
+[data-slot="code-block-header"] { border-bottom:1px solid var(--border-subtle); }
+[data-slot="code-block-footer"] { border-top:1px solid var(--border-subtle); }
+[data-slot="code-block-title"] { display:flex; align-items:center; min-width:0; gap:.5rem; overflow-wrap:anywhere; }
+[data-slot="code-block-actions"] { display:flex; align-items:center; gap:.125rem; margin-inline-start:auto; flex:none; }
+[data-slot="code-block"] > [data-slot="code-block-actions"] { position:absolute; inset-block-start:.4rem; inset-inline-end:.5rem; z-index:1; background:var(--bg-secondary); }
+@media (hover:hover) { [data-slot="code-block"]:not(:hover):not(:focus-within) > [data-slot="code-block-actions"] { opacity:0; } }
+[data-slot="code-block-content"] { margin:0; padding:.8rem 0; overflow:auto; font: .8125rem/1.6 var(--font-mono, ui-monospace, monospace); tab-size:2; }
+[data-size="sm"] > [data-slot="code-block-content"] { font-size:.75rem; padding:.5rem 0; }
+[data-slot="code-block-content"] > code { display:block; width:max-content; min-width:100%; font:inherit; }
+[data-slot="code-block-line"] { display:flex; min-height:1lh; padding:0 .875rem; counter-increment:forge-code-line; }
+[data-slot="code-block-line-content"] { min-width:0; }
+[data-line-numbers="true"] [data-slot="code-block-line"]::before { content:counter(forge-code-line); content:counter(forge-code-line) / ""; color:var(--text-muted); flex:none; min-width:2ch; margin-right:1rem; text-align:right; user-select:none; }
+[data-wrap="true"] > code { width:100%; white-space:pre-wrap; overflow-wrap:anywhere; }
+[data-slot="code-block-line"][data-variant="highlighted"] { background:var(--bg-tertiary); }
+[data-slot="code-block-line"][data-variant="added"] { background:color-mix(in srgb,var(--color-success) 15%,transparent); }
+[data-slot="code-block-line"][data-variant="removed"] { background:color-mix(in srgb,var(--color-error) 15%,transparent); }
+.forge-code-copy-status { position:absolute; height:1px; width:1px; overflow:hidden; clip-path:inset(50%); }
+.forge-code-token { color:var(--shiki-light); color:light-dark(var(--shiki-light),var(--shiki-dark)); }
+[data-slot="code-block"] {
+  --forge-syntax-comment:light-dark(#57606a,#9ba5af);
+  --forge-syntax-string:light-dark(#0a6145,#7ee1b4);
+  --forge-syntax-keyword:light-dark(#8250df,#d2a8ff);
+  --forge-syntax-constant:light-dark(#8a4700,#ffa657);
+  --forge-syntax-number:light-dark(#0550ae,#79c0ff);
+  --forge-syntax-type:var(--forge-syntax-number);
+  --forge-syntax-class:light-dark(#953800,#ffa198);
+  --forge-syntax-function:light-dark(#6639ba,#d2a8ff);
+  --forge-syntax-selector:var(--forge-syntax-class);
+  --forge-syntax-property:var(--forge-syntax-number);
+  --forge-syntax-value:var(--forge-syntax-string);
+  --forge-syntax-tag:var(--forge-syntax-keyword);
+  --forge-syntax-attribute:var(--forge-syntax-constant);
+  --forge-syntax-variable:var(--forge-syntax-number);
+}
+
+[data-slot="code-block-title"] > svg { flex: none; }
+[data-slot="code-block-content"]:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+[data-slot="code-block-code"]:not(:has(> [data-slot="code-block-line"])) { box-sizing: border-box; padding-inline: .875rem; }
+[data-slot="inline-code"] {
+  padding: .125rem .5rem; border-radius: var(--radius-xs); background: var(--bg-tertiary);
+  color: var(--info-text); font: .875em var(--font-mono, ui-monospace, monospace); overflow-wrap: anywhere;
+}
+[data-slot="inline-code-copy"] {
+  display: inline-flex; align-items: center; gap: .25rem; padding: 0; border: 0;
+  border-radius: var(--radius-xs); background: var(--bg-tertiary); color: var(--success-text); font: inherit; cursor: pointer;
+}
+[data-slot="inline-code-copy"]:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }

@@ -1,0 +1,26 @@
+[data-slot="dialog-content"][data-forge-sheet][data-side] {
+  position: fixed; inset: auto; transform: none; z-index: calc(411 + var(--forge-modal-layer-offset, 0));
+  --forge-panel-gutter: 0px;
+  box-sizing: border-box; max-height: calc(100dvh - 2 * var(--forge-panel-gutter)); max-width: calc(100% - 2 * var(--forge-panel-gutter)); border-radius: 0; overflow: hidden;
+  padding: 1rem; gap: 1rem;
+}
+[data-slot="dialog-content"][data-forge-sheet][data-side="right"], [data-slot="dialog-content"][data-forge-sheet][data-side="left"] {
+  top: var(--forge-panel-gutter); bottom: var(--forge-panel-gutter); width: min(75vw, 24rem); height: auto;
+}
+[data-slot="dialog-content"][data-forge-sheet][data-side="right"] { right: var(--forge-panel-gutter); border-width: 0 0 0 1px; --sheet-x: 2.5rem; }
+[data-slot="dialog-content"][data-forge-sheet][data-side="left"] { left: var(--forge-panel-gutter); border-width: 0 1px 0 0; --sheet-x: -2.5rem; }
+[data-slot="dialog-content"][data-forge-sheet]:is([data-side="top"], [data-side="bottom"]) { left: 0; right: 0; margin-inline: auto; width: 100%; }
+[data-slot="dialog-content"][data-forge-sheet][data-side="top"] { top: var(--forge-panel-gutter); border-width: 0 0 1px; border-radius: 0 0 var(--radius-md) var(--radius-md); --sheet-y: -2.5rem; }
+[data-slot="dialog-content"][data-forge-sheet][data-side="bottom"] { bottom: var(--forge-panel-gutter); border-width: 1px 0 0; border-radius: var(--radius-md) var(--radius-md) 0 0; --sheet-y: 2.5rem; }
+[data-slot="dialog-content"][data-forge-sheet][data-variant="floating"] {
+  --forge-panel-gutter: .75rem; border-width: 1px; border-radius: var(--radius-md);
+}
+[data-forge-sheet] > [data-slot="dialog"] { height: 100%; min-height: 0; max-height: inherit; }
+[data-forge-sheet] [data-slot="dialog-header"] { flex: none; }
+[data-forge-sheet] [data-slot="dialog-body"] { flex: 1 1 auto; min-height: 0; overflow: auto; }
+[data-forge-sheet] [data-slot="dialog-footer"] { margin-block-start: auto; }
+[data-forge-sheet] [data-slot="dialog-footer"]:has(> :nth-child(2)) { flex-direction: row; justify-content: flex-end; align-items: center; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot="dialog-content"][data-forge-sheet] { animation: forge-sheet-enter 150ms ease-out; }
+  @keyframes forge-sheet-enter { from { opacity: 0; translate: var(--sheet-x, 0) var(--sheet-y, 0); } }
+}

@@ -4,17 +4,24 @@ Hard rules for AI code generation with Forge. Read this before writing any code.
 
 ## Rule 1: Forge first, always
 
-Before writing UI, check if Forge already has the component. The full list is in `skills/forge/components.md`. If Forge has it, import it. Do not reimplement.
+Before writing or reviewing UI, read the [required anti-pattern checklist](skills/forge/anti-patterns.md#before-writing-ui). Reuse an existing Forge primitive or registry block when it fits the task.
 
-Do not build: modals, drawers, tooltips, popovers, dropdowns, date pickers, time pickers, toasts, notifications, tables, tabs, accordions, steppers, breadcrumbs, avatars, badges, banners, toolbars, sidebars, navbars, footers, skeletons, spinners, carousels, image galleries, video players, audio players, command palettes, color pickers, sliders, tag inputs, OTP inputs, phone inputs, password inputs, mention inputs, tree views, sortable lists, calendars, timelines, charts, or cookie banners. Forge provides all of these.
+Verify exact export names, props, and variants with `npx wss3-forge api Dialog` or [api-reference.json](skills/forge/api-reference.json). Verify exact block IDs and props with `npx wss3-forge api rename-dialog` or [block-reference.json](skills/forge/block-reference.json). The installed declarations and block source cover additional details. Use `npx wss3-forge view rename-dialog --json` for file and dependency metadata.
 
-## Rule 2: Single import source
+Give every dialog or sheet a single visible dismiss control. Use standard `<Card>` for forms and content, or `<Card size="sm">` for dense summaries. Check that the fill differs from the immediate backdrop. Give controls room for their content and tables room for their columns. Use at most one primary action per independent task. Use secondary for other visible actions such as saving a draft, previewing or cancelling. Reserve ghost for contextual tools such as an overflow menu, and outline for a transparent control that needs a visible edge. Use a crisp neutral fill for selected tabs. Reserve the accent for emphasis.
 
-Always import from `'wss3-forge'`. No deep imports.
+Treat a right-side editor panel as an inspector. Put its actions in a fixed footer, with at most one action per row and the single primary action last. Give each property section a short, descriptive heading. Separate modes, presets, and properties with Forge Divider and a clear vertical gap. Give each field a clear label and consistent width. Let the preview occupy the remaining workspace. Do not scatter buttons in a page header or add redundant Preview and Controls titles above the two panes. Use Forge Select for application and editor dropdowns. Do not use a native HTML select or Forge NativeSelect there; reserve NativeSelect for a guide specifically demonstrating that component or an explicitly requested native control.
+
+Do not build: modals, drawers, tooltips, popovers, dropdowns, date pickers, time pickers, toasts, notifications, tables, tabs, accordions, steppers, breadcrumbs, avatars, badges, alerts, toolbars, sidebars, navbars, footers, skeletons, spinners, carousels, image galleries, video players, audio players, command palettes, color pickers, sliders, tag inputs, OTP inputs, phone inputs, password inputs, mention inputs, tree views, sortable lists, calendars, timelines, charts, or cookie banners. Forge provides all of these.
+
+## Rule 2: Public package entries
+
+Use `wss3-forge` by default. When the project uses an optional primitive backend for the component, use its documented [public entry](skills/forge/primitive-backends.md) and keep the interactive parts on that entry. Internal file paths are private.
 
 ```tsx
 // Correct
-import { Button, Card, useToast } from 'wss3-forge'
+import { Button, Card } from 'wss3-forge'
+import { Toaster, toast } from 'wss3-forge/sonner'
 
 // Wrong
 import { Button } from 'wss3-forge/components/Button'
@@ -22,7 +29,7 @@ import { Button } from 'wss3-forge/components/Button'
 
 ## Rule 3: ForgeProvider is required
 
-The app must be wrapped in `ForgeProvider` at the root. Without it, CSS variables are missing and every component renders unstyled. Never nest multiple providers.
+Wrap the app in `ForgeProvider` at the root and reuse that provider for ordinary screens. Use a scoped provider only for an intentional theme boundary, such as a self-contained theme preview.
 
 ```tsx
 import { ForgeProvider } from 'wss3-forge'
@@ -110,7 +117,7 @@ Use `Heading` with a semantic `level`. Use `Text` with a `size` prop. Do not sty
 
 ## Rule 10: Inputs via controlled components
 
-Use `Input`, `Textarea`, `Select`, `Checkbox`, `Switch`, `Radio`, `Slider`, `DatePicker`, `TimePicker`, `Combobox`, `FileUpload`, `OTPInput`, `PhoneInput`, `PasswordInput`, `TagInput`, `MentionInput`, `Rating`. Never write raw `<input>`, `<textarea>`, or `<select>` except inside a Forge component's implementation.
+Use `Input`, `Textarea`, `Select`, `Checkbox`, `Switch`, `Radio`, `Slider`, `DatePicker`, `TimePicker`, `Combobox`, `FileUpload`, `InputOTP`, `PhoneInput`, `PasswordInput`, `TagInput`, `MentionInput`, `Rating`. Never write raw `<input>`, `<textarea>`, or `<select>` except inside a Forge component's implementation.
 
 Input `onChange` gives the value directly, not an event:
 
@@ -124,19 +131,23 @@ Input `onChange` gives the value directly, not an event:
 
 ## Rule 11: Overlays via Forge
 
-- Dialogs: `Modal`, `ConfirmDialog`, `AlertDialog`
-- Sliding panels: `Sheet`, `BottomSheet`, `SidePanel`
-- Dropdowns: `Dropdown`, `SelectDropdown`, `ContextMenu`
+- Dialogs: `Dialog`, `AlertDialog`
+- Sliding panels: `Sheet` (including `SheetContent side="bottom"`), `Drawer`
+- Dropdowns: `DropdownMenu`, `Select`, `ContextMenu`
 - Hover content: `Popover`, `HoverCard`, `Tooltip`, `InfoTooltip`
 - Onboarding: `Tour`
-- Command palette: `CommandBar`
-- Notifications: `useToast()` for transient, `useNotification()` for persistent
+- Command palette: `Command` and `CommandDialog`
+- Notifications: `Toaster` and `toast` from the Sonner entry for transient feedback; `useNotification()` for persistent feedback
 
-Never build custom overlays. Never wrap `AppSidebar` in `Sheet`. Use `AppSidebar mode="drawer"` for mobile nav.
+Never build custom overlays. Never wrap `Sidebar` in `Sheet`. Use `Sidebar mode="drawer"` for mobile nav.
+
+Give each dialog or sheet exactly one visible dismissal control. In Dialog, keep the default header close or place `DialogClose` in `DialogFooter`. A configured Sheet accepts `dismissAction="header"` for the cross, `dismissAction="footer"` for a built-in secondary action, or `dismissAction="none"` when the caller supplies the only dismiss control. In a compound Sheet, place one `SheetClose` in the footer or use the default header close. Keep Escape and backdrop dismissal available when appropriate for the task.
+
+Keep the action footer below the scrolling body, with actions aligned to the right in left-to-right layouts.
 
 ## Rule 12: No em-dashes
 
-No em-dash (`—`) anywhere. Use a period, a comma, a colon, parentheses, or a line break. This applies to every string: UI copy, docs, commit messages, comments, and log messages.
+No em dash anywhere. Use a period, a comma, a colon, parentheses, or a line break. This applies to every string: UI copy, docs, commit messages, comments, and log messages.
 
 ## Rule 13: No emojis
 
@@ -164,7 +175,8 @@ When refactoring, remove the old code. Do not leave a `// legacy` alias next to 
 
 ## Files to read for details
 
-- Full component list with props: `skills/forge/components.md`
+- Component selection guide: `skills/forge/components.md`
+- Installed API and recipe props: `skills/forge/api-reference.json` and `skills/forge/block-reference.json`
 - CSS variables and tokens: `skills/forge/tokens.md`
 - ForgeProvider and theming: `skills/forge/theming.md`
 - Motion library: `skills/forge/motion.md`

@@ -1,23 +1,38 @@
-import { ReactNode, useEffect, useState, useRef, useLayoutEffect } from 'react'
+import { ReactNode, forwardRef, useEffect, useMemo, useState, useRef, useLayoutEffect, useId, type MouseEvent as ReactMouseEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { Dismiss20Regular, ChevronDown20Regular, Search20Regular, Navigation20Regular } from '@fluentui/react-icons'
+import { Dismiss20Regular, ChevronDown20Regular, Navigation20Regular } from '@fluentui/react-icons'
 import { useIsMobile, useResponsiveOverride } from '../hooks/useResponsive'
 import { useNavigation } from '../hooks/useNavigation'
+import { useForwardedElement } from '../hooks/useForwardedElement'
+import { ModalLayerContext, useModalLayer } from '../hooks/useModalLayer'
+import { useDialogSurface, type DialogSurfaceProps } from '../hooks/useOverlayOpen'
 import { Z_INDEX } from '../constants'
+import { Button } from './Button'
+import { DialogFooter, type DialogDismissProps } from './DialogFooter'
+import { CardSurfaceContext } from './cardSurface'
+import { panelHeaderAttributes, type PanelPresentationProps } from './panelPresentation'
+import { SidebarChromeFooter, SidebarHeaderContent, SidebarSearch, SidebarTeamSwitcher, type SidebarSearchConfig, type SidebarTeamSwitcherConfig } from './SidebarChrome'
+import type { SidebarAccountMenuProps } from './SidebarAccountMenu'
+import '../styles/sidebar.css'
 
-// ============================================
+const drawerBackdropLayer = `calc(${Z_INDEX.drawerBackdrop} + var(--forge-modal-layer-offset, 0))`
+const drawerPanelLayer = `calc(${Z_INDEX.drawer} + var(--forge-modal-layer-offset, 0))`
+
 // APP SIDEBAR (Navigation drawer like Webba CS)
-// ============================================
 export interface NavItem {
   id: string
   icon: ReactNode
   label: string
   badge?: number | string
   badgeColor?: string
+  /** Destination for a leaf item. Regular clicks use onClick or onNavigate if supplied. */
+  href?: string
   onClick?: () => void
   // Collapsible children
   children?: NavItem[]
   defaultOpen?: boolean
+  /** Overrides the sidebar's showSubmenuLine setting for this item's immediate child list. */
+  showSubmenuLine?: boolean
 }
 
 export interface NavSection {
@@ -26,68 +41,84 @@ export interface NavSection {
 }
 
 /**
- * Density preset for `AppSidebar`. `comfortable` (default) keeps the
+ * Density preset for section-based navigation. `comfortable` (default) keeps the
  * current spacing; `compact` tightens padding and gap so ~30% more
  * items fit at the same height without changing the bar width.
  */
-export type AppSidebarDensity = 'comfortable' | 'compact'
+export type SidebarDensity = 'comfortable' | 'compact'
 
 /**
- * Visual style applied on hover and on the active item for `AppSidebar`.
+ * Visual style applied on hover and on the active section item.
  * - `bg` (default): subtle background tint on hover, brand-color text on active.
  * - `border-left`: 3px left bar (brand on active, muted on hover).
  * - `dot`: small brand-tinted dot left of the icon (filled on active, ghosted on hover).
  * - `highlight`: text + icon shift to the brand colour. No bg, no bar.
  * - `none`: no hover or active visual at all (use sparingly).
  */
-export type AppSidebarHoverEffect = 'bg' | 'border-left' | 'dot' | 'highlight' | 'none'
+export type SidebarHoverEffect = 'bg' | 'border-left' | 'dot' | 'highlight' | 'none'
 
 /**
  * Shared drawer concerns: open/close state, positioning, content, header,
- * footer, base styling. Used by AppSidebar, Sheet, SidePanel, BottomSheet
+ * footer, base styling. Used by Sidebar with sections and Sheet
  * and any future drawer-shaped surface.
  */
 export interface DrawerBaseProps {
-  // Mode
+  /** Inline navigation, or a modal drawer. @default 'inline' */
   mode?: 'inline' | 'drawer'
-  open?: boolean // Only used in drawer mode
+  /** Visibility in drawer mode. @default true */
+  open?: boolean
   onClose?: () => void // Only used in drawer mode
-  position?: 'left' | 'right' // Only used in drawer mode
+  /** Screen edge for drawer mode. @default 'left' */
+  position?: 'left' | 'right'
   // Content
   logo?: ReactNode
   /** Logo rendered in place of `logo` when the sidebar is in collapsed
    *  (icon-rail) mode. Typically a square mark (32x32 to 40x40) sized to fit
-   *  the 60px collapsed rail. If omitted, no logo is shown when collapsed. */
+   *  the 64px collapsed rail. If omitted, no logo is shown when collapsed. */
   compactLogo?: ReactNode
+  /** Navigation sections and their nested items. Supply an empty array for an empty navigation. */
   sections: NavSection[]
   value?: string
   onNavigate?: (id: string) => void
   // Header
-  showHeader?: boolean // Show logo + search (default: true)
+  /** Show the logo and search header. @default true */
+  showHeader?: boolean
   headerContent?: ReactNode // Custom content rendered between logo and search
+  /** Header action shown instead of headerContent in the collapsed icon rail. */
+  compactHeaderContent?: ReactNode
+  /** Space after headerContent before search or navigation. @default none */
+  headerContentGap?: string
+  /** Show the header search trigger. @default true */
   showSearch?: boolean
+  /** @default 'Search...' */
   searchPlaceholder?: string
+  /** @default 'Ctrl+K' */
   searchShortcut?: string
   onSearchClick?: () => void
   // Footer
   footerContent?: ReactNode
   bottomItems?: NavItem[]
   // Styling
+  /** Surface for the inline sidebar. Drawer mode keeps its own opaque surface. @default 'solid' */
+  background?: 'solid' | 'transparent'
+  /** Expanded sidebar width in pixels. @default 240 */
   width?: number
   /** Custom width when in drawer mode on mobile. Overrides the default
    *  `calc(100vw - 48px)`. Accepts a number (px) or any CSS length string.
    *  Use this when 100vw - 48px is too wide for your design (e.g. a
    *  compact dashboard sidebar that should not eat the full screen). */
   drawerWidth?: number | string
-  height?: string // Custom height (default: '100dvh')
+  /** @default '100dvh' */
+  height?: string
   accentColor?: string
-  rounded?: boolean // Only used in drawer mode
-  // Force desktop mode (for previews/demos)
+  /** Round the drawer's outer edge. @default true */
+  rounded?: boolean
+  /** Keep the desktop layout at narrow widths. @default false */
   forceDesktop?: boolean
-  /** Density preset. `comfortable` (default) keeps the current spacing; `compact` tightens item padding and inter-item gap. */
-  density?: AppSidebarDensity
-  /** Hover and active indicator style for nav items. Defaults to `bg`. */
-  hoverEffect?: AppSidebarHoverEffect
+  /** Compact density reduces item padding and spacing. @default 'comfortable' */
+  density?: SidebarDensity
+  /** Hover and active indicator style for navigation items. @default 'bg' */
+  hoverEffect?: SidebarHoverEffect
 }
 
 /**
@@ -95,7 +126,10 @@ export interface DrawerBaseProps {
  * compact icon rail. Controlled via `collapsed` + `onCollapsedChange`.
  */
 export interface DrawerCollapsibleProps extends DrawerBaseProps {
-  collapsible?: boolean // Show collapse toggle button
+  /** In section-based navigation, true shows the collapse toggle and false is the default. */
+  collapsible?: boolean
+  /** Show the built-in collapse control. Set false when an adjacent control updates `collapsed`. @default true */
+  showCollapseControl?: boolean
   collapsed?: boolean // Controlled collapsed state (icon-only mode)
   onCollapsedChange?: (collapsed: boolean) => void // Callback when collapsed state changes
 }
@@ -105,20 +139,34 @@ export interface DrawerCollapsibleProps extends DrawerBaseProps {
  * clamps the width between `minWidth` and `maxWidth`.
  */
 export interface DrawerResizableProps extends DrawerBaseProps {
-  resizable?: boolean // Allow drag-resizing the sidebar width
-  minWidth?: number // Minimum width when resizing (default: 60)
-  maxWidth?: number // Maximum width when resizing (default: 480)
+  /** Allow drag-resizing the sidebar. @default false */
+  resizable?: boolean
+  /** Minimum resizable width in pixels. @default 60 */
+  minWidth?: number
+  /** Maximum resizable width in pixels. @default 480 */
+  maxWidth?: number
   onWidthChange?: (width: number) => void // Callback when width changes via resize
 }
 
 /**
- * Final union accepted by AppSidebar (and the public DrawerProps type).
+ * Configuration for Sidebar navigation with sections.
  * Collapsible and resizable concerns are optional; consumers can opt in
  * to either or both.
  */
 export type DrawerProps = DrawerBaseProps & Partial<DrawerCollapsibleProps & DrawerResizableProps>
 
-export function AppSidebar({
+export type SidebarSectionsProps = DrawerProps & {
+  /** Pinned account dropdown shared with composed sidebars. */
+  account?: SidebarAccountMenuProps
+  search?: SidebarSearchConfig
+  teamSwitcher?: SidebarTeamSwitcherConfig
+  /** Show the vertical guide beside nested rows. Indentation is preserved when hidden. @default true */
+  showSubmenuLine?: boolean
+  /** Place the navigation scrollbar against the sidebar edge while keeping its links inset. @default false */
+  navigationEdgeToEdge?: boolean
+}
+
+export const SidebarSections = forwardRef<HTMLDivElement, SidebarSectionsProps>(function SidebarSections({
   mode = 'inline',
   open = true,
   onClose,
@@ -130,18 +178,27 @@ export function AppSidebar({
   onNavigate,
   showHeader = true,
   headerContent,
+  compactHeaderContent,
+  headerContentGap,
   showSearch = true,
   searchPlaceholder = 'Search...',
   searchShortcut = 'Ctrl+K',
   onSearchClick,
   footerContent,
+  account,
+  search,
+  teamSwitcher,
+  showSubmenuLine = true,
+  navigationEdgeToEdge = false,
   bottomItems,
+  background = 'solid',
   width: initialWidth = 240,
   drawerWidth,
   height = '100dvh',
   accentColor,
   rounded = true,
   collapsible = false,
+  showCollapseControl = true,
   collapsed: controlledCollapsed,
   onCollapsedChange,
   resizable = false,
@@ -151,12 +208,13 @@ export function AppSidebar({
   forceDesktop = false,
   density = 'comfortable',
   hoverEffect = 'bg'
-}: DrawerProps) {
+}, ref) {
   const isMobile = useIsMobile()
   const navigation = useNavigation()
+  const sidebarId = useId()
   const [localMobileMenuOpen, setLocalMobileMenuOpen] = useState(false)
   const [isContainerMobile, setIsContainerMobile] = useState(false)
-  const containerRef = useRef<HTMLDivElement>(null)
+  const { element: containerRef, attach: attachContainer } = useForwardedElement(ref)
 
   // Collapsed state (uncontrolled fallback)
   const [internalCollapsed, setInternalCollapsed] = useState(false)
@@ -204,7 +262,7 @@ export function AppSidebar({
   }
 
   // Resolved width (collapsed overrides)
-  const width = isCollapsed ? 60 : currentWidth
+  const width = isCollapsed ? 64 : currentWidth
 
   // Detect container width with ResizeObserver
   useEffect(() => {
@@ -282,6 +340,16 @@ export function AppSidebar({
   // Use shared mobile menu state if navbar exists, otherwise use local state
   const mobileMenuOpen = navigation.hasNavbar ? navigation.mobileMenuOpen : localMobileMenuOpen
   const setMobileMenuOpen = navigation.hasNavbar ? navigation.setMobileMenuOpen : setLocalMobileMenuOpen
+  const isStandaloneMobile = mode === 'inline' && isResponsiveMobile && !navigation.hasNavbar
+  const mobileMenuTitleId = useId()
+  const drawerLayer = useModalLayer<HTMLElement>({
+    open: mode === 'drawer' && open,
+    onClose
+  })
+  const mobileLayer = useModalLayer<HTMLElement>({
+    open: isStandaloneMobile && mobileMenuOpen,
+    onClose: () => setMobileMenuOpen(false)
+  })
 
   // Responsive width for drawer mode. The default `calc(100vw - 48px)`
   // is appropriate for navigation-heavy apps but too wide for compact
@@ -347,32 +415,9 @@ export function AppSidebar({
 
   // Sliding indicator
   const navRef = useRef<HTMLElement>(null)
-  const buttonRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
+  const buttonRefs = useRef<Map<string, HTMLElement>>(new Map())
   const [indicatorStyle, setIndicatorStyle] = useState({ top: 0, left: 0, width: 0, height: 0, opacity: 0 })
   const [shouldAnimate, setShouldAnimate] = useState(false)
-
-  // Close on Escape (drawer mode)
-  useEffect(() => {
-    if (mode !== 'drawer') return
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && open) onClose?.()
-    }
-    document.addEventListener('keydown', handleEscape)
-    return () => document.removeEventListener('keydown', handleEscape)
-  }, [mode, open, onClose])
-
-  // Prevent body scroll (drawer mode)
-  useEffect(() => {
-    if (mode !== 'drawer') return
-    if (open) {
-      document.body.style.overflow = 'hidden'
-    } else {
-      document.body.style.overflow = ''
-    }
-    return () => {
-      document.body.style.overflow = ''
-    }
-  }, [mode, open])
 
   // Check if active item is visible (not inside a collapsed ancestor)
   const isActiveItemVisible = (): boolean => {
@@ -480,15 +525,20 @@ export function AppSidebar({
       running = false
       cancelAnimationFrame(rafId)
     }
-  }, [value, open, mode, expandedItems, sections, shouldAnimate, isCollapsed])
+  }, [value, open, mode, expandedItems, sections, shouldAnimate, isCollapsed, density, width, hoverEffect])
 
-  const handleItemClick = (item: NavItem) => {
+  const handleItemClick = (item: NavItem, event: ReactMouseEvent<HTMLElement>) => {
+    if (event.defaultPrevented) return false
+    const isLink = event.currentTarget.tagName === 'A'
+    if (isLink && (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)) return false
+
     // If item has children and no onClick, toggle expansion
     if (item.children && item.children.length > 0 && !item.onClick) {
       toggleExpanded(item.id)
-      return
+      return true
     }
 
+    if (isLink && (item.onClick || onNavigate)) event.preventDefault()
     if (item.onClick) {
       item.onClick()
     } else if (onNavigate) {
@@ -498,7 +548,35 @@ export function AppSidebar({
     if (mode === 'drawer') {
       onClose?.()
     }
+    return true
   }
+
+  const searchConfig = useMemo(() => {
+    if (search || onSearchClick || !showSearch || !showHeader) return search
+    const destinations: NavItem[] = []
+    function collect(items: NavItem[]) {
+      for (const item of items) {
+        if (('hidden' in item && item.hidden) || ('disabled' in item && item.disabled)) continue
+        if (item.onClick || (!item.children?.length && (item.href || onNavigate))) destinations.push(item)
+        if (item.children) collect(item.children)
+      }
+    }
+    sections.forEach(section => collect(section.items))
+    if (bottomItems) collect(bottomItems)
+    if (!destinations.length) return undefined
+    return {
+      items: destinations,
+      onSelect(id: string) {
+        const item = destinations.find(entry => entry.id === id)
+        if (!item) return
+        if (item.onClick) item.onClick()
+        else if (onNavigate) onNavigate(id)
+        else if (item.href) window.location.assign(item.href)
+        if (mode === 'drawer') onClose?.()
+        setMobileMenuOpen(false)
+      },
+    }
+  }, [search, onSearchClick, showSearch, showHeader, sections, bottomItems, onNavigate, mode, onClose])
 
   // Check if any child is active (for parent highlight)
   const isChildActive = (item: NavItem): boolean => {
@@ -507,7 +585,33 @@ export function AppSidebar({
   }
 
   // Resolved accent color (use CSS variable if not provided)
-  const resolvedAccentColor = accentColor || 'var(--active-color, #BF8DFF)'
+  const resolvedAccentColor = accentColor || 'var(--active-color, var(--brand-text))'
+  const compact = density === 'compact'
+  const sectionGap = isCollapsed ? 0 : compact ? '0.75rem' : '1.25rem'
+  const headingGap = compact ? '0.25rem' : '0.5rem'
+  const rowGap = isCollapsed ? 2 : compact ? '0.125rem' : '0.25rem'
+  function submenuBorder(item: NavItem) {
+    const visible = item.showSubmenuLine ?? showSubmenuLine
+    return `1px solid ${visible ? 'var(--border-color)' : 'transparent'}`
+  }
+
+  function rowColor(active: boolean, hovered: boolean, nested = false) {
+    if (active) return resolvedAccentColor
+    if (hoverEffect === 'highlight') return hovered ? resolvedAccentColor : 'var(--text-secondary)'
+    return nested && (!hovered || hoverEffect === 'none') ? 'var(--text-secondary)' : 'var(--text-primary)'
+  }
+
+  function rowBackground(active: boolean, hovered: boolean, sliding = false) {
+    if (hoverEffect === 'bg' && (active ? !sliding : hovered)) return 'var(--bg-tertiary)'
+    if (hoverEffect === 'dot' && hovered && !active) return 'var(--bg-subtle, var(--bg-tertiary))'
+    return 'transparent'
+  }
+
+  function rowIndicator(active: boolean, hovered: boolean) {
+    if ((!active && !hovered) || (hoverEffect !== 'border-left' && hoverEffect !== 'dot')) return null
+    return <span aria-hidden="true" data-slot="sidebar-row-indicator" data-effect={hoverEffect}
+      style={{ backgroundColor: active ? resolvedAccentColor : 'var(--text-muted)' }} />
+  }
 
   // Count all visible children recursively (for max-height animation)
   const countVisibleChildren = (item: NavItem): number => {
@@ -521,50 +625,38 @@ export function AppSidebar({
   const renderNavItem = (item: NavItem, depth: number = 0) => {
     const isActive = value === item.id
     const hasChildren = item.children && item.children.length > 0
+    const href = hasChildren ? undefined : item.href
+    const Trigger = href ? 'a' : 'button'
     const isExpanded = expandedItems.has(item.id)
+    const disclosure = hasChildren && !item.onClick && !isCollapsed
+    const childrenId = `${sidebarId}-items-${encodeURIComponent(item.id)}`
     const hasActiveChild = isChildActive(item)
     const isTopLevel = depth === 0
     const isHovered = hoveredId === item.id
-    const isHotNotActive = isHovered && !isActive && !hasActiveChild
     const activeOrChild = isActive || hasActiveChild
 
-    const compact = density === 'compact'
     const itemPadding = compact
       ? (isTopLevel ? '0.4375rem 0.625rem' : '0.3125rem 0.5rem')
       : (isTopLevel ? '0.75rem' : '0.5rem 0.75rem')
     const itemGap = compact ? '0.5rem' : '0.75rem'
 
-    let hoverBg: string = 'transparent'
-    let hoverShadow: string | undefined
-    let hoverTransform: string | undefined
-    switch (hoverEffect) {
-      case 'bg':
-        hoverBg = isHotNotActive ? 'var(--bg-tertiary)' : 'transparent'
-        break
-      case 'border-left':
-        hoverShadow = activeOrChild
-          ? `inset 3px 0 0 ${resolvedAccentColor}`
-          : isHotNotActive ? 'inset 3px 0 0 var(--text-muted)' : undefined
-        break
-      case 'dot':
-        hoverBg = isHotNotActive ? 'var(--bg-subtle, var(--bg-tertiary))' : 'transparent'
-        break
-      case 'highlight':
-        break
-      case 'none':
-        break
-    }
-
-    const isDefaultHover = hoverEffect === 'bg'
-
     return (
       <div key={item.id}>
-        <button
-          ref={(el) => { if (el) buttonRefs.current.set(item.id, el) }}
-          onClick={() => handleItemClick(item)}
+        <Trigger
+          href={href}
+          type={href ? undefined : 'button'}
+          ref={(el: HTMLElement | null) => {
+            if (el) buttonRefs.current.set(item.id, el)
+            else buttonRefs.current.delete(item.id)
+          }}
+          onClick={event => handleItemClick(item, event)}
           onMouseEnter={() => setHoveredId(item.id)}
           onMouseLeave={() => setHoveredId(null)}
           title={isCollapsed ? item.label : undefined}
+          aria-label={isCollapsed ? item.label : undefined}
+          aria-current={isActive ? 'page' : undefined}
+          aria-expanded={disclosure ? isExpanded : undefined}
+          aria-controls={disclosure ? childrenId : undefined}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -572,55 +664,27 @@ export function AppSidebar({
             gap: isCollapsed ? 0 : itemGap,
             width: '100%',
             boxSizing: 'border-box',
-            padding: itemPadding,
-            ...(hoverEffect === 'dot' && !isCollapsed && {
-              paddingLeft: compact ? '1.125rem' : '1.375rem'
-            }),
-            backgroundColor: isDefaultHover
-              ? (isHotNotActive ? 'var(--bg-tertiary)' : 'transparent')
-              : hoverBg,
-            ...(hoverShadow !== undefined && { boxShadow: hoverShadow }),
-            ...(hoverTransform !== undefined && { transform: hoverTransform }),
+            padding: isCollapsed ? 0 : itemPadding,
+            ...(isCollapsed && { width: 40, height: 40, marginInline: 'auto' }),
+            backgroundColor: rowBackground(isActive, isHovered, true),
             border: 'none',
             borderRadius: hoverEffect === 'border-left'
               ? 0
               : (isTopLevel ? 'var(--radius-md)' : 'var(--radius-sm)'),
-            color: hoverEffect === 'none' && !isActive
-              ? (!isTopLevel ? 'var(--text-secondary)' : 'var(--text-primary)')
-              : isActive
-                ? resolvedAccentColor
-                : hoverEffect === 'highlight' && isHovered
-                  ? resolvedAccentColor
-                  : !isTopLevel
-                    ? (isHovered ? 'var(--text-primary)' : 'var(--text-secondary)')
-                    : (isHovered ? 'var(--text-primary)' : 'var(--text-primary)'),
+            color: rowColor(isActive, isHovered, !isTopLevel),
             fontSize: isTopLevel ? '0.8125rem' : '0.8rem',
             fontWeight: isActive || hasActiveChild ? 500 : 400,
             cursor: 'pointer',
-            textAlign: 'left',
+            textAlign: 'start',
+            textDecoration: 'none',
             position: 'relative',
             zIndex: 1,
-            transition: isDefaultHover
-              ? 'color 0.15s ease, background-color 0.15s ease'
-              : 'color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease'
+            transition: 'color 0.15s ease, background-color 0.15s ease'
           }}
         >
-          {hoverEffect === 'dot' && !isCollapsed && (isHovered || activeOrChild) && (
-            <span style={{
-              position: 'absolute',
-              left: compact ? 6 : 8,
-              top: '50%',
-              transform: 'translateY(-50%)',
-              width: 6,
-              height: 6,
-              borderRadius: '50%',
-              backgroundColor: activeOrChild ? resolvedAccentColor : 'var(--text-muted)',
-              opacity: activeOrChild ? 1 : 0.6,
-              transition: 'background-color 0.15s ease, opacity 0.15s ease'
-            }} />
-          )}
+          {rowIndicator(activeOrChild, isHovered)}
           {item.icon && (
-            <span style={{
+            <span aria-hidden="true" style={{
               fontSize: isTopLevel ? (compact ? 18 : 20) : (compact ? 14 : 16),
               display: 'flex',
               flexShrink: 0
@@ -633,19 +697,11 @@ export function AppSidebar({
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
-              textAlign: 'left'
+              textAlign: 'start'
             }}>{item.label}</span>
           )}
           {!isCollapsed && item.badge !== undefined && item.badge !== 0 && (
-            <span style={{
-              backgroundColor: item.badgeColor ? item.badgeColor : isActive ? 'var(--brand-primary)' : 'var(--bg-tertiary)',
-              color: item.badgeColor ? 'white' : isActive ? 'white' : (isTopLevel ? 'var(--text-secondary)' : 'var(--text-muted)'),
-              padding: isTopLevel ? '0.125rem 0.5rem' : '0.125rem 0.375rem',
-              borderRadius: 'var(--radius-lg)',
-              fontSize: isTopLevel ? '0.75rem' : '0.7rem',
-              fontWeight: 500,
-              transition: 'background-color 0.15s ease, color 0.15s ease'
-            }}>
+            <span data-sidebar-count="" style={item.badgeColor ? {backgroundColor:item.badgeColor, color:'white'} : undefined}>
               {item.badge}
             </span>
           )}
@@ -660,17 +716,21 @@ export function AppSidebar({
               <ChevronDown20Regular />
             </span>
           )}
-        </button>
+        </Trigger>
 
         {/* Children (recursive) */}
         {hasChildren && !isCollapsed && (
-          <div style={{
+          <div id={childrenId} aria-hidden={isExpanded ? undefined : true} ref={group => { if (group) group.inert = !isExpanded }} style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: rowGap,
             overflow: 'hidden',
             maxHeight: isExpanded ? `${countVisibleChildren(item) * 44}px` : '0px',
             opacity: isExpanded ? 1 : 0,
             transition: 'max-height 0.25s ease, opacity 0.2s ease',
-            marginLeft: '0.75rem',
-            marginTop: '2px'
+            borderInlineStart: submenuBorder(item),
+            marginInlineStart: 'calc(0.75rem - 1px)',
+            marginTop: isExpanded ? rowGap : 0
           }}>
             {item.children!.map(child => renderNavItem(child, depth + 1))}
           </div>
@@ -683,17 +743,26 @@ export function AppSidebar({
   const renderMobileNavItem = (item: NavItem, depth: number = 0): ReactNode => {
     const isActive = value === item.id
     const hasChildren = item.children && item.children.length > 0
+    const href = hasChildren ? undefined : item.href
+    const Trigger = href ? 'a' : 'button'
     const isExpanded = expandedItems.has(item.id)
     const isTopLevel = depth === 0
+    const childrenId = `${sidebarId}-mobile-items-${encodeURIComponent(item.id)}`
 
     return (
       <div key={item.id}>
-        <button
-          onClick={() => {
+        <Trigger
+          href={href}
+          type={href ? undefined : 'button'}
+          onMouseEnter={() => setHoveredId(item.id)}
+          onMouseLeave={() => setHoveredId(null)}
+          aria-current={isActive ? 'page' : undefined}
+          aria-expanded={hasChildren ? isExpanded : undefined}
+          aria-controls={hasChildren && isExpanded ? childrenId : undefined}
+          onClick={event => {
             if (hasChildren) {
               toggleExpanded(item.id)
-            } else {
-              handleItemClick(item)
+            } else if (handleItemClick(item, event)) {
               setMobileMenuOpen(false)
             }
           }}
@@ -704,34 +773,30 @@ export function AppSidebar({
             width: '100%',
             boxSizing: 'border-box',
             padding: isTopLevel ? '0.75rem' : '0.5rem 0.75rem',
-            backgroundColor: isActive ? 'var(--bg-tertiary)' : 'transparent',
+            position: 'relative',
+            backgroundColor: rowBackground(isActive, hoveredId === item.id),
             border: 'none',
             borderRadius: isTopLevel ? 'var(--radius-md)' : 'var(--radius-sm)',
-            color: isActive ? resolvedAccentColor : (isTopLevel ? 'var(--text-primary)' : 'var(--text-secondary)'),
+            color: rowColor(isActive, hoveredId === item.id, !isTopLevel),
             fontSize: isTopLevel ? '0.875rem' : '0.8rem',
             fontWeight: isActive ? 500 : 400,
             cursor: 'pointer',
-            textAlign: 'left'
+            textAlign: 'start',
+            textDecoration: 'none'
           }}
         >
-          {item.icon && <span style={{ fontSize: isTopLevel ? 20 : 16, display: 'flex', flexShrink: 0 }}>{item.icon}</span>}
+          {rowIndicator(isActive || isChildActive(item), hoveredId === item.id)}
+          {item.icon && <span aria-hidden="true" style={{ fontSize: isTopLevel ? 20 : 16, display: 'flex', flexShrink: 0 }}>{item.icon}</span>}
           <span style={{
             flex: 1,
             minWidth: 0,
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
-            textAlign: 'left'
+            textAlign: 'start'
           }}>{item.label}</span>
           {item.badge !== undefined && item.badge !== 0 && (
-            <span style={{
-              backgroundColor: item.badgeColor ? item.badgeColor : isActive ? 'var(--brand-primary)' : 'var(--bg-tertiary)',
-              color: item.badgeColor ? 'white' : isActive ? 'white' : 'var(--text-secondary)',
-              padding: '0.125rem 0.5rem',
-              borderRadius: 'var(--radius-lg)',
-              fontSize: '0.75rem',
-              fontWeight: 500
-            }}>
+            <span data-sidebar-count="" style={item.badgeColor ? {backgroundColor:item.badgeColor, color:'white'} : undefined}>
               {item.badge}
             </span>
           )}
@@ -742,9 +807,9 @@ export function AppSidebar({
               color: 'var(--text-muted)'
             }} />
           )}
-        </button>
+        </Trigger>
         {hasChildren && isExpanded && (
-          <div style={{ marginLeft: '1rem', marginTop: '0.25rem' }}>
+          <div id={childrenId} style={{ display: 'grid', gap: rowGap, borderInlineStart: submenuBorder(item), marginInlineStart: 'calc(1rem - 1px)', marginTop: rowGap }}>
             {item.children!.map(child => renderMobileNavItem(child, depth + 1))}
           </div>
         )}
@@ -757,23 +822,34 @@ export function AppSidebar({
 
   const borderRadius = mode === 'drawer' && rounded
     ? position === 'right'
-      ? '16px 0 0 16px'
-      : '0 16px 16px 0'
+      ? 'var(--radius-lg) 0 0 var(--radius-lg)'
+      : '0 var(--radius-lg) var(--radius-lg) 0'
     : 0
 
-  const mobilePadding = isMobile ? '1rem 0.75rem' : '1.5rem 0.75rem'
+  const panelPadding = isMobile ? '1rem' : '1.5rem'
+  const panelGutter = isCollapsed ? '0.25rem' : '0.75rem'
 
   const sidebarContent = (
-    <aside style={{
+    <aside
+      data-sidebar-icon-rail={isCollapsed || undefined}
+      ref={mode === 'drawer' ? drawerLayer.dialogRef : undefined}
+      role={mode === 'drawer' ? 'dialog' : undefined}
+      aria-modal={mode === 'drawer' ? true : undefined}
+      aria-label={mode === 'drawer' ? 'Navigation menu' : undefined}
+      tabIndex={mode === 'drawer' ? -1 : undefined}
+      style={{
       width: responsiveWidth,
       minWidth: 0,
       maxWidth: '100vw',
       boxSizing: 'border-box',
       ...(height === '100%' ? { alignSelf: 'stretch' } : { height }),
-      backgroundColor: 'var(--bg-secondary)',
+      backgroundColor: mode === 'inline' && background === 'transparent' ? 'transparent' : 'var(--bg-secondary)',
+      ...{ '--field-surface': 'var(--bg-tertiary)' },
       display: 'flex',
       flexDirection: 'column',
-      padding: isCollapsed ? '1rem 0.5rem' : mobilePadding,
+      paddingInline: navigationEdgeToEdge ? 0 : panelGutter,
+      paddingBlockStart: navigationEdgeToEdge ? 0 : isCollapsed ? 0 : panelPadding,
+      paddingBlockEnd: navigationEdgeToEdge ? 0 : account || (footerContent != null && !isCollapsed) ? 0 : isCollapsed ? '0.375rem' : panelPadding,
       flexShrink: 0,
       overflowY: 'auto',
       overflowX: 'hidden',
@@ -783,37 +859,52 @@ export function AppSidebar({
         top: 0,
         bottom: 0,
         [position]: 0,
-        zIndex: Z_INDEX.drawer,
+        zIndex: drawerPanelLayer,
         borderRadius,
         boxShadow: position === 'right'
           ? '-8px 0 32px rgba(0, 0, 0, 0.4)'
           : '8px 0 32px rgba(0, 0, 0, 0.4)',
-        animation: `slideIn${position === 'right' ? 'Right' : 'Left'} 0.25s ease-out`
+        animation: `var(--forge-motion-animation, slideIn${position === 'right' ? 'Right' : 'Left'} 0.25s ease-out)`
       } : {
         position: 'relative'
       })
     }}>
+      {mode === 'drawer' && onClose && (
+        <Button size="icon" variant="ghost"
+          type="button"
+          icon={<Dismiss20Regular />}
+          aria-label="Close navigation menu"
+          onClick={drawerLayer.dismiss}
+          style={{ alignSelf: 'flex-end', flexShrink: 0 }}
+        />
+      )}
       {/* Logo + Collapse Toggle */}
-      {showHeader && (logo || compactLogo || collapsible) && (
-        <div style={{
+      {showHeader && (teamSwitcher || logo || compactLogo || collapsible) && (
+        <div data-slot="sidebar-sections-header" style={{
           display: 'flex',
           flexDirection: isCollapsed ? 'column' : 'row',
+          flexShrink: 0,
           alignItems: 'center',
-          justifyContent: isCollapsed ? 'center' : 'space-between',
-          gap: isCollapsed ? '0.75rem' : 0,
-          marginBottom: isCollapsed ? '1rem' : '2rem',
-          marginTop: '0.5rem',
-          marginLeft: isCollapsed ? 0 : 15,
+          justifyContent: isCollapsed ? 'center' : 'flex-start',
+          gap: isCollapsed ? 0 : '0.5rem',
+          marginBottom: isCollapsed ? 2 : '1.75rem',
+          marginInlineStart: isCollapsed || teamSwitcher ? 0 : 15,
           color: 'var(--text-primary)'
         }}>
-          {(isCollapsed ? compactLogo : logo) || null}
-          {collapsible && (
+          {teamSwitcher && <SidebarTeamSwitcher config={teamSwitcher} compact={isCollapsed} />}
+          {!teamSwitcher && (isCollapsed ? compactLogo : logo) && <div style={{ display: 'flex', alignItems: 'center', minWidth: 0, maxWidth: '100%' }}>{isCollapsed ? compactLogo : logo}</div>}
+          {collapsible && showCollapseControl && (
             <button
+              type="button"
               onClick={toggleCollapsed}
               title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-expanded={!isCollapsed}
+              aria-controls={`${sidebarId}-navigation`}
               style={{
-                width: 28,
-                height: 28,
+                marginInlineStart: isCollapsed ? undefined : 'auto',
+                width: isCollapsed ? 40 : 28,
+                height: isCollapsed ? 40 : 28,
                 borderRadius: 'var(--radius-sm)',
                 backgroundColor: 'transparent',
                 border: 'none',
@@ -827,6 +918,8 @@ export function AppSidebar({
               }}
             >
               <ChevronDown20Regular style={{
+                width: isCollapsed ? 20 : undefined,
+                height: isCollapsed ? 20 : undefined,
                 transform: isCollapsed ? 'rotate(-90deg)' : 'rotate(90deg)',
                 transition: 'transform 0.2s ease'
               }} />
@@ -836,49 +929,25 @@ export function AppSidebar({
       )}
 
       {/* Header Content */}
-      {headerContent && !isCollapsed && (
-        <div style={{ marginBottom: '1rem' }}>
-          {headerContent}
+      <SidebarHeaderContent compact={isCollapsed} compactChildren={compactHeaderContent} gapAfter={headerContentGap}>{headerContent}</SidebarHeaderContent>
+
+      {/* Search button */}
+      {showHeader && showSearch && (searchConfig || onSearchClick) && (
+        <div style={{ marginBottom: isCollapsed ? 0 : '1.5rem', flexShrink: 0, alignSelf: isCollapsed ? 'center' : 'stretch' }}>
+          <SidebarSearch config={searchConfig} compact={isCollapsed} placeholder={searchPlaceholder} shortcut={searchShortcut} onSearchClick={onSearchClick} />
         </div>
       )}
 
-      {/* Search button */}
-      {showHeader && showSearch && !isCollapsed && (
-        <button
-          onClick={onSearchClick}
-          className="btn-secondary"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.75rem',
-            width: '100%',
-            padding: '0.625rem 0.75rem',
-            backgroundColor: 'var(--bg-tertiary)',
-            border: '1px solid var(--border-color)',
-            borderRadius: 'var(--radius-md)',
-            color: 'var(--text-muted)',
-            fontSize: '0.8125rem',
-            marginBottom: '1.5rem',
-            cursor: 'pointer'
-          }}
-        >
-          <Search20Regular style={{ fontSize: 16 }} />
-          <span style={{ flex: 1, textAlign: 'left' }}>{searchPlaceholder}</span>
-          {searchShortcut && (
-            <kbd style={{
-              backgroundColor: 'var(--bg-secondary)',
-              padding: '0.125rem 0.375rem',
-              borderRadius: 'var(--radius-xs)',
-              fontSize: '0.7rem'
-            }}>
-              {searchShortcut}
-            </kbd>
-          )}
-        </button>
-      )}
-
       {/* Navigation */}
-      <nav ref={navRef} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', position: 'relative', flex: 1 }}>
+      <nav id={`${sidebarId}-navigation`} aria-label="Sidebar" ref={navRef} style={{
+        display: 'flex', flexDirection: 'column', gap: sectionGap, position: 'relative',
+        flex: '1 1 0%', minHeight: 0, overflowY: 'auto', overflowX: 'hidden',
+        ...(navigationEdgeToEdge ? {
+          padding: 'var(--spacing-xs) var(--spacing-sm) var(--spacing-lg)',
+          scrollbarWidth: 'thin' as const,
+          scrollbarColor: 'var(--border-color) transparent'
+        } : {}),
+      }}>
         {hoverEffect === 'bg' && indicatorStyle.width > 0 && (
           <div
             style={{
@@ -898,7 +967,7 @@ export function AppSidebar({
         )}
 
         {sections.map((section, sectionIndex) => (
-          <div key={sectionIndex}>
+          <div key={sectionIndex} style={{ flexShrink: 0 }}>
             {section.title && !isCollapsed && (
               <div style={{
                 fontSize: '0.7rem',
@@ -906,20 +975,16 @@ export function AppSidebar({
                 color: 'var(--text-muted)',
                 textTransform: 'uppercase',
                 letterSpacing: '0.05em',
-                marginBottom: '0.5rem',
-                paddingLeft: '0.75rem'
+                marginBottom: headingGap,
+                paddingInlineStart: '0.75rem'
               }}>
                 {section.title}
               </div>
             )}
-            {isCollapsed && section.title && (
-              <div style={{
-                height: 1,
-                backgroundColor: 'var(--border-subtle)',
-                margin: '0.5rem 0.75rem'
-              }} />
+            {isCollapsed && sectionIndex > 0 && (
+              <div aria-hidden="true" data-slot="sidebar-rail-separator" />
             )}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: rowGap }}>
               {section.items.map(item => renderNavItem(item, 0))}
             </div>
           </div>
@@ -928,58 +993,83 @@ export function AppSidebar({
 
       {/* Bottom items */}
       {bottomItems && bottomItems.length > 0 && (
-        <div style={{ marginBottom: '1rem' }}>
+        <div style={{ marginBottom: isCollapsed ? 0 : '1rem', display: 'grid', gap: rowGap, flexShrink: 0 }}>
           {bottomItems.map(item => {
             const isActive = value === item.id
+            const href = item.children?.length ? undefined : item.href
+            const Trigger = href ? 'a' : 'button'
 
             return (
-              <button
+              <Trigger
                 key={item.id}
-                onClick={() => handleItemClick(item)}
+                href={href}
+                type={href ? undefined : 'button'}
+                onClick={event => handleItemClick(item, event)}
                 onMouseEnter={() => setHoveredId(`bottom-${item.id}`)}
                 onMouseLeave={() => setHoveredId(null)}
                 title={isCollapsed ? item.label : undefined}
+                aria-label={isCollapsed ? item.label : undefined}
+                aria-current={isActive ? 'page' : undefined}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: isCollapsed ? 'center' : undefined,
-                  gap: isCollapsed ? 0 : '0.75rem',
+                  gap: isCollapsed ? 0 : compact ? '0.5rem' : '0.75rem',
                   width: '100%',
-                  padding: '0.75rem',
-                  backgroundColor: isActive ? 'var(--bg-active, var(--bg-tertiary))' : (hoveredId === `bottom-${item.id}` ? 'var(--bg-tertiary)' : 'transparent'),
+                  padding: isCollapsed ? 0 : compact ? '0.4375rem 0.625rem' : '0.75rem',
+                  ...(isCollapsed && { width: 40, height: 40, marginInline: 'auto' }),
+                  position: 'relative',
+                  boxSizing: 'border-box',
+                  backgroundColor: rowBackground(isActive, hoveredId === `bottom-${item.id}`),
                   border: 'none',
                   borderRadius: 'var(--radius-md)',
-                  color: isActive ? resolvedAccentColor : 'var(--text-primary)',
+                  color: rowColor(isActive, hoveredId === `bottom-${item.id}`),
                   fontSize: '0.8125rem',
                   fontWeight: isActive ? 500 : 400,
                   cursor: 'pointer',
-                  textAlign: 'left',
+                  textAlign: 'start',
+                  textDecoration: 'none',
                   transition: 'all 0.15s ease'
                 }}
               >
-                <span style={{ fontSize: 20, display: 'flex' }}>{item.icon}</span>
+                {rowIndicator(isActive, hoveredId === `bottom-${item.id}`)}
+                {item.icon && <span aria-hidden="true" style={{ fontSize: 20, display: 'flex' }}>{item.icon}</span>}
                 {!isCollapsed && <span>{item.label}</span>}
-              </button>
+              </Trigger>
             )
           })}
         </div>
       )}
 
       {/* Footer */}
-      {footerContent && !isCollapsed && (
-        <div style={{
-          borderTop: '1px solid var(--border-color)',
-          paddingTop: '1rem',
-          fontSize: '0.75rem',
-          color: 'var(--text-muted)'
-        }}>
-          {footerContent}
+      {(account || (footerContent != null && !isCollapsed)) && (
+        <div style={{ flexShrink: 0, marginInline: `calc(-1 * ${panelGutter})` }}>
+          <SidebarChromeFooter account={account} compact={isCollapsed}>{footerContent}</SidebarChromeFooter>
         </div>
       )}
 
       {/* Resize handle */}
       {resizable && !isCollapsed && mode !== 'drawer' && (
         <div
+          role="separator"
+          aria-label="Resize sidebar"
+          aria-orientation="vertical"
+          aria-controls={`${sidebarId}-navigation`}
+          aria-valuemin={minWidth}
+          aria-valuemax={maxWidth}
+          aria-valuenow={Math.min(maxWidth, Math.max(minWidth, width))}
+          tabIndex={0}
+          onKeyDown={event => {
+            const widths: Record<string, number> = {
+              ArrowLeft: width - 10, ArrowRight: width + 10, Home: minWidth, End: maxWidth
+            }
+            const nextWidth = widths[event.key]
+            if (nextWidth === undefined) return
+            event.preventDefault()
+            const boundedWidth = Math.min(maxWidth, Math.max(minWidth, nextWidth))
+            setCurrentWidth(boundedWidth)
+            onWidthChange?.(boundedWidth)
+          }}
           onMouseDown={startResize}
           style={{
             position: 'absolute',
@@ -1008,34 +1098,37 @@ export function AppSidebar({
   // Drawer mode: wrap with overlay
   if (mode === 'drawer') {
     return (
-      <div ref={containerRef}>
-        {/* Overlay */}
-        <div
-          onClick={onClose}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(0, 0, 0, 0.5)',
-            zIndex: Z_INDEX.drawerBackdrop,
-            animation: 'fadeIn 0.2s ease-out'
-          }}
-        />
-        {sidebarContent}
-      </div>
+      <ModalLayerContext.Provider value={drawerLayer.id}>
+        <div ref={attachContainer}>
+          <div ref={drawerLayer.boundaryRef} style={{ display: 'contents' }}>
+            <div
+              onClick={onClose ? drawerLayer.dismiss : undefined}
+              style={{
+                position: 'fixed',
+                inset: 0,
+                backgroundColor: 'rgba(0, 0, 0, 0.5)',
+                zIndex: drawerBackdropLayer,
+                animation: 'var(--forge-motion-animation, fadeIn 0.2s ease-out)'
+              }}
+            />
+            {sidebarContent}
+          </div>
+        </div>
+      </ModalLayerContext.Provider>
     )
   }
 
   // Inline mode with responsive mobile detection
   // Mobile mode with existing navbar: don't render sidebar, navbar handles menu
   if (isResponsiveMobile && navigation.hasNavbar && mode === 'inline') {
-    return <div ref={containerRef} style={{ display: 'none' }} />
+    return <div ref={attachContainer} style={{ display: 'none' }} />
   }
 
   // Mobile mode without navbar: render mobile navbar + drawer
-  if (isResponsiveMobile && !navigation.hasNavbar && mode === 'inline') {
+  if (isStandaloneMobile) {
     return (
       <div
-        ref={containerRef}
+        ref={attachContainer}
         style={{ width: '100%' }}
       >
         {/* Mobile navbar with logo and burger */}
@@ -1061,6 +1154,10 @@ export function AppSidebar({
 
           {/* Menu button on the right */}
           <button
+            type="button"
+            aria-label="Open navigation menu"
+            aria-haspopup="dialog"
+            aria-expanded={mobileMenuOpen}
             onClick={() => setMobileMenuOpen(true)}
             className="interactive-icon"
             style={{
@@ -1083,20 +1180,27 @@ export function AppSidebar({
 
         {/* Drawer menu */}
         {mobileMenuOpen && (
-          <>
+          <ModalLayerContext.Provider value={mobileLayer.id}>
+          <div ref={mobileLayer.boundaryRef} style={{ display: 'contents' }}>
             {/* Overlay */}
             <div
-              onClick={() => setMobileMenuOpen(false)}
+              onClick={mobileLayer.dismiss}
               style={{
                 position: 'fixed',
                 inset: 0,
                 backgroundColor: 'rgba(0, 0, 0, 0.5)',
-                zIndex: Z_INDEX.drawerBackdrop,
-                animation: 'fadeIn 0.2s ease-out'
+                zIndex: drawerBackdropLayer,
+                animation: 'var(--forge-motion-animation, fadeIn 0.2s ease-out)'
               }}
             />
             {/* Drawer panel */}
-            <div style={{
+            <section
+              ref={mobileLayer.dialogRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby={mobileMenuTitleId}
+              tabIndex={-1}
+              style={{
               position: 'fixed',
               top: 0,
               right: 0,
@@ -1104,11 +1208,11 @@ export function AppSidebar({
               width: 280,
               maxWidth: '80vw',
               backgroundColor: 'var(--bg-secondary)',
-              zIndex: Z_INDEX.drawer,
+              zIndex: drawerPanelLayer,
               display: 'flex',
               flexDirection: 'column',
-              animation: 'slideInRight 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
-              borderRadius: '16px 0 0 16px'
+              animation: 'var(--forge-motion-animation, slideInRight 0.25s cubic-bezier(0.4, 0, 0.2, 1))',
+              borderRadius: 'var(--radius-lg) 0 0 var(--radius-lg)'
             }}>
               {/* Header */}
               <div style={{
@@ -1118,7 +1222,7 @@ export function AppSidebar({
                 padding: '1rem 1.25rem',
                 borderBottom: '1px solid var(--border-subtle)'
               }}>
-                <span style={{
+                <span id={mobileMenuTitleId} style={{
                   fontSize: '1rem',
                   fontWeight: 600,
                   color: 'var(--text-primary)'
@@ -1126,7 +1230,9 @@ export function AppSidebar({
                   Menu
                 </span>
                 <button
-                  onClick={() => setMobileMenuOpen(false)}
+                  type="button"
+                  aria-label="Close navigation menu"
+                  onClick={mobileLayer.dismiss}
                   style={{
                     width: 36,
                     height: 36,
@@ -1144,35 +1250,18 @@ export function AppSidebar({
                 </button>
               </div>
 
-              {/* Search */}
-              {showSearch && (
+              {showHeader && teamSwitcher && <div style={{ padding: '0.75rem' }}><SidebarTeamSwitcher config={teamSwitcher} compact={false} /></div>}
+              <SidebarHeaderContent gapAfter={headerContentGap}>{headerContent}</SidebarHeaderContent>
+              {showHeader && showSearch && (searchConfig || onSearchClick) && (
                 <div style={{ padding: '0.75rem 1rem' }}>
-                  <button
-                    onClick={onSearchClick}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.75rem',
-                      width: '100%',
-                      padding: '0.625rem 0.75rem',
-                      backgroundColor: 'var(--bg-tertiary)',
-                      border: '1px solid var(--border-color)',
-                      borderRadius: 'var(--radius-md)',
-                      color: 'var(--text-muted)',
-                      fontSize: '0.8125rem',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    <Search20Regular style={{ fontSize: 16 }} />
-                    <span style={{ flex: 1, textAlign: 'left' }}>{searchPlaceholder}</span>
-                  </button>
+                  <SidebarSearch config={searchConfig} placeholder={searchPlaceholder} shortcut={searchShortcut} onSearchClick={onSearchClick} />
                 </div>
               )}
 
               {/* Items */}
               <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: '0.75rem' }}>
                 {sections.map((section, sectionIndex) => (
-                  <div key={sectionIndex} style={{ marginBottom: '1rem' }}>
+                  <div key={sectionIndex} style={{ marginBlockEnd: sectionIndex < sections.length - 1 ? sectionGap : undefined }}>
                     {section.title && (
                       <div style={{
                         fontSize: '0.7rem',
@@ -1180,18 +1269,20 @@ export function AppSidebar({
                         color: 'var(--text-muted)',
                         textTransform: 'uppercase',
                         letterSpacing: '0.05em',
-                        marginBottom: '0.5rem',
-                        paddingLeft: '0.75rem'
+                        marginBottom: headingGap,
+                        paddingInlineStart: '0.75rem'
                       }}>
                         {section.title}
                       </div>
                     )}
-                    {section.items.map(item => renderMobileNavItem(item, 0))}
+                    <div style={{ display: 'grid', gap: rowGap }}>{section.items.map(item => renderMobileNavItem(item, 0))}</div>
                   </div>
                 ))}
               </div>
-            </div>
-          </>
+              <SidebarChromeFooter account={account} compact={false}>{footerContent}</SidebarChromeFooter>
+            </section>
+          </div>
+          </ModalLayerContext.Provider>
         )}
       </div>
     )
@@ -1199,15 +1290,13 @@ export function AppSidebar({
 
   // Inline mode (desktop): return the sidebar with ref wrapper
   return (
-    <div ref={containerRef} style={{ display: 'contents' }}>
+    <div ref={attachContainer} style={{ display: 'contents' }}>
       {sidebarContent}
     </div>
   )
-}
+})
 
-// ============================================
 // SHEET (Slide-in panel from side)
-// ============================================
 type SheetSize = 'sm' | 'md' | 'lg' | 'xl' | 'full'
 
 const SHEET_SIZES: Record<SheetSize, number | string> = {
@@ -1218,13 +1307,12 @@ const SHEET_SIZES: Record<SheetSize, number | string> = {
   full: '100vw'
 }
 
-interface SheetProps {
-  open: boolean
-  onClose: () => void
+export interface SheetProps extends DialogSurfaceProps, DialogDismissProps, PanelPresentationProps {
   // Appearance
+  /** Edge for a configured sheet. @default 'right' */
   position?: 'left' | 'right'
+  /** Width preset when width is omitted. @default 'md' */
   size?: SheetSize
-  width?: number | string // Override size
   // Header
   title?: string
   subtitle?: string
@@ -1235,18 +1323,23 @@ interface SheetProps {
   // Footer
   footer?: ReactNode
   // Options
+  /** Show the backdrop. @default true */
   showOverlay?: boolean
+  /** Dismiss when the backdrop is pressed. @default true */
   closeOnOverlayClick?: boolean
+  /** Dismiss with Escape. @default true */
   closeOnEscape?: boolean
+  /** Show the built-in close control when dismissAction is omitted. @default true */
   showCloseButton?: boolean
 }
 
-export function Sheet({
-  open,
-  onClose,
+export const Sheet = forwardRef<HTMLDivElement, SheetProps>(function Sheet({
   position = 'right',
   size = 'md',
   width,
+  variant = 'docked',
+  closePosition,
+  titlePosition,
   title,
   subtitle,
   icon,
@@ -1256,14 +1349,21 @@ export function Sheet({
   showOverlay = true,
   closeOnOverlayClick = true,
   closeOnEscape = true,
-  showCloseButton = true
-}: SheetProps) {
+  showCloseButton = true,
+  dismissAction = showCloseButton ? 'header' : 'none',
+  dismissLabel,
+  ...surface
+}, ref) {
+  const { open, close, initialFocusRef, panel } = useDialogSurface(surface)
   const isMobile = useIsMobile()
   const responsiveOverride = useResponsiveOverride()
   const isInPreview = responsiveOverride !== null
   const [isVisible, setIsVisible] = useState(false)
   const [isClosing, setIsClosing] = useState(false)
   const [hasEntered, setHasEntered] = useState(false)
+  const titleId = useId()
+  const subtitleId = useId()
+  const closeTimer = useRef<number | null>(null)
 
   // Handle open/close with animations
   useEffect(() => {
@@ -1272,11 +1372,20 @@ export function Sheet({
       setIsClosing(false)
       setHasEntered(false)
       // Trigger slide-in after mount
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
+      let enterFrame = 0
+      const mountFrame = requestAnimationFrame(() => {
+        enterFrame = requestAnimationFrame(() => {
           setHasEntered(true)
         })
       })
+      return () => {
+        cancelAnimationFrame(mountFrame)
+        cancelAnimationFrame(enterFrame)
+        if (closeTimer.current !== null) {
+          window.clearTimeout(closeTimer.current)
+          closeTimer.current = null
+        }
+      }
     } else if (isVisible) {
       setIsClosing(true)
       setHasEntered(false)
@@ -1290,56 +1399,53 @@ export function Sheet({
 
   // Close handler with animation
   const handleClose = () => {
+    if (!open || isClosing || closeTimer.current !== null) return
+    if (surface.onOpenChange) {
+      close()
+      return
+    }
     setIsClosing(true)
-    setTimeout(() => {
-      onClose()
+    closeTimer.current = window.setTimeout(() => {
+      closeTimer.current = null
+      close()
     }, 300)
   }
 
-  // Close on Escape
-  useEffect(() => {
-    if (!closeOnEscape) return
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && open && !isClosing) handleClose()
-    }
-    document.addEventListener('keydown', handleEscape)
-    return () => document.removeEventListener('keydown', handleEscape)
-  }, [open, closeOnEscape, isClosing])
-
-  // Prevent body scroll (skipped in preview mode — we don't want to lock
-  // the docs page when a sheet opens inside a scoped block preview)
-  useEffect(() => {
-    if (isInPreview) return
-    if (isVisible) {
-      document.body.style.overflow = 'hidden'
-    } else {
-      document.body.style.overflow = ''
-    }
-    return () => {
-      document.body.style.overflow = ''
-    }
-  }, [isVisible, isInPreview])
+  const sheetLayer = useModalLayer<HTMLDivElement>({
+    open: isVisible && !isInPreview,
+    onClose: handleClose,
+    closeOnEscape: open && !isClosing && closeOnEscape,
+    initialFocus: initialFocusRef
+  }, ref)
+  const dismissSheet = isInPreview ? handleClose : sheetLayer.dismiss
 
   if (!isVisible) return null
 
   const fullUnit = isInPreview ? '100%' : '100vw'
-  const sheetWidth = isMobile ? `calc(${fullUnit} - 24px)` : (width ?? SHEET_SIZES[size])
-  const isFullWidth = size === 'full' || sheetWidth === fullUnit
-  const borderRadius = isFullWidth ? 0 : position === 'right' ? '16px 0 0 16px' : '0 16px 16px 0'
-  const headerPadding = isMobile ? '1.25rem 1.25rem 0.75rem' : '1.5rem 1.75rem 1rem'
-  const contentPadding = isMobile ? '0.5rem 1.25rem 1.25rem' : '0.5rem 1.75rem 1.5rem'
-  const footerPadding = isMobile ? '1rem 1.25rem' : '1.25rem 1.75rem'
+  const headerLayout = closePosition || titlePosition
+  const floating = variant === 'floating'
+  const gutter = floating ? '.75rem' : '0px'
+  const sheetWidth = width ?? (size === 'full' ? fullUnit : isMobile ? `calc(${fullUnit} - 24px)` : SHEET_SIZES[size])
+  const isFullWidth = !floating && (sheetWidth === '100%' || sheetWidth === '100vw')
+  const borderRadius = floating ? 'var(--radius-md)' : isFullWidth ? 0 : position === 'right' ? 'var(--radius-lg) 0 0 var(--radius-lg)' : '0 var(--radius-lg) var(--radius-lg) 0'
+  const gutterX = isMobile ? '1.25rem' : '1.75rem'
+  const bodyInset = headerLayout ? 'var(--panel-content-inset)' : gutterX
+  const titleInset = headerLayout ? 'var(--panel-title-inset)' : gutterX
+  const closeInset = headerLayout ? 'var(--panel-header-right)' : gutterX
+  const headerPadding = `${isMobile ? '1.25rem' : '1.5rem'} ${closeInset} ${isMobile ? '0.75rem' : '1rem'} ${titleInset}`
+  const contentPadding = `0.5rem ${bodyInset} ${isMobile ? '1.25rem' : '1.5rem'}`
+  const footerPadding = `${isMobile ? '1rem' : '1.25rem'} ${bodyInset}`
 
   const sheetContent = (
-    <>
+    <div ref={sheetLayer.boundaryRef} style={{ display: 'contents' }}>
       {showOverlay && (
         <div
-          onClick={closeOnOverlayClick ? handleClose : undefined}
+          onClick={closeOnOverlayClick ? dismissSheet : undefined}
           style={{
             position: 'fixed',
             inset: 0,
             backgroundColor: 'rgba(0, 0, 0, 0.6)',
-            zIndex: Z_INDEX.drawerBackdrop,
+            zIndex: drawerBackdropLayer,
             cursor: closeOnOverlayClick ? 'pointer' : 'default',
             opacity: hasEntered && !isClosing ? 1 : 0,
             transition: 'opacity 0.3s ease'
@@ -1348,86 +1454,116 @@ export function Sheet({
       )}
 
       <div
+        {...panel}
+        ref={sheetLayer.attachDialog}
         role="dialog"
+        data-variant={variant}
+        {...panelHeaderAttributes(closePosition, titlePosition)}
         aria-modal="true"
-        aria-label={title || 'Sheet'}
+        aria-label={panel['aria-label'] ?? (title ? undefined : 'Sheet')}
+        aria-labelledby={panel['aria-labelledby'] ?? (title && !panel['aria-label'] ? titleId : undefined)}
+        aria-describedby={panel['aria-describedby'] ?? (subtitle ? subtitleId : undefined)}
+        tabIndex={-1}
+        onKeyDown={isInPreview && closeOnEscape ? event => {
+          if (event.key === 'Escape' && !event.defaultPrevented) {
+            event.stopPropagation()
+            handleClose()
+          }
+        } : undefined}
         style={{
           position: 'fixed',
-          top: 0,
-          bottom: 0,
-          [position]: 0,
+          top: gutter,
+          bottom: gutter,
+          [position]: gutter,
           width: sheetWidth,
-          maxWidth: fullUnit,
+          maxWidth: floating ? `calc(${fullUnit} - 2 * ${gutter})` : fullUnit,
+          boxSizing: 'border-box',
+          border: floating ? '1px solid var(--border-color)' : undefined,
           backgroundColor: 'var(--bg-secondary)',
+          ...{ '--field-surface': 'var(--bg-tertiary)' },
           borderRadius,
           boxShadow: isFullWidth ? 'none' : position === 'right'
             ? '-12px 0 40px rgba(0, 0, 0, 0.5)'
             : '12px 0 40px rgba(0, 0, 0, 0.5)',
-          zIndex: Z_INDEX.drawer,
+          zIndex: drawerPanelLayer,
           display: 'flex',
           flexDirection: 'column',
           transform: hasEntered && !isClosing
             ? 'translateX(0)'
-            : `translateX(${position === 'right' ? '100%' : '-100%'})`,
-          transition: 'transform 0.35s cubic-bezier(0.4, 0, 0.2, 1)'
+            : `translateX(${position === 'right' ? `calc(100% + ${gutter})` : `calc(-100% - ${gutter})`})`,
+          transition: 'transform 0.35s cubic-bezier(0.4, 0, 0.2, 1)',
+          ...panel.style
         }}
       >
         {/* Header */}
-        {(title || showCloseButton || headerAction) && (
-          <div
+        {(title || subtitle || dismissAction === 'header' || headerAction) && (
+          <div data-panel-configured-header=""
             style={{
               display: 'flex',
               alignItems: 'center',
+              flexWrap: headerLayout ? 'wrap' : undefined,
               gap: '0.875rem',
               padding: headerPadding
             }}
           >
-            {/* Icon */}
-            {icon && (
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--text-primary)',
-                flexShrink: 0,
-                fontSize: 28
-              }}>
-                {icon}
-              </div>
-            )}
-
-            {/* Title & Subtitle */}
-            <div style={{ flex: 1, minWidth: 0 }}>
-              {title && (
-                <h2 style={{
-                  fontSize: '1.125rem',
-                  fontWeight: 600,
-                  margin: 0,
+            <div style={{
+              display: headerLayout ? 'flex' : 'contents',
+              alignItems: 'center',
+              justifyContent: 'left',
+              flexBasis: '100%',
+              minWidth: 0,
+              gap: '0.875rem'
+            }}>
+              {/* Icon */}
+              {icon && (
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
                   color: 'var(--text-primary)',
-                  lineHeight: 1.3
+                  flexShrink: 0,
+                  fontSize: 28
                 }}>
-                  {title}
-                </h2>
+                  {icon}
+                </div>
               )}
-              {subtitle && (
-                <p style={{
-                  fontSize: '0.8125rem',
-                  color: 'var(--text-muted)',
-                  margin: '0.125rem 0 0',
-                  lineHeight: 1.4
-                }}>
-                  {subtitle}
-                </p>
-              )}
+
+              {/* Title & Subtitle */}
+              <div style={{ flex: headerLayout ? undefined : 1, minWidth: 0 }}>
+                {title && (
+                  <h2 id={titleId} style={{
+                    fontSize: '1.125rem',
+                    fontWeight: 600,
+                    margin: 0,
+                    color: 'var(--text-primary)',
+                    lineHeight: 1.3
+                  }}>
+                    {title}
+                  </h2>
+                )}
+                {subtitle && (
+                  <p id={subtitleId} style={{
+                    fontSize: '0.8125rem',
+                    color: 'var(--text-muted)',
+                    margin: '0.125rem 0 0',
+                    lineHeight: 1.4
+                  }}>
+                    {subtitle}
+                  </p>
+                )}
+              </div>
             </div>
 
             {/* Header Action */}
             {headerAction}
 
             {/* Close Button */}
-            {showCloseButton && (
+            {dismissAction === 'header' && (
               <button
-                onClick={handleClose}
+                type="button"
+                aria-label="Close sheet"
+                data-panel-configured-close=""
+                onClick={dismissSheet}
                 className="interactive-icon"
                 style={{
                   width: 36,
@@ -1458,124 +1594,23 @@ export function Sheet({
             padding: contentPadding
           }}
         >
-          {children}
+          <CardSurfaceContext.Provider value="secondary">{children}</CardSurfaceContext.Provider>
         </div>
 
         {/* Footer */}
-        {footer && (
-          <div
-            style={{
-              padding: footerPadding,
-              display: 'flex',
-              gap: '0.75rem',
-              justifyContent: 'flex-end',
-              flexWrap: 'wrap'
-            }}
-          >
+        {(footer || dismissAction === 'footer') && (
+          <DialogFooter inset padding={footerPadding}
+            dismiss={dismissAction === 'footer' ? { label: dismissLabel, onDismiss: sheetLayer.dismiss } : undefined}>
             {footer}
-          </div>
+          </DialogFooter>
         )}
       </div>
-    </>
+    </div>
   )
 
   if (isInPreview) return sheetContent
-  return createPortal(sheetContent, document.body)
-}
-
-// Aliases
-export const SidePanel = Sheet
-export const Drawer = Sheet
-export const Sidebar = AppSidebar
-
-
-// ============================================
-// BOTTOM SHEET (Mobile-friendly drawer)
-// ============================================
-interface BottomSheetProps {
-  open: boolean
-  onClose: () => void
-  title?: string
-  children: ReactNode
-}
-
-export function BottomSheet({ open, onClose, title, children }: BottomSheetProps) {
-  useEffect(() => {
-    if (open) {
-      document.body.style.overflow = 'hidden'
-    } else {
-      document.body.style.overflow = ''
-    }
-    return () => {
-      document.body.style.overflow = ''
-    }
-  }, [open])
-
-  if (!open) return null
-
-  return (
-    <>
-      <div
-        onClick={onClose}
-        style={{
-          position: 'fixed',
-          inset: 0,
-          backgroundColor: 'rgba(0, 0, 0, 0.5)',
-          zIndex: Z_INDEX.drawerBackdrop,
-          animation: 'fadeIn 0.2s ease-out'
-        }}
-      />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={title || 'Sheet'}
-        style={{
-          position: 'fixed',
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'var(--bg-secondary)',
-          borderRadius: '16px 16px 0 0',
-          zIndex: Z_INDEX.drawer,
-          maxHeight: '90vh',
-          display: 'flex',
-          flexDirection: 'column',
-          boxShadow: '0 0 8px rgba(0, 0, 0, 0.1)',
-          animation: 'slideInBottom 0.3s ease-out'
-        }}
-      >
-        {/* Handle */}
-        <div style={{
-          display: 'flex',
-          justifyContent: 'center',
-          padding: '0.75rem'
-        }}>
-          <div style={{
-            width: 36,
-            height: 4,
-            borderRadius: 'var(--radius-xs)',
-            backgroundColor: 'var(--border-subtle)'
-          }} />
-        </div>
-
-        {title && (
-          <div style={{
-            padding: '0 1.25rem 1rem'
-          }}>
-            <h2 style={{ fontSize: '1.1rem', fontWeight: 600, margin: 0 }}>
-              {title}
-            </h2>
-          </div>
-        )}
-
-        <div style={{
-          flex: 1,
-          overflowY: 'auto',
-          padding: '0 1.25rem 1.25rem'
-        }}>
-          {children}
-        </div>
-      </div>
-    </>
+  return createPortal(
+    <ModalLayerContext.Provider value={sheetLayer.id}>{sheetContent}</ModalLayerContext.Provider>,
+    document.body
   )
-}
+})

@@ -1,15 +1,18 @@
-import { ReactNode, useState, useRef, useEffect, useLayoutEffect } from 'react'
+import type { CSSProperties } from 'react'
+import { SearchInput } from './Input'
+import '../styles/navbar.css'
+import { WebbaLogo } from './WebbaLogo'
+import { ReactNode, type KeyboardEvent, type RefObject, useState, useRef, useEffect, useLayoutEffect, useId } from 'react'
 import { createPortal } from 'react-dom'
-import { Navigation20Regular, Dismiss20Regular, Search20Regular, ChevronDown16Regular, ChevronDown20Regular, Home20Regular, Person20Regular, Settings20Regular, Heart20Regular } from '@fluentui/react-icons'
-import { Button, IconButton, type ButtonSize } from './Button'
-import { useNavigation } from '../hooks/useNavigation'
+import { Navigation20Regular, Dismiss20Regular, Search20Regular, ChevronDown16Regular, ChevronDown20Regular } from '@fluentui/react-icons'
+import { Button, type ControlSize } from './Button'
+import { useNavigation, type NavItem as SidebarNavItem, type NavSection as SidebarNavSection } from '../hooks/useNavigation'
 import { Z_INDEX, SHADOWS } from '../constants'
 import { useForge } from './ForgeProvider'
 import { useInteractionState } from '../hooks/useInteractionState'
+import { ModalLayerContext, useModalLayer, useModalPortal } from '../hooks/useModalLayer'
 
-// ============================================
 // TYPES
-// ============================================
 export interface NavDropdownItem {
   id: string
   label: string
@@ -70,19 +73,44 @@ export interface NavbarItem {
   onClick?: () => void
   icon?: ReactNode
   badge?: number | string
-  /** Simple dropdown — vertical list of items. */
+  /** Simple dropdown; vertical list of items. */
   dropdownItems?: NavDropdownItem[]
-  /** Mega-menu — multi-column layout with optional featured card and footer. Takes precedence over `dropdownItems` if both are set. */
+  /** Mega-menu; multi-column layout with optional featured card and footer. Takes precedence over `dropdownItems` if both are set. */
   mega?: NavMegaMenu
   children?: ReactNode
 }
 
 // Active color (same as sidebar)
 const ACTIVE_COLOR = 'var(--active-color, #BF8DFF)'
+const focusableSelector = 'a[href], button, input, select, textarea, summary, [tabindex]'
 
-// ============================================
+function navigationStops(root: ParentNode) {
+  return Array.from(root.querySelectorAll<HTMLElement>(focusableSelector)).filter(element =>
+    element.tabIndex >= 0 && !element.matches(':disabled') && !element.closest('[inert], [hidden]') &&
+    element.getClientRects().length > 0 && element.ownerDocument.defaultView?.getComputedStyle(element).visibility === 'visible'
+  )
+}
+
+function NavbarPortal({ anchor, children }: { anchor: HTMLElement | null; children: ReactNode }) {
+  const scope = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const host = scope.current
+    const provider = anchor?.closest<HTMLElement>('[data-forge-provider]')
+    if (!host || !anchor || !provider) return
+    // Portals escape clipping ancestors but still belong to the triggering header's theme.
+    for (const token of Array.from(provider.style)) {
+      if (token.startsWith('--')) host.style.setProperty(token, provider.style.getPropertyValue(token))
+    }
+    const style = getComputedStyle(anchor)
+    host.style.fontFamily = style.fontFamily
+    host.style.colorScheme = style.colorScheme
+    host.dir = style.direction
+    host.dataset.forgeReduceMotion = provider.dataset.forgeReduceMotion
+  })
+  return anchor ? createPortal(<div ref={scope} style={{ display: 'contents' }}>{children}</div>, anchor.ownerDocument.body) : null
+}
+
 // DROPDOWN MENU ITEM (for navbar dropdowns)
-// ============================================
 function NavDropdownMenuItem({
   item,
   onSelect
@@ -97,7 +125,7 @@ function NavDropdownMenuItem({
       height: 1,
       backgroundColor: 'var(--border-color)',
       margin: '4px 0'
-    }} />
+    }} aria-hidden="true" />
   }
 
   const hasDescription = !!item.description
@@ -110,7 +138,7 @@ function NavDropdownMenuItem({
   }
 
   const iconEl = item.icon && (
-    <span style={{
+    <span aria-hidden="true" style={{
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
@@ -197,7 +225,9 @@ function NavDropdownMenuItem({
     return (
       <a
         href={item.href}
+        tabIndex={0}
         onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
           if (item.onClick) {
             e.preventDefault()
             handleActivate()
@@ -215,6 +245,8 @@ function NavDropdownMenuItem({
 
   return (
     <button
+      type="button"
+      disabled={item.disabled}
       onClick={handleActivate}
       {...bind}
       style={commonStyle}
@@ -224,14 +256,13 @@ function NavDropdownMenuItem({
   )
 }
 
-// ============================================
-// MEGA MENU — featured card
-// ============================================
+// MEGA MENU; featured card
 function NavMegaFeaturedCard({ featured, onSelect }: { featured: NavMegaFeatured; onSelect: () => void }) {
   const { hovered, bind } = useInteractionState()
   const isLink = !!featured.href
 
   const handleClick = (e: React.MouseEvent) => {
+    if (isLink && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) return
     if (featured.onClick) {
       e.preventDefault()
       featured.onClick()
@@ -244,7 +275,7 @@ function NavMegaFeaturedCard({ featured, onSelect }: { featured: NavMegaFeatured
     flexDirection: 'column',
     gap: '0.5rem',
     width: '100%',
-    height: '100%',
+    alignSelf: 'stretch',
     padding: '0.875rem',
     border: 'none',
     borderRadius: 'var(--radius-md)',
@@ -299,6 +330,7 @@ function NavMegaFeaturedCard({ featured, onSelect }: { featured: NavMegaFeatured
     return (
       <a
         href={featured.href}
+        tabIndex={0}
         onClick={handleClick}
         {...bind}
         style={commonStyle}
@@ -310,6 +342,7 @@ function NavMegaFeaturedCard({ featured, onSelect }: { featured: NavMegaFeatured
 
   return (
     <button
+      type="button"
       onClick={handleClick}
       {...bind}
       style={commonStyle}
@@ -319,11 +352,19 @@ function NavMegaFeaturedCard({ featured, onSelect }: { featured: NavMegaFeatured
   )
 }
 
-// ============================================
-// MEGA MENU — panel
-// ============================================
+function MegaFooter({ children, onNavigate, style }: { children: ReactNode; onNavigate: () => void; style: CSSProperties }) {
+  return <div style={style} onClick={event => {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    const link = event.target instanceof Element ? event.target.closest('a[href]') : null
+    if (link && event.currentTarget.contains(link)) onNavigate()
+  }}>{children}</div>
+}
+
+// MEGA MENU; panel
 interface NavMegaPanelProps {
   mega: NavMegaMenu
+  id: string
+  panelRef: RefObject<HTMLDivElement>
   isOpen: boolean
   onClose: () => void
   onItemSelect: () => void
@@ -332,77 +373,62 @@ interface NavMegaPanelProps {
   onPanelMouseLeave: () => void
 }
 
-function NavMegaPanel({ mega, isOpen, onClose, onItemSelect, triggerEl, onPanelMouseEnter, onPanelMouseLeave }: NavMegaPanelProps) {
-  const panelRef = useRef<HTMLDivElement>(null)
-  const [position, setPosition] = useState<{ top: number; left: number; right: number | 'auto'; width: number | 'auto' }>({
-    top: 0, left: 0, right: 'auto', width: 'auto'
-  })
-
-  const width = mega.width ?? 'auto'
-
+function useNavbarPanelPosition(open: boolean, trigger: HTMLElement | null, panelRef: RefObject<HTMLDivElement>, width?: NavMegaMenu['width']) {
+  const [position, setPosition] = useState<CSSProperties>({ position: 'fixed' })
   useLayoutEffect(() => {
-    if (!isOpen || !triggerEl) return
-
-    const computePosition = () => {
-      const triggerRect = triggerEl.getBoundingClientRect()
-      const navEl = triggerEl.closest('nav')
-      const navRect = navEl?.getBoundingClientRect()
-      const baseTop = (navRect?.bottom ?? triggerRect.bottom) + 4
-      const triggerCenter = triggerRect.left + triggerRect.width / 2
-      const viewportW = window.innerWidth
-      const gutter = 16
-
-      if (width === 'viewport') {
-        setPosition({ top: baseTop, left: 0, right: 0, width: 'auto' })
-        return
-      }
-      if (width === 'container' && navRect) {
-        setPosition({ top: baseTop, left: navRect.left, right: 'auto', width: navRect.width })
-        return
-      }
-
-      // 'auto' or numeric: center the panel under the trigger, then clamp to viewport
-      const measuredWidth = panelRef.current?.getBoundingClientRect().width ?? 0
-      const panelWidth = typeof width === 'number' ? width : measuredWidth
-
-      if (panelWidth === 0) {
-        // Panel not measurable yet — provisional placement, RAF below re-runs once painted
-        setPosition({ top: baseTop, left: triggerCenter, right: 'auto', width: 'auto' })
-        return
-      }
-
-      const desiredLeft = triggerCenter - panelWidth / 2
-      const maxLeft = viewportW - panelWidth - gutter
-      const clampedLeft = Math.max(gutter, Math.min(desiredLeft, maxLeft))
+    const panel = panelRef.current
+    const win = trigger?.ownerDocument.defaultView
+    if (!open || !trigger || !panel || !win) return
+    const nav = trigger.closest('nav')
+    function update() {
+      if (!trigger || !panel || !win) return
+      const root = trigger.ownerDocument.documentElement
+      const triggerRect = trigger.getBoundingClientRect()
+      const navRect = nav?.getBoundingClientRect() ?? triggerRect
+      const anchor = width === undefined ? triggerRect : navRect
+      const gutter = 8
+      const gap = 4
+      const availableBelow = Math.max(0, root.clientHeight - anchor.bottom - gap - gutter)
+      const availableAbove = Math.max(0, anchor.top - gap - gutter)
+      // scrollHeight keeps the preferred side stable after a tall panel has been constrained.
+      const above = panel.scrollHeight > availableBelow && availableAbove > availableBelow
+      const maxHeight = above ? availableAbove : availableBelow
+      const desiredWidth = width === 'viewport' ? root.clientWidth
+        : width === 'container' ? navRect.width : typeof width === 'number' ? width : undefined
+      const maxWidth = root.clientWidth - (width === 'viewport' ? 0 : 2 * gutter)
+      const actualWidth = Math.min(desiredWidth ?? panel.offsetWidth, maxWidth)
+      const centered = triggerRect.left + (triggerRect.width - actualWidth) / 2
+      const logicalStart = getComputedStyle(trigger).direction === 'rtl' ? triggerRect.right - actualWidth : triggerRect.left
+      const idealLeft = width === 'container' ? navRect.left : width === undefined ? logicalStart : centered
+      const left = width === 'viewport' ? 0 : Math.max(gutter, Math.min(idealLeft, root.clientWidth - actualWidth - gutter))
       setPosition({
-        top: baseTop,
-        left: clampedLeft,
-        right: 'auto',
-        width: typeof width === 'number' ? width : 'auto'
+        position: 'fixed', left, width: desiredWidth === undefined ? undefined : actualWidth,
+        top: above ? undefined : anchor.bottom + gap,
+        bottom: above ? root.clientHeight - anchor.top + gap : undefined,
+        maxHeight, overflowY: 'auto', boxSizing: 'border-box',
+        visibility: anchor.bottom <= 0 || anchor.top >= root.clientHeight ? 'hidden' : undefined,
       })
     }
-
-    computePosition()
-    // Re-run after first paint so the 'auto' width case can measure the panel
-    const raf = requestAnimationFrame(computePosition)
-
-    window.addEventListener('resize', computePosition)
-    window.addEventListener('scroll', computePosition, true)
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(panel)
+    observer.observe(trigger)
+    if (nav) observer.observe(nav)
+    win.addEventListener('scroll', update, true)
+    win.addEventListener('resize', update)
     return () => {
-      cancelAnimationFrame(raf)
-      window.removeEventListener('resize', computePosition)
-      window.removeEventListener('scroll', computePosition, true)
+      observer.disconnect()
+      win.removeEventListener('scroll', update, true)
+      win.removeEventListener('resize', update)
     }
-  }, [isOpen, triggerEl, width])
+  }, [open, trigger, panelRef, width])
+  return position
+}
 
-  useEffect(() => {
-    if (!isOpen) return
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', handleEscape)
-    return () => document.removeEventListener('keydown', handleEscape)
-  }, [isOpen, onClose])
+function NavMegaPanel({ mega, id, panelRef, isOpen, onClose, onItemSelect, triggerEl, onPanelMouseEnter, onPanelMouseLeave }: NavMegaPanelProps) {
+  useModalPortal(isOpen, panelRef, onClose)
+  const width = mega.width ?? 'auto'
+  const position = useNavbarPanelPosition(isOpen, triggerEl, panelRef, width)
 
   if (!isOpen) return null
   if (typeof document === 'undefined') return null
@@ -413,28 +439,24 @@ function NavMegaPanel({ mega, isOpen, onClose, onItemSelect, triggerEl, onPanelM
     ? `repeat(${columnCount}, minmax(0, 1fr)) minmax(0, 1.1fr)`
     : `repeat(${columnCount}, minmax(0, 1fr))`
 
-  return createPortal(
+  return <NavbarPortal anchor={triggerEl}>
     <div
       ref={panelRef}
+      id={id}
       data-nav-mega-panel
-      role="menu"
       onMouseEnter={onPanelMouseEnter}
       onMouseLeave={onPanelMouseLeave}
       style={{
-        position: 'fixed',
-        top: position.top,
-        left: position.left,
-        right: position.right === 'auto' ? undefined : position.right,
-        width: position.width === 'auto' ? undefined : position.width,
-        minWidth: position.width === 'auto' ? (hasFeatured ? 600 : 480) : undefined,
-        maxWidth: position.width === 'auto' ? 880 : undefined,
+        ...position,
+        minWidth: width === 'auto' ? `min(${hasFeatured ? 600 : 480}px, calc(100vw - 16px))` : undefined,
+        maxWidth: width === 'auto' ? 'min(880px, calc(100vw - 16px))' : undefined,
         backgroundColor: 'var(--bg-dropdown)',
         borderRadius: 'var(--radius-lg)',
         boxShadow: 'var(--shadow-dropdown)',
         border: '1px solid var(--border-subtle)',
-        zIndex: Z_INDEX.dropdown,
-        animation: 'scaleIn 0.15s ease-out',
-        overflow: 'hidden'
+        zIndex: `var(--forge-modal-portal-z, ${Z_INDEX.dropdown})`,
+        animation: 'var(--forge-motion-animation, scaleIn 0.15s ease-out)',
+        overflowX: 'hidden'
       }}
     >
       <div style={{
@@ -479,59 +501,79 @@ function NavMegaPanel({ mega, isOpen, onClose, onItemSelect, triggerEl, onPanelM
         )}
       </div>
       {mega.footer && (
-        <div style={{
+        <MegaFooter onNavigate={onItemSelect} style={{
           borderTop: '1px solid var(--border-subtle)',
           padding: '0.75rem 1.25rem',
           backgroundColor: 'var(--bg-secondary)'
         }}>
           {mega.footer}
-        </div>
+        </MegaFooter>
       )}
-    </div>,
-    document.body
-  )
+    </div>
+  </NavbarPortal>
 }
 
-// ============================================
 // NAVBAR ITEM COMPONENT (button or dropdown on hover)
-// ============================================
 interface NavItemProps {
   item: NavbarItem
   isActive: boolean
   onClick: () => void
-  buttonRef?: (el: HTMLButtonElement | null) => void
+  hasNavigateHandler: boolean
+  buttonRef?: (el: HTMLElement | null) => void
   padding?: string
   fontSize?: string
   hoverEffect?: NavbarHoverEffect
 }
 
-function NavItem({ item, isActive, onClick, buttonRef, padding, fontSize, hoverEffect = 'pill' }: NavItemProps) {
+function NavItem({ item, isActive, onClick, hasNavigateHandler, buttonRef, padding, fontSize, hoverEffect = 'pill' }: NavItemProps) {
   const [isHovered, setIsHovered] = useState(false)
   const [isPressed, setIsPressed] = useState(false)
-  const [dropdownOpen, setDropdownOpen] = useState(false)
+  const [openMode, setOpenMode] = useState<'hover' | 'activation' | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
-  const localButtonRef = useRef<HTMLButtonElement | null>(null)
+  const localButtonRef = useRef<HTMLElement | null>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
   const closeTimerRef = useRef<number | null>(null)
+  const pointerInPanel = useRef(false)
+  const pendingFocus = useRef<'first' | 'last' | null>(null)
+  const panelId = useId()
   const hasMega = !!item.mega
   const hasSimpleDropdown = !hasMega && !!item.dropdownItems && item.dropdownItems.length > 0
   const hasExpandable = hasMega || hasSimpleDropdown
+  const dropdownOpen = openMode !== null
+  const href = hasExpandable ? undefined : item.href
+  const Trigger = href ? 'a' : 'button'
 
-  // Close on outside click (covers both the trigger and, for mega, the portal panel)
   useEffect(() => {
     if (!dropdownOpen) return
-    const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as Node
+    const document = containerRef.current?.ownerDocument
+    if (!document) return
+    const handleClickOutside = (event: PointerEvent) => {
+      const target = event.target as Node
+      pointerInPanel.current = panelRef.current?.contains(target) ?? false
       if (containerRef.current && containerRef.current.contains(target)) return
-      if (hasMega) {
-        const panel = document.querySelector('[data-nav-mega-panel]')
-        if (panel && panel.contains(target)) return
-      }
-      setDropdownOpen(false)
+      if (pointerInPanel.current) return
+      setOpenMode(null)
       setIsHovered(false)
     }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [dropdownOpen, hasMega])
+    const dismissHover = (event: globalThis.KeyboardEvent) => {
+      if (!event.defaultPrevented && event.key === 'Escape' && openMode === 'hover') {
+        setOpenMode(null)
+        setIsHovered(false)
+      }
+    }
+    const releasePointer = () => { pointerInPanel.current = false }
+    document.addEventListener('pointerdown', handleClickOutside, true)
+    document.addEventListener('pointerup', releasePointer, true)
+    document.addEventListener('pointercancel', releasePointer, true)
+    document.addEventListener('keydown', dismissHover)
+    return () => {
+      releasePointer()
+      document.removeEventListener('pointerdown', handleClickOutside, true)
+      document.removeEventListener('pointerup', releasePointer, true)
+      document.removeEventListener('pointercancel', releasePointer, true)
+      document.removeEventListener('keydown', dismissHover)
+    }
+  }, [dropdownOpen, openMode])
 
   const cancelClose = () => {
     if (closeTimerRef.current !== null) {
@@ -543,7 +585,10 @@ function NavItem({ item, isActive, onClick, buttonRef, padding, fontSize, hoverE
   const scheduleClose = () => {
     cancelClose()
     closeTimerRef.current = window.setTimeout(() => {
-      setDropdownOpen(false)
+      const active = containerRef.current?.ownerDocument.activeElement
+      if (!panelRef.current?.contains(active ?? null)) {
+        setOpenMode(mode => mode === 'hover' ? null : mode)
+      }
       setIsHovered(false)
       closeTimerRef.current = null
     }, 180)
@@ -554,7 +599,7 @@ function NavItem({ item, isActive, onClick, buttonRef, padding, fontSize, hoverE
   const handleMouseEnter = () => {
     cancelClose()
     setIsHovered(true)
-    if (hasExpandable) setDropdownOpen(true)
+    if (hasExpandable) setOpenMode(mode => mode ?? 'hover')
   }
 
   const handleMouseLeave = () => {
@@ -566,10 +611,99 @@ function NavItem({ item, isActive, onClick, buttonRef, padding, fontSize, hoverE
     }
   }
 
-  const handleClick = () => {
-    if (!hasExpandable) {
-      onClick()
+  const handleClick = (event: React.MouseEvent) => {
+    if (hasExpandable) {
+      const keyboardActivation = event.detail === 0
+      setOpenMode(mode => mode === 'activation' || (mode === 'hover' && keyboardActivation) ? null : 'activation')
+      return
     }
+    if (href && (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)) return
+    if (href && (item.onClick || hasNavigateHandler)) event.preventDefault()
+    onClick()
+  }
+
+  const closeAndFocusTrigger = () => {
+    cancelClose()
+    setOpenMode(null)
+    setIsHovered(false)
+    localButtonRef.current?.focus({ preventScroll: true })
+  }
+
+  useModalPortal(hasSimpleDropdown && dropdownOpen, panelRef, closeAndFocusTrigger)
+  const simplePosition = useNavbarPanelPosition(hasSimpleDropdown && dropdownOpen, localButtonRef.current, panelRef)
+
+  const selectItem = () => {
+    if (panelRef.current?.contains(panelRef.current.ownerDocument.activeElement)) closeAndFocusTrigger()
+    else setOpenMode(null)
+  }
+
+  function focusPanel(edge: 'first' | 'last') {
+    const panel = panelRef.current
+    if (!panel) return
+    const stops = navigationStops(panel)
+    stops[edge === 'first' ? 0 : stops.length - 1]?.focus()
+  }
+
+  useLayoutEffect(() => {
+    if (!dropdownOpen || !pendingFocus.current) return
+    focusPanel(pendingFocus.current)
+    pendingFocus.current = null
+  }, [dropdownOpen])
+
+  function handleNavigationKeys(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || !hasExpandable) return
+    const trigger = localButtonRef.current
+    const panel = panelRef.current
+    const target = event.target as HTMLElement
+    if (!event.currentTarget.contains(target) && !panel?.contains(target)) return
+    if (event.key === 'Escape' && dropdownOpen) {
+      event.preventDefault()
+      closeAndFocusTrigger()
+      return
+    }
+    if (target === trigger && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      event.preventDefault()
+      const edge = event.key === 'ArrowDown' ? 'first' : 'last'
+      if (dropdownOpen) focusPanel(edge)
+      else pendingFocus.current = edge
+      setOpenMode('activation')
+      return
+    }
+    if (!panel || !trigger) return
+    const stops = navigationStops(panel)
+    const index = stops.indexOf(target)
+    if (event.key === 'Tab' && stops.length) {
+      if (target === trigger && !event.shiftKey) {
+        event.preventDefault()
+        stops[0].focus()
+      } else if (index === 0 && event.shiftKey) {
+        event.preventDefault()
+        trigger.focus()
+      } else if (index === stops.length - 1 && !event.shiftKey) {
+        const next = navigationStops(trigger.ownerDocument).find(element =>
+          !panel.contains(element) && !!(trigger.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING)
+        )
+        if (next) {
+          event.preventDefault()
+          next.focus()
+        }
+      } else if (index >= 0) {
+        event.preventDefault()
+        stops[index + (event.shiftKey ? -1 : 1)]?.focus()
+      }
+      return
+    }
+    if (index < 0 || target.matches('input, textarea, select, [contenteditable]')) return
+    const positions: Record<string, number> = {
+      ArrowDown: (index + 1) % stops.length,
+      ArrowUp: (index + stops.length - 1) % stops.length,
+      Home: 0,
+      End: stops.length - 1
+    }
+    const next = positions[event.key]
+    if (next === undefined) return
+    event.preventDefault()
+    stops[next]?.focus()
   }
 
   return (
@@ -577,50 +711,64 @@ function NavItem({ item, isActive, onClick, buttonRef, padding, fontSize, hoverE
       ref={containerRef}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
+      onKeyDown={handleNavigationKeys}
+      onBlur={event => {
+        if (!dropdownOpen) return
+        const next = event.relatedTarget as Node | null
+        // WebKit can blur a button on mousedown without focusing the clicked command.
+        if (!next && pointerInPanel.current) return
+        if (!event.currentTarget.contains(next) && !panelRef.current?.contains(next)) setOpenMode(null)
+      }}
       style={{ position: 'relative' }}
     >
-      <button
-        ref={(el) => {
+      <Trigger
+        href={href}
+        type={href ? undefined : 'button'}
+        tabIndex={href ? 0 : undefined}
+        ref={(el: HTMLElement | null) => {
           localButtonRef.current = el
           if (typeof buttonRef === 'function') buttonRef(el)
         }}
         onClick={handleClick}
         onMouseDown={() => setIsPressed(true)}
         onMouseUp={() => setIsPressed(false)}
-        aria-haspopup={hasExpandable ? 'menu' : undefined}
         aria-expanded={hasExpandable ? dropdownOpen : undefined}
+        aria-controls={hasExpandable && dropdownOpen ? panelId : undefined}
+        aria-current={isActive ? 'page' : undefined}
+        aria-label={item.children ? item.label : undefined}
         style={{
           position: 'relative',
           display: 'flex',
           alignItems: 'center',
           gap: '0.5rem',
           padding: padding ?? '0.5rem 0.875rem',
-          backgroundColor: hoverEffect === 'pill' && !isActive && (hasExpandable ? dropdownOpen : isHovered)
+          backgroundColor: hoverEffect === 'solid' && isActive ? '#fff' : (hoverEffect === 'pill' || hoverEffect === 'solid') && !isActive && (hasExpandable ? dropdownOpen : isHovered)
             ? 'var(--bg-tertiary)'
             : 'transparent',
           border: 'none',
           borderRadius: hoverEffect === 'underline' ? 0 : 'var(--radius-md)',
           boxShadow:
             hoverEffect === 'underline' && (isActive || (hasExpandable ? dropdownOpen : isHovered))
-              ? `inset 0 -2px 0 ${isActive ? 'var(--brand-primary)' : 'var(--text-primary)'}`
-              : 'none',
-          color: hoverEffect === 'none'
+              ? `inset 0 -2px 0 ${isActive ? ACTIVE_COLOR : 'var(--text-primary)'}`
+              : hoverEffect === 'solid' && isActive ? 'inset 0 0 0 1px var(--border-subtle)' : 'none',
+          color: hoverEffect === 'solid' && isActive ? '#171717' : hoverEffect === 'none'
             ? (isActive ? ACTIVE_COLOR : 'var(--text-secondary)')
             : isActive
-              ? (hoverEffect === 'underline' ? 'var(--brand-primary)' : ACTIVE_COLOR)
+              ? ACTIVE_COLOR
               : (hasExpandable ? dropdownOpen : isHovered)
                 ? 'var(--text-primary)'
                 : 'var(--text-secondary)',
           fontSize: fontSize ?? '0.875rem',
           fontWeight: isActive ? 500 : 400,
+          textDecoration: 'none',
           cursor: 'pointer',
-          transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
+          transition: 'background-color .15s, color .15s, box-shadow .15s, transform .15s',
           transform: isPressed ? 'scale(0.97)' : 'scale(1)',
           zIndex: 1
         }}
       >
         {item.icon && (
-          <span style={{
+          <span aria-hidden="true" style={{
             display: 'flex',
             transition: 'transform 0.15s ease',
             transform: hoverEffect === 'pill' && isHovered && !isActive ? 'scale(1.1)' : 'scale(1)'
@@ -639,8 +787,8 @@ function NavItem({ item, isActive, onClick, buttonRef, padding, fontSize, hoverE
         )}
         {item.badge !== undefined && (
           <span style={{
-            backgroundColor: isActive ? ACTIVE_COLOR : 'var(--bg-hover)',
-            color: isActive ? 'white' : 'var(--text-secondary)',
+            backgroundColor: isActive ? 'var(--bg-active)' : 'var(--bg-hover)',
+            color: isActive ? 'var(--active-color)' : 'var(--text-secondary)',
             padding: '0.125rem 0.5rem',
             borderRadius: 'var(--radius-lg)',
             fontSize: '0.75rem',
@@ -650,138 +798,58 @@ function NavItem({ item, isActive, onClick, buttonRef, padding, fontSize, hoverE
             {item.badge}
           </span>
         )}
-      </button>
+      </Trigger>
 
       {/* Simple dropdown menu */}
       {hasSimpleDropdown && dropdownOpen && (
-        <>
-          {/* Invisible bridge to prevent hover gap */}
-          <div style={{
-            position: 'absolute',
-            top: '100%',
-            left: 0,
-            right: 0,
-            height: 8
-          }} />
-          <div style={{
-            position: 'absolute',
-            top: 'calc(100% + 4px)',
-            left: 0,
-            minWidth: item.dropdownItems!.some(d => d.description) ? 280 : 200,
+        <NavbarPortal anchor={localButtonRef.current}>
+          <div id={panelId} ref={panelRef} data-nav-dropdown-panel=""
+            onMouseEnter={cancelClose} onMouseLeave={scheduleClose} style={{
+            ...simplePosition,
+            minWidth: `min(${item.dropdownItems!.some(d => d.description) ? 280 : 200}px, calc(100vw - 16px))`,
+            maxWidth: 'calc(100vw - 16px)',
             backgroundColor: 'var(--bg-dropdown)',
             borderRadius: 'var(--radius-md)',
             boxShadow: 'var(--shadow-dropdown)',
             padding: 6,
-            zIndex: Z_INDEX.dropdown,
-            animation: 'scaleIn 0.15s ease-out'
+            zIndex: `var(--forge-modal-portal-z, ${Z_INDEX.dropdown})`,
+            animation: 'var(--forge-motion-animation, scaleIn 0.15s ease-out)'
           }}>
             {item.dropdownItems!.map(dropItem => (
               <NavDropdownMenuItem
                 key={dropItem.id}
                 item={dropItem}
-                onSelect={() => {
-                  setDropdownOpen(false)
-                  onClick() // Activate parent nav item
-                }}
+                onSelect={selectItem}
               />
             ))}
           </div>
-        </>
+        </NavbarPortal>
       )}
 
       {/* Mega menu panel */}
       {hasMega && (
         <NavMegaPanel
           mega={item.mega!}
+          id={panelId}
+          panelRef={panelRef}
           isOpen={dropdownOpen}
           triggerEl={localButtonRef.current}
-          onClose={() => setDropdownOpen(false)}
+          onClose={closeAndFocusTrigger}
           onPanelMouseEnter={cancelClose}
           onPanelMouseLeave={scheduleClose}
-          onItemSelect={() => {
-            setDropdownOpen(false)
-            onClick()
-          }}
+          onItemSelect={selectItem}
         />
       )}
     </div>
   )
 }
 
-// ============================================
-// NAVBAR SEARCH INPUT (used when layout="search")
-// ============================================
-interface NavbarSearchInputProps {
-  value: string
-  onChange: (value: string) => void
-  onSubmit?: (value: string) => void
-  placeholder?: string
-  width?: number | string
-  size: 'sm' | 'md' | 'lg'
-}
-
-function NavbarSearchInput({ value, onChange, onSubmit, placeholder = 'Search...', width, size }: NavbarSearchInputProps) {
-  const [focused, setFocused] = useState(false)
-  const inputHeight = size === 'sm' ? 32 : size === 'lg' ? 44 : 38
-  const resolvedWidth = width ?? 'min(360px, 32vw)'
-  return (
-    <div style={{
-      position: 'relative',
-      display: 'flex',
-      alignItems: 'center',
-      width: typeof resolvedWidth === 'number' ? `${resolvedWidth}px` : resolvedWidth,
-      height: inputHeight
-    }}>
-      <span style={{
-        position: 'absolute',
-        left: 12,
-        display: 'flex',
-        alignItems: 'center',
-        color: 'var(--text-muted)',
-        pointerEvents: 'none'
-      }}>
-        <Search20Regular />
-      </span>
-      <input
-        type="search"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && onSubmit) onSubmit(value)
-        }}
-        placeholder={placeholder}
-        style={{
-          width: '100%',
-          height: '100%',
-          paddingLeft: 40,
-          paddingRight: 16,
-          background: 'var(--bg-tertiary)',
-          border: `1px solid ${focused ? 'var(--brand-primary)' : 'var(--border-color)'}`,
-          borderRadius: 'var(--radius-md)',
-          color: 'var(--text-primary)',
-          fontSize: '0.875rem',
-          fontFamily: 'inherit',
-          outline: 'none',
-          boxShadow: focused
-            ? '0 0 0 3px color-mix(in srgb, var(--brand-primary) 20%, transparent)'
-            : 'none',
-          transition: 'border-color 0.15s ease, box-shadow 0.15s ease'
-        }}
-      />
-    </div>
-  )
-}
-
-// ============================================
 // NAVBAR
-// ============================================
 type NavbarSize = 'sm' | 'md' | 'lg'
 type NavbarBackground = 'solid' | 'transparent' | 'glass' | 'none'
 type NavbarItemsAlignment = 'left' | 'center' | 'right'
 type NavbarDensity = 'comfortable' | 'compact'
-type NavbarHoverEffect = 'pill' | 'underline' | 'highlight' | 'none'
+type NavbarHoverEffect = 'solid' | 'pill' | 'underline' | 'highlight' | 'none'
 type NavbarLayout = 'nav' | 'search'
 
 const NAVBAR_SIZE_TOKENS: Record<NavbarSize, {
@@ -812,22 +880,40 @@ const NAVBAR_DENSITY_GAP: Record<NavbarDensity, string> = {
   compact: '0.125rem'
 }
 
-interface NavbarProps {
+export interface NavbarProps {
+  'aria-label'?: string
+  /** Switch to the mobile drawer below this container width, in pixels. */
+  mobileBreakpoint?: number
   logo?: ReactNode | null
+  /** Format of the built-in Webba logo. A custom logo replaces it. */
+  logoType?: 'icon' | 'wordmark'
+  /** Logo height in pixels. Defaults to the height for the current navbar size and density. */
+  logoSize?: number
   items?: NavbarItem[]
   value?: string
   onNavigate?: (id: string) => void
+  /** Utilities rendered before search on desktop and before actions in the mobile menu. */
+  leadingActions?: ReactNode
   actions?: ReactNode
+  /** Action kept visible after the mobile menu toggle. */
+  mobileTrailingAction?: ReactNode
   /** Size of internal action buttons (search, mobile menu, default sign-in). Match this with your custom `actions` buttons for visual consistency. Default: `md`. */
-  actionsSize?: ButtonSize
+  actionsSize?: ControlSize
   showSearch?: boolean
+  /** Label for the field-shaped desktop search trigger. Mobile uses the icon trigger. */
+  searchLabel?: string
+  /** Opens search when the inline field is clicked, or when the navbar uses a search button. */
   onSearchClick?: () => void
   sticky?: boolean
-  /** Size preset — `sm` (56px), `md` (64px, default), `lg` (80px). Drives height, padding, and font-size. */
+  /** Center the bar with a gutter around its surface. Works with static and sticky positioning. */
+  floating?: boolean
+  /** Size preset; `sm` (56px), `md` (64px, default), `lg` (80px). Drives height, padding, and font-size. */
   size?: NavbarSize
-  /** Background style — `solid` (default, bg + shadow), `transparent` (no bg, no shadow), `glass` (blurred translucent), `none` (no background at all, for custom headers). */
+  /** Background style; `solid` (default, bg + shadow), `transparent` (no bg, no shadow), `glass` (blurred translucent), `none` (no background at all, for custom headers). */
   background?: NavbarBackground
-  /** Alignment of nav items within the navbar — `left` (default), `center`, `right`. */
+  /** Solid surface token. Use `page` when the navbar should meet the page without a color seam. @default 'raised' */
+  surface?: 'page' | 'raised'
+  /** Alignment of nav items within the navbar; `left` (default), `center`, `right`. */
   itemsAlignment?: NavbarItemsAlignment
   /** Density preset. `comfortable` (default) keeps item padding and gap as designed. `compact` shrinks the whole bar (height, logo, padding, fontSize). Pairs with any `size`. */
   density?: NavbarDensity
@@ -861,29 +947,9 @@ interface NavbarProps {
   height?: number
   /** Show bottom border (default: false) */
   borderBottom?: boolean
-  /** @deprecated Use `background="transparent"` or `background="glass"` instead. */
-  transparent?: boolean
-  /** @deprecated Use `itemsAlignment` + `background` instead. `centered` → `itemsAlignment="center"`, `glassmorphism` → `background="glass"`, `minimal` has no effect. */
-  variant?: 'default' | 'centered' | 'minimal' | 'glassmorphism'
 }
 
-const defaultLogo = (
-  <svg width="114" height="28" viewBox="0 0 147 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <g clipPath="url(#clip0_navbar)">
-      <path d="M17.685 18.0072L14.2213 27.9046L5.69913 0.973395L5.62946 0.750763H0L10.7395 34.6926L10.8106 34.9153H17.579L23.4947 18.0072H17.685Z" fill="currentColor"/>
-      <path d="M39.1643 0.750763H33.5364L22.859 34.5003L22.7272 34.9153H28.3537L39.0325 1.16574L39.1643 0.750763Z" fill="currentColor"/>
-      <path d="M143.579 30.1006V16.008C143.579 12.5458 140.762 9.72733 137.302 9.72733H126.785C124.569 9.72733 122.765 11.5311 122.765 13.7484V14.5738H138.304V19.817H131.419C129.705 19.817 128.124 20.0972 126.721 20.65C125.281 21.2028 124.124 22.0676 123.285 23.2171C122.409 24.3545 121.984 25.7812 121.984 27.5759C121.984 29.3706 122.403 30.7443 123.264 31.9075C124.094 33.0857 125.246 34.0066 126.692 34.6457C128.074 35.2318 129.637 35.5287 131.337 35.5287C133.038 35.5287 134.463 35.303 135.554 34.8396C136.726 34.3443 137.577 33.7688 138.233 33.0252C138.468 32.7556 138.687 32.489 138.889 32.227C139.08 32.8222 139.408 33.3341 139.888 33.7839C140.653 34.5018 141.682 34.8653 142.948 34.8653H147.005V30.0991H143.578L143.579 30.1006ZM138.3 24.4681C138.241 26.4067 137.633 27.9318 136.491 29.0087C135.321 30.1461 133.732 30.7231 131.771 30.7231C130.436 30.7231 129.344 30.4172 128.437 29.7886C127.698 29.2555 127.339 28.4937 127.339 27.4593C127.339 26.4249 127.666 25.7661 128.36 25.2723C129.194 24.7392 130.264 24.4681 131.539 24.4681H138.303H138.3Z" fill="currentColor"/>
-      <path d="M113.017 11.2449L113.011 11.2419C111.761 10.5315 110.406 10.0651 108.98 9.85607C108.402 9.77428 107.787 9.73188 107.151 9.73188C107.096 9.73188 107.045 9.73491 107.001 9.73945H103.386C101.137 9.73945 99.3057 11.575 99.3057 13.8302V14.6556H106.232C108.362 14.6571 110.036 15.3144 111.351 16.6638C112.67 18.0163 113.338 19.9443 113.338 22.3963V22.8264C113.338 25.3375 112.688 27.2261 111.351 28.5982C110.035 29.9507 108.341 30.608 106.177 30.608C104.013 30.608 102.301 29.9295 100.997 28.5907C99.6661 27.2594 99.0194 25.3738 99.0194 22.8264V0.500885H93.6671V34.8683H98.9013V32.0195C99.4874 32.7374 100.23 33.3978 101.158 34.0248C102.633 35.0243 104.65 35.5302 107.151 35.5302C109.261 35.5302 111.22 35.0213 112.974 34.0202C114.707 33.0297 116.121 31.5622 117.179 29.6584C118.246 27.7683 118.764 25.5722 118.764 22.9415V22.3175C118.764 19.7398 118.245 17.4953 117.221 15.6506C116.191 13.756 114.816 12.3156 113.015 11.2434L113.017 11.2449Z" fill="currentColor"/>
-      <path d="M84.1094 11.2449L84.1033 11.2419C82.8538 10.5315 81.4983 10.0651 80.0732 9.85607C79.4946 9.77428 78.8797 9.73188 78.2436 9.73188C78.1891 9.73188 78.1391 9.73491 78.0937 9.73945H74.4786C72.2295 9.73945 70.4 11.575 70.4 13.8302V14.6556H77.3243C79.4553 14.6571 81.1288 15.3144 82.4434 16.6638C83.7625 18.0163 84.4304 19.9443 84.4304 22.3963V22.8264C84.4304 25.3375 83.7807 27.2261 82.4434 28.5982C81.1273 29.9507 79.4356 30.608 77.2713 30.608C75.1071 30.608 73.3957 29.9295 72.0902 28.5907C70.7589 27.2594 70.1122 25.3753 70.1122 22.8264V0.500885H64.7599V34.8683H69.9941V32.0195C70.5787 32.7374 71.3223 33.3962 72.2507 34.0248C73.7273 35.0243 75.7432 35.5302 78.2436 35.5302C80.3534 35.5302 82.3132 35.0213 84.0685 34.0202C85.8011 33.0297 87.2157 31.5622 88.2728 29.6584C89.3405 27.7683 89.8585 25.5707 89.8585 22.9415V22.3175C89.8585 19.7398 89.339 17.4968 88.3152 15.6506C87.2853 13.7575 85.9101 12.3156 84.1094 11.2434V11.2449Z" fill="currentColor"/>
-      <path d="M55.5391 10.4846C53.7701 9.49714 51.7119 8.99734 49.4219 8.99734C47.132 8.99734 44.942 9.53046 43.1079 10.583C41.2647 11.6372 39.8017 13.1396 38.7612 15.0494C37.7344 16.941 37.2134 19.1704 37.2134 21.6769V22.2373C37.2134 24.7105 37.7344 26.9247 38.7612 28.8163C39.8047 30.7307 41.2829 32.2361 43.1579 33.2902C45.0177 34.3307 47.1895 34.8608 49.6158 34.8684H54.3184C56.8612 34.8684 58.9301 32.7995 58.9301 30.2566V29.9371H49.7475C47.7272 29.9371 46.0264 29.3086 44.6936 28.0682C43.5426 27.011 42.8519 25.548 42.6354 23.72H61.2564V21.2059C61.2564 18.7599 60.749 16.5957 59.7494 14.7722C58.7362 12.9169 57.3201 11.4751 55.5391 10.4846ZM44.8132 15.5037C45.9915 14.4632 47.5424 13.9362 49.4219 13.9362C51.3014 13.9362 52.7887 14.4632 53.9518 15.5022C54.9393 16.3867 55.533 17.5407 55.7602 19.025H42.7898C43.1503 17.5559 43.8303 16.3715 44.8117 15.5052L44.8132 15.5037Z" fill="currentColor"/>
-    </g>
-    <defs>
-      <clipPath id="clip0_navbar">
-        <rect width="147" height="35.0123" fill="white" transform="translate(0 0.500885)"/>
-      </clipPath>
-    </defs>
-  </svg>
-)
+
 
 const defaultNavItems: NavbarItem[] = [
   { id: 'home', label: 'Home' },
@@ -898,17 +964,26 @@ const defaultNavItems: NavbarItem[] = [
 ]
 
 export function Navbar({
-  logo = defaultLogo,
+  'aria-label': navigationLabel = 'Main navigation',
+  mobileBreakpoint = 1024,
+  logo,
+  logoType = 'wordmark',
+  logoSize,
   items,
   value = 'home',
   onNavigate,
+  leadingActions,
   actions,
+  mobileTrailingAction,
   actionsSize = 'md',
   showSearch = true,
+  searchLabel,
   onSearchClick,
   sticky = true,
+  floating = false,
   size = 'md',
   background,
+  surface = 'raised',
   itemsAlignment,
   density = 'comfortable',
   hoverEffect = 'pill',
@@ -916,8 +991,6 @@ export function Navbar({
   searchInline,
   scrollFade = false,
   scrollFadeThreshold = 0,
-  transparent,
-  variant,
   forceMobile = false,
   forceDesktop = false,
   leftContent,
@@ -929,22 +1002,16 @@ export function Navbar({
   const { shadows } = useForge()
   const navItems = items ?? defaultNavItems
 
-  // Resolve deprecated props → new API
-  const resolvedBackground: NavbarBackground =
-    background ??
-    (variant === 'glassmorphism' ? 'glass' : undefined) ??
-    (transparent ? 'transparent' : undefined) ??
-    'solid'
-
-  const resolvedAlignment: NavbarItemsAlignment =
-    itemsAlignment ??
-    (variant === 'centered' ? 'center' : undefined) ??
-    'left'
+  const resolvedBackground: NavbarBackground = background ?? 'solid'
+  const resolvedAlignment: NavbarItemsAlignment = itemsAlignment ?? 'left'
 
   const baseTokens = NAVBAR_SIZE_TOKENS[size]
   const sizeTokens = density === 'compact'
     ? { ...baseTokens, ...NAVBAR_COMPACT_OVERRIDES[size] }
     : baseTokens
+  const logoContent = logo === undefined
+    ? <WebbaLogo type={logoType} height={logoSize ?? 28 * sizeTokens.logoScale} />
+    : logo
   const effectiveItemPadding = sizeTokens.itemPadding
   const effectiveItemGap = NAVBAR_DENSITY_GAP[density]
   const resolvedHeight = heightProp ?? sizeTokens.height
@@ -972,50 +1039,24 @@ export function Navbar({
     ? 'none'
     : resolvedBackground
 
-  // Dev-only deprecation warnings
-  useEffect(() => {
-    if (typeof process !== 'undefined' && process.env?.NODE_ENV !== 'production') {
-      if (variant === 'glassmorphism') {
-        console.warn('[Navbar] `variant="glassmorphism"` is deprecated. Use `background="glass"` instead.')
-      }
-      if (variant === 'centered') {
-        console.warn('[Navbar] `variant="centered"` is deprecated. Use `itemsAlignment="center"` instead.')
-      }
-      if (variant === 'minimal') {
-        console.warn('[Navbar] `variant="minimal"` is deprecated and has no effect. For a minimal look use `background="transparent"` with `borderBottom={true}`.')
-      }
-      if (transparent !== undefined) {
-        console.warn('[Navbar] `transparent` is deprecated. Use `background="transparent"` (truly transparent) or `background="glass"` (previous blurred behavior) instead.')
-      }
-    }
-  }, [variant, transparent])
   const [localMobileMenuOpen, setLocalMobileMenuOpen] = useState(false)
   const navRef = useRef<HTMLElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
-  const buttonRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
-  const [indicatorStyle, setIndicatorStyle] = useState({ left: 0, width: 0, opacity: 0 })
+  const buttonRefs = useRef<Map<string, HTMLElement>>(new Map())
+  const indicatorRef = useRef<HTMLDivElement>(null)
+  const previousActiveId = useRef(value)
   const [isContainerMobile, setIsContainerMobile] = useState(false)
 
-  // Detect container width with ResizeObserver
-  useEffect(() => {
-    // Skip detection if forceDesktop is enabled
-    if (forceDesktop) {
-      setIsContainerMobile(false)
-      return
-    }
-
-    if (!navRef.current) return
-
-    const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        const width = entry.contentRect.width
-        setIsContainerMobile(width < 1024)
-      }
-    })
-
-    observer.observe(navRef.current)
+  useLayoutEffect(() => {
+    const nav = navRef.current
+    if (!nav || forceDesktop || forceMobile) return
+    // Padding changes between layouts. Use the border box to avoid oscillating at the breakpoint.
+    const update = () => setIsContainerMobile(nav.offsetWidth < mobileBreakpoint)
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(nav, { box: 'border-box' })
     return () => observer.disconnect()
-  }, [forceDesktop])
+  }, [forceDesktop, forceMobile, mobileBreakpoint])
 
   // Combined mobile state: forceMobile prop OR container width (forceDesktop overrides)
   const isMobile = forceDesktop ? false : (forceMobile || isContainerMobile)
@@ -1031,43 +1072,62 @@ export function Navbar({
     return () => navigation.unregisterNavbar()
   }, [])
 
-  // Use shared mobile menu state if sidebar exists, otherwise use local state
+  // A sidebar can mount after the navbar, so keep a locally opened menu visible during handoff.
   const hasSidebar = navigation.sidebarSections.length > 0
-  const mobileMenuOpen = hasSidebar ? navigation.mobileMenuOpen : localMobileMenuOpen
-  const setMobileMenuOpen = hasSidebar ? navigation.setMobileMenuOpen : setLocalMobileMenuOpen
+  const setSharedMobileMenuOpen = navigation.setMobileMenuOpen
+  const mobileMenuOpen = localMobileMenuOpen || (hasSidebar && navigation.mobileMenuOpen)
+  const setMobileMenuOpen = (open: boolean) => {
+    if (hasSidebar) {
+      setSharedMobileMenuOpen(open)
+      setLocalMobileMenuOpen(false)
+    } else {
+      setLocalMobileMenuOpen(open)
+    }
+  }
+  const mobileMenuId = useId()
 
-  // Update sliding indicator position
   useEffect(() => {
-    if (!value) {
-      setIndicatorStyle(prev => ({ ...prev, opacity: 0 }))
-      return
-    }
-    const activeButton = buttonRefs.current.get(value)
-    // value can legitimately reference a section that is not in `items`
-    // (e.g. a page reached from an `actions` button). When there is no
-    // matching item, hide the indicator instead of leaving it parked on
-    // whatever item was previously active.
-    if (!activeButton) {
-      setIndicatorStyle(prev => ({ ...prev, opacity: 0 }))
-      return
-    }
-    if (containerRef.current) {
-      // Use offsetLeft/offsetWidth (pre-transform CSS pixels) so the indicator stays
-      // aligned under transform: scale() ancestors (preview frames, zoom levels).
-      const container = containerRef.current
-      let left = activeButton.offsetLeft
-      let op = activeButton.offsetParent as HTMLElement | null
-      while (op && op !== container && container.contains(op)) {
-        left += op.offsetLeft
-        op = op.offsetParent as HTMLElement | null
+    if (!localMobileMenuOpen) return
+    if (isMobile && !hasSidebar) return
+    if (isMobile) setSharedMobileMenuOpen(true)
+    setLocalMobileMenuOpen(false)
+  }, [hasSidebar, isMobile, localMobileMenuOpen, setSharedMobileMenuOpen])
+
+  useEffect(() => {
+    if (!isMobile && hasSidebar && navigation.mobileMenuOpen) setSharedMobileMenuOpen(false)
+  }, [isMobile, hasSidebar, navigation.mobileMenuOpen, setSharedMobileMenuOpen])
+
+  useLayoutEffect(() => {
+    const row = containerRef.current
+    const indicator = indicatorRef.current
+    const active = value ? buttonRefs.current.get(value) : undefined
+    const selectionChanged = previousActiveId.current !== value
+    previousActiveId.current = value
+    if (!row || !indicator || !active) return
+    function measure(animate: boolean) {
+      if (!row || !indicator || !active) return
+      // Offset coordinates stay in the row's CSS pixels inside scaled previews.
+      let left = 0
+      let top = 0
+      for (let el: HTMLElement | null = active; el && el !== row; el = el.offsetParent as HTMLElement | null) {
+        left += el.offsetLeft
+        top += el.offsetTop
       }
-      setIndicatorStyle({
-        left,
-        width: activeButton.offsetWidth,
-        opacity: 1
-      })
+      if (indicator.style.left === left + 'px' && indicator.style.top === top + 'px' &&
+          indicator.style.width === active.offsetWidth + 'px' && indicator.style.height === active.offsetHeight + 'px') return
+      indicator.style.transition = animate ? 'left .2s ease, width .2s ease' : 'none'
+      indicator.style.left = left + 'px'
+      indicator.style.top = top + 'px'
+      indicator.style.width = active.offsetWidth + 'px'
+      indicator.style.height = active.offsetHeight + 'px'
     }
-  }, [value, navItems])
+    measure(selectionChanged)
+    // A sibling changing width can shift the active item without resizing it.
+    const observer = new ResizeObserver(() => measure(false))
+    observer.observe(row)
+    for (const button of buttonRefs.current.values()) observer.observe(button)
+    return () => observer.disconnect()
+  }, [value, navItems, isMobile, density, size, resolvedAlignment, logo, logoSize, logoType, layout, hoverEffect, hasSlotContent])
 
   const handleItemClick = (item: NavbarItem) => {
     if (item.onClick) {
@@ -1078,31 +1138,53 @@ export function Navbar({
     setMobileMenuOpen(false)
   }
 
+  const inlineSearch = <SearchInput size={layout === 'nav' || size === 'sm' ? 'sm' : 'md'}
+    aria-label={searchLabel ?? 'Search'} placeholder={searchInline?.placeholder}
+    value={searchInline?.value} onValueChange={searchInline?.onChange}
+    onClick={onSearchClick}
+    style={{ width: searchInline?.width ?? (layout === 'nav' || isMobile ? 'min(12rem, 32vw)' : 'min(360px, 32vw)'),
+      maxWidth: '100%', minWidth: 0, '--field-surface': 'var(--bg-tertiary)' } as CSSProperties}
+    onKeyDown={event => {
+      if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || !searchInline?.onSubmit) return
+      event.preventDefault()
+      searchInline.onSubmit((event.currentTarget as HTMLInputElement).value)
+    }} />
+
   return (
     <>
       <nav
+        aria-label={navigationLabel}
+        data-floating={floating || undefined}
         ref={navRef}
         style={{
           position: sticky ? 'sticky' : 'relative',
-          top: 0,
+          top: floating ? sticky ? 'max(.5rem, env(safe-area-inset-top))' : undefined : 0,
           left: 0,
           right: 0,
+          ...(floating && {
+            boxSizing: 'border-box',
+            width: 'min(calc(100% - 1.5rem), 76rem)',
+            marginInline: 'auto',
+            marginBlock: '.5rem',
+            border: '1px solid var(--border-subtle)',
+            borderRadius: 'var(--radius-lg)',
+          }),
           minHeight: resolvedHeight,
           backgroundColor:
-            effectiveBackground === 'glass' ? 'rgba(var(--bg-secondary-rgb, 15, 15, 15), 0.6)' :
+            effectiveBackground === 'glass' ? 'color-mix(in srgb, var(--bg-secondary) 60%, transparent)' :
             effectiveBackground === 'transparent' ? 'transparent' :
             effectiveBackground === 'none' ? 'transparent' :
-            'var(--bg-secondary)',
+            surface === 'page' ? 'var(--bg-primary)' : 'var(--bg-secondary)',
           backdropFilter: effectiveBackground === 'glass' ? 'blur(12px)' : 'none',
           WebkitBackdropFilter: effectiveBackground === 'glass' ? 'blur(12px)' : 'none',
           boxShadow: shadows && effectiveBackground === 'solid' ? SHADOWS.soft.sm : 'none',
           borderBottom: borderBottom ? '1px solid var(--border-subtle)' : undefined,
           zIndex: Z_INDEX.sticky,
           display: useGridLayout ? 'grid' : 'flex',
-          gridTemplateColumns: useGridLayout ? 'minmax(0, 1fr) auto minmax(0, 1fr)' : undefined,
+          gridTemplateColumns: useGridLayout ? 'minmax(min-content, 1fr) auto minmax(min-content, 1fr)' : undefined,
           alignItems: 'center',
-          justifyContent: isMobile ? 'space-between' : undefined,
-          // Vertical padding is driven by minHeight — keep horizontal only so the size preset
+          justifyContent: isMobile ? (logoContent ? 'space-between' : 'flex-end') : undefined,
+          // Vertical padding is driven by minHeight; keep horizontal only so the size preset
           // (56/64/80) actually controls the nav height.
           padding: isMobile ? '0 1rem' : `0 ${sizeTokens.horizontalPadding}`,
           overflow: 'visible',
@@ -1127,32 +1209,24 @@ export function Navbar({
         ) : (
           <>
             {/* Logo */}
-            {logo && (
-              <div style={{
+            {logoContent && (
+              <div data-navbar-sized-logo={logo !== undefined && logoSize !== undefined || undefined} style={{
+                height: logoSize,
                 gridColumn: useGridLayout ? 1 : undefined,
                 justifySelf: useGridLayout ? 'start' : undefined,
                 marginRight: isMobile ? 0 : '1rem',
                 display: 'flex',
                 alignItems: 'center',
                 color: 'var(--text-primary)',
-                transform: sizeTokens.logoScale !== 1 ? `scale(${sizeTokens.logoScale})` : undefined,
+                transform: logo !== undefined && logoSize === undefined && sizeTokens.logoScale !== 1 ? `scale(${sizeTokens.logoScale})` : undefined,
                 transformOrigin: 'left center'
               }}>
-                {logo}
+                {logoContent}
               </div>
             )}
 
-            {layout === 'search' && !isMobile && (
-              <div style={{ gridColumn: 2, display: 'flex', alignItems: 'center' }}>
-                <NavbarSearchInput
-                  value={searchInline?.value ?? ''}
-                  onChange={(v) => searchInline?.onChange(v)}
-                  onSubmit={searchInline?.onSubmit}
-                  placeholder={searchInline?.placeholder}
-                  width={searchInline?.width}
-                  size={size}
-                />
-              </div>
+            {layout === 'search' && !isMobile && showSearch && (
+              <div style={{ gridColumn: 2, display: 'flex', alignItems: 'center', minWidth: 0 }}>{inlineSearch}</div>
             )}
 
             <div
@@ -1170,18 +1244,13 @@ export function Navbar({
                 overflow: 'visible'
               }}
             >
-              {hoverEffect === 'pill' && (
-                <div
+              {hoverEffect === 'pill' && navItems.some(item => item.id === value) && (
+                <div ref={indicatorRef} aria-hidden="true" data-navbar-indicator
                   style={{
                     position: 'absolute',
-                    top: 0,
-                    left: indicatorStyle.left,
-                    width: indicatorStyle.width,
-                    height: '100%',
+                    pointerEvents: 'none',
                     backgroundColor: 'var(--bg-active, var(--bg-tertiary))',
                     borderRadius: 'var(--radius-md)',
-                    transition: 'left 0.25s ease, width 0.25s ease, opacity 0.15s ease',
-                    opacity: indicatorStyle.opacity,
                     zIndex: 0
                   }}
                 />
@@ -1193,6 +1262,7 @@ export function Navbar({
                   item={item}
                   isActive={value === item.id}
                   onClick={() => handleItemClick(item)}
+                  hasNavigateHandler={Boolean(onNavigate)}
                   padding={effectiveItemPadding}
                   fontSize={sizeTokens.fontSize}
                   hoverEffect={hoverEffect}
@@ -1213,19 +1283,41 @@ export function Navbar({
               gap: '0.5rem',
               overflow: 'visible'
             }}>
+              {!isMobile && leadingActions}
               {showSearch && (layout !== 'search' || isMobile) && (
-                <IconButton
-                  variant="ghost"
-                  size={actionsSize}
-                  icon={<Search20Regular />}
-                  aria-label="Search"
-                  onClick={onSearchClick}
-                />
+                searchInline || (layout === 'search' && !onSearchClick) ? (
+                  inlineSearch
+                ) : searchLabel && !isMobile ? (
+                  <Button
+                    variant="outline"
+                    size={actionsSize}
+                    icon={<Search20Regular />}
+                    type="button"
+                    onClick={onSearchClick}
+                    style={{ minWidth: '10rem', justifyContent: 'flex-start', color: 'var(--text-muted)' }}
+                  >
+                    {searchLabel}
+                  </Button>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    size={actionsSize === 'md' ? 'icon' : `icon-${actionsSize}`}
+                    icon={<Search20Regular />}
+                    type="button"
+                    aria-label={searchLabel ?? 'Search'}
+                    onClick={onSearchClick}
+                  />
+                )
               )}
 
               {/* Custom actions or default login button */}
               {!isMobile && (
-                <div style={{ overflow: 'visible' }}>
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 'var(--spacing-xs)',
+                  overflow: 'visible'
+                }}>
                   {actions ?? (
                     <Button size={actionsSize} fullWidth={false}>Sign in</Button>
                   )}
@@ -1234,58 +1326,55 @@ export function Navbar({
 
               {/* Mobile menu button */}
               {isMobile && (
-                <IconButton
+                <Button
                   variant="ghost"
-                  size={actionsSize}
+                  size={actionsSize === 'md' ? 'icon' : `icon-${actionsSize}`}
                   icon={<Navigation20Regular />}
+                  type="button"
                   aria-label="Open menu"
+                  aria-haspopup="dialog"
+                  aria-expanded={mobileMenuOpen}
+                  aria-controls={mobileMenuOpen ? mobileMenuId : undefined}
                   onClick={() => setMobileMenuOpen(true)}
                 />
               )}
+              {isMobile && mobileTrailingAction}
             </div>
           </>
         )}
       </nav>
 
       {/* Mobile Menu Overlay */}
-      {mobileMenuOpen && (
-        <MobileMenu
-          items={navItems}
-          value={value}
-          onItemClick={handleItemClick}
-          onClose={() => setMobileMenuOpen(false)}
-          actions={actions}
-          sidebarSections={navigation.sidebarVisible ? [] : navigation.sidebarSections}
-          sidebarActiveId={navigation.sidebarActiveId}
-          onSidebarNavigate={navigation.onSidebarNavigate}
-        />
+      {isMobile && mobileMenuOpen && (
+        <NavbarPortal anchor={navRef.current}>
+          <MobileMenu
+            id={mobileMenuId}
+            solidActive={hoverEffect === 'solid'}
+            items={navItems}
+            value={value}
+            onItemClick={handleItemClick}
+            hasNavigateHandler={Boolean(onNavigate)}
+            onClose={() => setMobileMenuOpen(false)}
+            actions={leadingActions || actions ? <>{leadingActions}{actions}</> : undefined}
+            sidebarSections={navigation.sidebarVisible ? [] : navigation.sidebarSections}
+            sidebarActiveId={navigation.sidebarActiveId}
+            onSidebarNavigate={navigation.onSidebarNavigate}
+          />
+        </NavbarPortal>
       )}
 
     </>
   )
 }
 
-// ============================================
 // MOBILE MENU
-// ============================================
-interface SidebarNavItem {
-  id: string
-  icon?: ReactNode
-  label: string
-  badge?: number | string
-  onClick?: () => void
-  children?: SidebarNavItem[]
-}
-
-interface SidebarNavSection {
-  title?: string
-  items: SidebarNavItem[]
-}
-
 interface MobileMenuProps {
+  solidActive?: boolean
+  id: string
   items: NavbarItem[]
   value?: string
   onItemClick: (item: NavbarItem) => void
+  hasNavigateHandler: boolean
   onClose: () => void
   actions?: ReactNode
   // Sidebar integration
@@ -1294,22 +1383,31 @@ interface MobileMenuProps {
   onSidebarNavigate?: (id: string) => void
 }
 
-// ============================================
 // MOBILE MENU ITEM (with animations)
-// ============================================
 interface MobileMenuItemProps {
+  solidActive?: boolean
   item: NavbarItem
   isActive: boolean
   onClick: () => void
+  hasNavigateHandler: boolean
   index: number
 }
 
-function MobileMenuItem({ item, isActive, onClick, index }: MobileMenuItemProps) {
+function MobileMenuItem({ item, solidActive, isActive, onClick, hasNavigateHandler, index }: MobileMenuItemProps) {
   const [isPressed, setIsPressed] = useState(false)
+  const Trigger = item.href ? 'a' : 'button'
 
   return (
-    <button
-      onClick={onClick}
+    <Trigger
+      href={item.href}
+      type={item.href ? undefined : 'button'}
+      tabIndex={item.href ? 0 : undefined}
+      aria-current={isActive ? 'page' : undefined}
+      onClick={event => {
+        if (item.href && (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)) return
+        if (item.href && (item.onClick || hasNavigateHandler)) event.preventDefault()
+        onClick()
+      }}
       onTouchStart={() => setIsPressed(true)}
       onTouchEnd={() => setIsPressed(false)}
       onMouseDown={() => setIsPressed(true)}
@@ -1321,21 +1419,22 @@ function MobileMenuItem({ item, isActive, onClick, index }: MobileMenuItemProps)
         gap: '0.75rem',
         width: '100%',
         padding: '0.875rem 1rem',
-        backgroundColor: isActive ? 'var(--bg-active, var(--bg-tertiary))' : 'transparent',
+        backgroundColor: isActive && solidActive ? '#fff' : isActive ? 'var(--bg-active, var(--bg-tertiary))' : 'transparent',
         border: 'none',
         borderRadius: 'var(--radius-md)',
-        color: isActive ? ACTIVE_COLOR : 'var(--text-primary)',
+        color: isActive && solidActive ? '#171717' : isActive ? ACTIVE_COLOR : 'var(--text-primary)',
         fontSize: '0.9375rem',
         fontWeight: isActive ? 500 : 400,
+        textDecoration: 'none',
         cursor: 'pointer',
         textAlign: 'left',
         transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
         transform: isPressed ? 'scale(0.98)' : 'scale(1)',
-        animation: `slideInRight 0.25s ease ${index * 0.03}s both`
+        animation: `var(--forge-motion-animation, slideInRight 0.25s ease ${index * 0.03}s both)`
       }}
     >
       {item.icon && (
-        <span style={{
+        <span aria-hidden="true" style={{
           display: 'flex',
           fontSize: 20,
           transition: 'transform 0.15s ease',
@@ -1347,8 +1446,8 @@ function MobileMenuItem({ item, isActive, onClick, index }: MobileMenuItemProps)
       <span style={{ flex: 1 }}>{item.label}</span>
       {item.badge !== undefined && (
         <span style={{
-          backgroundColor: isActive ? ACTIVE_COLOR : 'var(--bg-hover)',
-          color: isActive ? 'white' : 'var(--text-secondary)',
+          backgroundColor: isActive ? 'var(--bg-active)' : 'var(--bg-hover)',
+          color: isActive ? 'var(--active-color)' : 'var(--text-secondary)',
           padding: '0.125rem 0.625rem',
           borderRadius: 'var(--radius-lg)',
           fontSize: '0.75rem',
@@ -1358,14 +1457,17 @@ function MobileMenuItem({ item, isActive, onClick, index }: MobileMenuItemProps)
           {item.badge}
         </span>
       )}
-    </button>
+    </Trigger>
   )
 }
 
 function MobileMenu({
+  solidActive,
+  id,
   items,
   value,
   onItemClick,
+  hasNavigateHandler,
   onClose,
   actions,
   sidebarSections = [],
@@ -1375,6 +1477,7 @@ function MobileMenu({
   const [closeButtonHovered, setCloseButtonHovered] = useState(false)
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set())
   const hasSidebar = sidebarSections.length > 0
+  const layer = useModalLayer({ open: true, onClose })
 
   const toggleExpanded = (itemId: string) => {
     setExpandedItems(prev => {
@@ -1388,35 +1491,36 @@ function MobileMenu({
     })
   }
 
-  const handleSidebarItemClick = (item: SidebarNavItem) => {
-    if (item.children && item.children.length > 0) {
-      toggleExpanded(item.id)
-    } else {
-      if (item.onClick) {
-        item.onClick()
-      } else if (onSidebarNavigate) {
-        onSidebarNavigate(item.id)
-      }
-      onClose()
+  const handleSidebarItemClick = (item: SidebarNavItem, event: React.MouseEvent<HTMLElement>) => {
+    if (event.defaultPrevented) return
+    const isLink = event.currentTarget.tagName === 'A'
+    if (isLink && (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)) return
+    if (isLink && (item.onClick || onSidebarNavigate)) event.preventDefault()
+    if (item.onClick) {
+      item.onClick()
+    } else if (onSidebarNavigate) {
+      onSidebarNavigate(item.id)
     }
+    layer.dismiss()
   }
 
   return (
-    <>
+    <ModalLayerContext.Provider value={layer.id}>
+      <div ref={layer.boundaryRef} style={{ display: 'contents' }}>
       {/* Overlay */}
       <div
-        onClick={onClose}
+        onClick={layer.dismiss}
         style={{
           position: 'fixed',
           inset: 0,
           backgroundColor: 'rgba(0, 0, 0, 0.5)',
-          zIndex: Z_INDEX.drawerBackdrop,
-          animation: 'fadeIn 0.2s ease'
+          zIndex: `calc(${Z_INDEX.drawerBackdrop} + var(--forge-modal-layer-offset, 0))`,
+          animation: 'var(--forge-motion-animation, fadeIn 0.2s ease)'
         }}
       />
 
       {/* Menu panel */}
-      <div style={{
+      <div id={id} ref={layer.dialogRef} role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} tabIndex={-1} style={{
         position: 'fixed',
         top: 0,
         right: 0,
@@ -1424,11 +1528,11 @@ function MobileMenu({
         width: 300,
         maxWidth: '85vw',
         backgroundColor: 'var(--bg-secondary)',
-        zIndex: Z_INDEX.drawer,
+        zIndex: `calc(${Z_INDEX.drawer} + var(--forge-modal-layer-offset, 0))`,
         display: 'flex',
         flexDirection: 'column',
-        animation: 'slideInRight 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
-        borderRadius: '16px 0 0 16px'
+        animation: 'var(--forge-motion-animation, slideInRight 0.25s cubic-bezier(0.4, 0, 0.2, 1))',
+        borderRadius: 'var(--radius-lg) 0 0 var(--radius-lg)'
       }}>
         {/* Header */}
         <div style={{
@@ -1438,7 +1542,7 @@ function MobileMenu({
           padding: '1rem 1.25rem',
           borderBottom: '1px solid var(--border-subtle)'
         }}>
-          <span style={{
+          <span id={`${id}-title`} style={{
             fontSize: '1rem',
             fontWeight: 600,
             color: 'var(--text-primary)'
@@ -1446,7 +1550,10 @@ function MobileMenu({
             Menu
           </span>
           <button
-            onClick={onClose}
+            ref={layer.initialFocusRef}
+            type="button"
+            aria-label="Close menu"
+            onClick={layer.dismiss}
             onMouseEnter={() => setCloseButtonHovered(true)}
             onMouseLeave={() => setCloseButtonHovered(false)}
             style={{
@@ -1468,7 +1575,7 @@ function MobileMenu({
         </div>
 
         {/* Items */}
-        <div style={{
+        <nav aria-label="Mobile navigation" style={{
           flex: 1,
           overflowY: 'auto',
           overflowX: 'hidden',
@@ -1485,15 +1592,18 @@ function MobileMenu({
                 ])
               : null
             const hasSubItems = megaItems !== null || (!!item.dropdownItems && item.dropdownItems.length > 0)
-            const isExpanded = expandedItems.has(item.id)
+            const groupId = `${id}-main-${encodeURIComponent(item.id)}`
+            const isExpanded = expandedItems.has(groupId)
 
             if (!hasSubItems) {
               return (
                 <MobileMenuItem
+                  solidActive={solidActive}
                   key={item.id}
                   item={item}
                   isActive={value === item.id}
                   onClick={() => onItemClick(item)}
+                  hasNavigateHandler={hasNavigateHandler}
                   index={index}
                 />
               )
@@ -1502,7 +1612,11 @@ function MobileMenu({
             return (
               <div key={item.id}>
                 <button
-                  onClick={() => toggleExpanded(item.id)}
+                  type="button"
+                  aria-expanded={isExpanded}
+                  aria-controls={isExpanded ? groupId : undefined}
+                  aria-current={value === item.id ? 'page' : undefined}
+                  onClick={() => toggleExpanded(groupId)}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -1518,10 +1632,10 @@ function MobileMenu({
                     cursor: 'pointer',
                     textAlign: 'left',
                     transition: 'background-color 0.15s ease',
-                    animation: `slideInRight 0.25s ease ${index * 0.03}s both`
+                    animation: `var(--forge-motion-animation, slideInRight 0.25s ease ${index * 0.03}s both)`
                   }}
                 >
-                  {item.icon && <span style={{ display: 'flex', fontSize: 20 }}>{item.icon}</span>}
+                  {item.icon && <span aria-hidden="true" style={{ display: 'flex', fontSize: 20 }}>{item.icon}</span>}
                   <span style={{ flex: 1 }}>{item.label}</span>
                   <ChevronDown20Regular style={{
                     transition: 'transform 0.2s ease',
@@ -1531,7 +1645,7 @@ function MobileMenu({
                 </button>
 
                 {isExpanded && (
-                  <div style={{ marginLeft: '0.5rem', marginTop: '0.25rem', marginBottom: '0.25rem' }}>
+                  <div id={groupId} style={{ marginLeft: '0.5rem', marginTop: '0.25rem', marginBottom: '0.25rem' }}>
                     {item.mega && megaItems && megaItems.map(entry => {
                       if ('__title' in entry) {
                         return (
@@ -1551,16 +1665,18 @@ function MobileMenu({
                         <div key={entry.id} style={{ padding: '0 0.25rem' }}>
                           <NavDropdownMenuItem
                             item={entry.__item}
-                            onSelect={onClose}
+                            onSelect={layer.dismiss}
                           />
                         </div>
                       )
                     })}
+                    {item.mega?.featured && <NavMegaFeaturedCard featured={item.mega.featured} onSelect={layer.dismiss} />}
+                    {item.mega?.footer && <MegaFooter onNavigate={layer.dismiss} style={{ padding: '.5rem .75rem' }}>{item.mega.footer}</MegaFooter>}
                     {!item.mega && item.dropdownItems && item.dropdownItems.map(dropItem => (
                       <div key={dropItem.id} style={{ padding: '0 0.25rem' }}>
                         <NavDropdownMenuItem
                           item={dropItem}
-                          onSelect={onClose}
+                          onSelect={layer.dismiss}
                         />
                       </div>
                     ))}
@@ -1597,13 +1713,24 @@ function MobileMenu({
                   {section.items.map(item => {
                     const isActive = sidebarActiveId === item.id
                     const hasChildren = item.children && item.children.length > 0
-                    const isExpanded = expandedItems.has(item.id)
+                    const href = hasChildren ? undefined : item.href
+                    const Trigger = href ? 'a' : 'button'
+                    const isExpanded = expandedItems.has(`sidebar-${item.id}`)
+                    const groupId = `${id}-sidebar-${encodeURIComponent(item.id)}`
                     const hasActiveChild = hasChildren && item.children!.some(c => c.id === sidebarActiveId)
 
                     return (
                       <div key={item.id}>
-                        <button
-                          onClick={() => handleSidebarItemClick(item)}
+                        <Trigger
+                          href={href}
+                          type={href ? undefined : 'button'}
+                          aria-current={isActive ? 'page' : undefined}
+                          aria-expanded={hasChildren ? isExpanded : undefined}
+                          aria-controls={hasChildren && isExpanded ? groupId : undefined}
+                          onClick={event => {
+                            if (hasChildren) toggleExpanded(`sidebar-${item.id}`)
+                            else handleSidebarItemClick(item, event)
+                          }}
                           style={{
                             display: 'flex',
                             alignItems: 'center',
@@ -1618,15 +1745,16 @@ function MobileMenu({
                             fontWeight: isActive || hasActiveChild ? 500 : 400,
                             cursor: 'pointer',
                             textAlign: 'left',
+                            textDecoration: 'none',
                             transition: 'background-color 0.15s ease'
                           }}
                         >
-                          {item.icon && <span style={{ fontSize: 20, display: 'flex' }}>{item.icon}</span>}
+                          {item.icon && <span aria-hidden="true" style={{ fontSize: 20, display: 'flex' }}>{item.icon}</span>}
                           <span style={{ flex: 1 }}>{item.label}</span>
                           {item.badge !== undefined && item.badge !== 0 && (
                             <span style={{
-                              backgroundColor: isActive ? 'var(--brand-primary)' : 'var(--bg-tertiary)',
-                              color: isActive ? 'white' : 'var(--text-secondary)',
+                              backgroundColor: isActive ? 'var(--bg-active)' : 'var(--bg-tertiary)',
+                              color: isActive ? 'var(--active-color)' : 'var(--text-secondary)',
                               padding: '0.125rem 0.5rem',
                               borderRadius: 'var(--radius-lg)',
                               fontSize: '0.75rem',
@@ -1642,24 +1770,21 @@ function MobileMenu({
                               color: 'var(--text-muted)'
                             }} />
                           )}
-                        </button>
+                        </Trigger>
 
                         {/* Children */}
                         {hasChildren && isExpanded && (
-                          <div style={{ marginLeft: '1rem', marginTop: '0.25rem' }}>
+                          <div id={groupId} style={{ marginLeft: '1rem', marginTop: '0.25rem' }}>
                             {item.children!.map(child => {
                               const isChildActive = sidebarActiveId === child.id
+                              const ChildTrigger = child.href ? 'a' : 'button'
                               return (
-                                <button
+                                <ChildTrigger
                                   key={child.id}
-                                  onClick={() => {
-                                    if (child.onClick) {
-                                      child.onClick()
-                                    } else if (onSidebarNavigate) {
-                                      onSidebarNavigate(child.id)
-                                    }
-                                    onClose()
-                                  }}
+                                  href={child.href}
+                                  type={child.href ? undefined : 'button'}
+                                  aria-current={isChildActive ? 'page' : undefined}
+                                  onClick={event => handleSidebarItemClick(child, event)}
                                   style={{
                                     display: 'flex',
                                     alignItems: 'center',
@@ -1674,12 +1799,13 @@ function MobileMenu({
                                     fontWeight: isChildActive ? 500 : 400,
                                     cursor: 'pointer',
                                     textAlign: 'left',
+                                    textDecoration: 'none',
                                     transition: 'color 0.15s ease'
                                   }}
                                 >
                                   {child.icon && <span style={{ fontSize: 16, display: 'flex' }}>{child.icon}</span>}
                                   <span style={{ flex: 1 }}>{child.label}</span>
-                                </button>
+                                </ChildTrigger>
                               )
                             })}
                           </div>
@@ -1691,349 +1817,26 @@ function MobileMenu({
               ))}
             </>
           )}
-        </div>
+        </nav>
 
         {/* Actions */}
         {actions && (
           <div style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: 'var(--spacing-sm)',
             padding: '1rem 1.25rem',
             borderTop: '1px solid var(--border-subtle)',
-            animation: 'slideInUp 0.3s ease 0.1s both'
+            animation: 'var(--forge-motion-animation, slideInUp 0.3s ease 0.1s both)'
           }}>
             {actions}
           </div>
         )}
       </div>
-    </>
-  )
-}
-
-// ============================================
-// BOTTOM NAV ITEM (with built-in animations)
-// ============================================
-interface BottomNavItemProps {
-  item: NavbarItem
-  isActive: boolean
-  onClick: () => void
-}
-
-function BottomNavItem({ item, isActive, onClick }: BottomNavItemProps) {
-  const [isPressed, setIsPressed] = useState(false)
-
-  return (
-    <button
-      onClick={onClick}
-      onTouchStart={() => setIsPressed(true)}
-      onTouchEnd={() => setIsPressed(false)}
-      onMouseDown={() => setIsPressed(true)}
-      onMouseUp={() => setIsPressed(false)}
-      onMouseLeave={() => setIsPressed(false)}
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        gap: '0.25rem',
-        padding: '0.5rem 1rem',
-        backgroundColor: 'transparent',
-        border: 'none',
-        color: isActive ? ACTIVE_COLOR : 'var(--text-muted)',
-        cursor: 'pointer',
-        transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
-        transform: isPressed ? 'scale(0.9)' : 'scale(1)',
-        position: 'relative'
-      }}
-    >
-      {/* Icon with scale animation */}
-      <span style={{
-        display: 'flex',
-        fontSize: 24,
-        transition: 'transform 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-        transform: isActive ? 'scale(1.1)' : 'scale(1)'
-      }}>
-        {item.icon}
-      </span>
-
-      {/* Label */}
-      <span style={{
-        fontSize: '0.625rem',
-        fontWeight: isActive ? 600 : 400,
-        transition: 'all 0.15s ease'
-      }}>
-        {item.label}
-      </span>
-
-      {/* Active indicator dot */}
-      <span style={{
-        position: 'absolute',
-        bottom: 4,
-        left: '50%',
-        transform: `translateX(-50%) scale(${isActive ? 1 : 0})`,
-        width: 4,
-        height: 4,
-        borderRadius: '50%',
-        backgroundColor: ACTIVE_COLOR,
-        transition: 'transform 0.2s cubic-bezier(0.4, 0, 0.2, 1)'
-      }} />
-
-      {/* Badge */}
-      {item.badge !== undefined && item.badge !== 0 && (
-        <span style={{
-          position: 'absolute',
-          top: 2,
-          right: '50%',
-          transform: 'translateX(14px)',
-          minWidth: 16,
-          height: 16,
-          borderRadius: 'var(--radius-md)',
-          backgroundColor: 'var(--color-error)',
-          color: 'white',
-          fontSize: '0.625rem',
-          fontWeight: 600,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '0 4px',
-          animation: 'scaleIn 0.2s ease'
-        }}>
-          {typeof item.badge === 'number' && item.badge > 99 ? '99+' : item.badge}
-        </span>
-      )}
-    </button>
-  )
-}
-
-// ============================================
-// BOTTOM NAV (Mobile tab bar)
-// ============================================
-const defaultBottomNavItems: NavbarItem[] = [
-  { id: 'home', label: 'Home', icon: <Home20Regular /> },
-  { id: 'favorites', label: 'Favorites', icon: <Heart20Regular /> },
-  { id: 'profile', label: 'Profile', icon: <Person20Regular /> },
-  { id: 'settings', label: 'Settings', icon: <Settings20Regular /> }
-]
-
-interface BottomNavProps {
-  items?: NavbarItem[]
-  value?: string
-  onNavigate?: (id: string) => void
-  variant?: 'fixed' | 'floating'
-}
-
-export function BottomNav({ items, value = 'home', onNavigate, variant = 'floating' }: BottomNavProps) {
-  const navItems = items ?? defaultBottomNavItems
-  const navRef = useRef<HTMLDivElement>(null)
-  const buttonRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
-  const [indicatorStyle, setIndicatorStyle] = useState({ left: 0, width: 0, opacity: 0 })
-
-  const handleClick = (item: NavbarItem) => {
-    if (item.onClick) {
-      item.onClick()
-    } else if (onNavigate) {
-      onNavigate(item.id)
-    }
-  }
-
-  // Update indicator position
-  useEffect(() => {
-    if (!value || !navRef.current) return
-
-    const activeButton = buttonRefs.current.get(value)
-    if (activeButton) {
-      // Use offsetLeft/offsetWidth (pre-transform) so indicator stays aligned
-      // under transform: scale() ancestors.
-      const nav = navRef.current
-      let left = activeButton.offsetLeft
-      let op = activeButton.offsetParent as HTMLElement | null
-      while (op && op !== nav && nav.contains(op)) {
-        left += op.offsetLeft
-        op = op.offsetParent as HTMLElement | null
-      }
-      setIndicatorStyle({
-        left,
-        width: activeButton.offsetWidth,
-        opacity: 1
-      })
-    }
-  }, [value])
-
-  const displayItems = navItems.slice(0, 5)
-
-  if (variant === 'fixed') {
-    return (
-      <nav style={{
-        position: 'fixed',
-        bottom: 0,
-        left: 0,
-        right: 0,
-        height: 64,
-        backgroundColor: 'var(--bg-secondary)',
-        borderTop: '1px solid var(--border-subtle)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-around',
-        zIndex: Z_INDEX.sticky,
-        paddingBottom: 'env(safe-area-inset-bottom)'
-      }}>
-        {displayItems.map(item => (
-          <BottomNavItem
-            key={item.id}
-            item={item}
-            isActive={value === item.id}
-            onClick={() => handleClick(item)}
-          />
-        ))}
-      </nav>
-    )
-  }
-
-  // Floating variant (default)
-  return (
-    <nav style={{
-      height: 56,
-      backgroundColor: 'var(--bg-secondary)',
-      borderRadius: 99,
-      padding: '0.375rem'
-    }}>
-      <div
-        ref={navRef}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-around',
-          height: '100%',
-          position: 'relative'
-        }}
-      >
-        {/* Sliding indicator */}
-        <div
-          style={{
-            position: 'absolute',
-            left: indicatorStyle.left,
-            width: indicatorStyle.width,
-            height: '100%',
-            backgroundColor: 'var(--bg-tertiary)',
-            borderRadius: 99,
-            transition: 'left 0.25s ease, width 0.25s ease, opacity 0.15s ease',
-            opacity: indicatorStyle.opacity,
-            pointerEvents: 'none'
-          }}
-        />
-
-        {displayItems.map(item => {
-          const isActive = value === item.id
-          return (
-            <button
-              key={item.id}
-              ref={el => { if (el) buttonRefs.current.set(item.id, el) }}
-              onClick={() => handleClick(item)}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '0.125rem',
-                flex: 1,
-                padding: '0.5rem 0.25rem',
-                minHeight: 44,
-                backgroundColor: 'transparent',
-                border: 'none',
-                borderRadius: 99,
-                color: isActive ? ACTIVE_COLOR : 'var(--text-muted)',
-                cursor: 'pointer',
-                position: 'relative',
-                transition: 'color 0.15s ease'
-              }}
-            >
-              <span style={{ display: 'flex', fontSize: 20 }}>{item.icon}</span>
-              <span style={{ fontSize: '0.5625rem', fontWeight: isActive ? 500 : 400 }}>{item.label}</span>
-              {item.badge !== undefined && item.badge !== 0 && (
-                <span style={{
-                  position: 'absolute',
-                  top: 4,
-                  right: '50%',
-                  transform: 'translateX(16px)',
-                  minWidth: 16,
-                  height: 16,
-                  borderRadius: 8,
-                  backgroundColor: '#ef4444',
-                  color: 'white',
-                  fontSize: '0.625rem',
-                  fontWeight: 600,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}>
-                  {typeof item.badge === 'number' && item.badge > 99 ? '99+' : item.badge}
-                </span>
-              )}
-            </button>
-          )
-        })}
       </div>
-    </nav>
+    </ModalLayerContext.Provider>
   )
 }
 
-// ============================================
-// TOP BAR (Simple app header)
-// ============================================
-interface TopBarProps {
-  title?: string
-  subtitle?: string
-  leftAction?: ReactNode
-  rightActions?: ReactNode
-  transparent?: boolean
-}
-
-export function TopBar({
-  title,
-  subtitle,
-  leftAction,
-  rightActions,
-  transparent = false
-}: TopBarProps) {
-  return (
-    <header style={{
-      display: 'flex',
-      alignItems: 'center',
-      gap: '0.75rem',
-      height: 56,
-      padding: '0 1rem',
-      backgroundColor: transparent ? 'transparent' : 'var(--bg-secondary)'
-    }}>
-      {/* Left action */}
-      {leftAction}
-
-      {/* Title */}
-      <div style={{ flex: 1, minWidth: 0 }}>
-        {title && (
-          <h1 style={{
-            fontSize: '1.0625rem',
-            fontWeight: 600,
-            color: 'var(--text-primary)',
-            margin: 0,
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis'
-          }}>
-            {title}
-          </h1>
-        )}
-        {subtitle && (
-          <p style={{
-            fontSize: '0.75rem',
-            color: 'var(--text-muted)',
-            margin: 0
-          }}>
-            {subtitle}
-          </p>
-        )}
-      </div>
-
-      {/* Right actions */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-        {rightActions}
-      </div>
-    </header>
-  )
-}
+export { BottomNav } from './BottomNav'

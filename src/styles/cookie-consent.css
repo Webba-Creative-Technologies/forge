@@ -1,0 +1,51 @@
+.forge-cookie-consent {
+  box-sizing: border-box;
+  container: forge-cookie / inline-size;
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+}
+.forge-cookie-consent[data-placement="viewport"] {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  max-height: calc(100dvh - 1rem);
+  overflow: auto;
+}
+.forge-cookie-consent[data-placement="viewport"][data-position="top"] { top: 0; bottom: auto; }
+.forge-cookie-consent[data-variant="floating"],
+.forge-cookie-consent:is([data-position="bottom-left"], [data-position="bottom-right"]) {
+  width: min(100%, 26.25rem);
+  align-items: stretch;
+  flex-direction: column;
+  border-radius: var(--radius-md);
+}
+.forge-cookie-consent[data-placement="viewport"]:is([data-variant="floating"], [data-position="bottom-left"], [data-position="bottom-right"]) {
+  width: min(calc(100% - 2rem), 26.25rem);
+  left: auto;
+  right: 1rem;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+}
+.forge-cookie-consent[data-placement="viewport"][data-position="bottom-left"] { left: 1rem; right: auto; }
+.forge-cookie-consent[data-placement="viewport"][data-variant="floating"][data-position="top"] { top: 1rem; bottom: auto; }
+.forge-cookie-copy { flex: 1 1 18rem; min-width: 0; }
+.forge-cookie-consent:is([data-variant="floating"], [data-position="bottom-left"], [data-position="bottom-right"]) .forge-cookie-copy { flex: none; }
+.forge-cookie-copy h2 { display: flex; align-items: center; gap: .5rem; margin: 0 0 .25rem; font-size: .9375rem; font-weight: 600; }
+.forge-cookie-copy h2 svg { flex: none; }
+.forge-cookie-description { font-size: .875rem; line-height: 1.5; color: var(--text-secondary); overflow-wrap: anywhere; }
+.forge-cookie-options { display: grid; gap: .75rem; min-width: 0; }
+.forge-cookie-consent .forge-cookie-options { flex: 1 0 100%; }
+.forge-cookie-consent:has(.forge-cookie-options) .forge-cookie-copy { flex-basis: 100%; }
+.forge-cookie-description + .forge-cookie-options { margin-top: 1rem; }
+.forge-cookie-actions { display: flex; align-items: center; justify-content: flex-end; gap: .5rem; flex-wrap: wrap; }
+@container forge-cookie (max-width: 24rem) {
+  .forge-cookie-actions { width: 100%; flex-direction: column; align-items: stretch; }
+  .forge-cookie-actions > button { min-width: 100%; white-space: normal; }
+}

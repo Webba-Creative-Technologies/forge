@@ -1,0 +1,70 @@
+:is([data-forge-part="badge"], .forge-badge) {
+  --badge-fill: var(--bg-tertiary);
+  --badge-hover-fill: var(--badge-fill);
+  --badge-hover-border: color-mix(in srgb, currentColor 32%, transparent);
+  --badge-hover-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  flex: none;
+  gap: .25rem;
+  width: fit-content;
+  max-width: 100%;
+  padding: .25rem .5rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background-color: var(--badge-fill);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: .75rem;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-decoration: none;
+}
+:is([data-forge-part="badge"], .forge-badge):is([data-size="sm"], .forge-badge-size-sm) { padding: .125rem .375rem; font-size: .625rem; }
+:is([data-forge-part="badge"], .forge-badge):is([data-size="lg"], .forge-badge-size-lg) { padding: .375rem .75rem; font-size: .8125rem; }
+:is([data-variant="default"], .forge-badge-variant-default, [data-variant="primary"], .forge-badge-variant-primary):is([data-forge-part="badge"], .forge-badge) {
+  --badge-fill: var(--brand-fill);
+  --badge-hover-fill: color-mix(in srgb, var(--badge-fill) 90%, black);
+  color: var(--brand-on-primary);
+}
+:is([data-forge-part="badge"], .forge-badge):is([data-variant="danger"], .forge-badge-variant-danger, [data-variant="destructive"], .forge-badge-variant-destructive) {
+  --badge-fill: var(--danger-button-fill, #b91c1c);
+  --badge-hover-fill: color-mix(in srgb, var(--badge-fill) 90%, black);
+  color: white;
+}
+:is([data-forge-part="badge"], .forge-badge):is([data-variant="secondary"], .forge-badge-variant-secondary) { --badge-fill: var(--bg-secondary); --badge-hover-fill: var(--bg-tertiary); border-color: var(--border-subtle); color: var(--text-primary); }
+:is([data-forge-part="badge"], .forge-badge):is([data-variant="outline"], .forge-badge-variant-outline) { --badge-fill: transparent; --badge-hover-fill: var(--bg-hover); --badge-hover-border: var(--border-control); border-color: var(--border-control); color: var(--text-primary); }
+:is([data-forge-part="badge"], .forge-badge):is([data-variant="ghost"], .forge-badge-variant-ghost) { --badge-fill: transparent; --badge-hover-fill: var(--bg-hover); --badge-hover-border: transparent; color: var(--text-primary); }
+:is([data-forge-part="badge"], .forge-badge):is([data-variant="link"], .forge-badge-variant-link) { --badge-fill: transparent; --badge-hover-border: transparent; --badge-hover-decoration: underline; color: var(--brand-text); }
+:is([data-forge-part="badge"], .forge-badge):is([data-variant="success"], .forge-badge-variant-success) { --badge-fill: color-mix(in srgb, var(--success) 20%, transparent); color: var(--success-text); }
+:is([data-forge-part="badge"], .forge-badge):is([data-variant="warning"], .forge-badge-variant-warning) { --badge-fill: color-mix(in srgb, var(--warning) 20%, transparent); color: var(--warning-text); }
+:is([data-forge-part="badge"], .forge-badge):is([data-variant="error"], .forge-badge-variant-error) { --badge-fill: color-mix(in srgb, var(--error) 20%, transparent); color: var(--error-text); }
+:is([data-forge-part="badge"], .forge-badge):is([data-variant="info"], .forge-badge-variant-info) { --badge-fill: color-mix(in srgb, var(--info) 20%, transparent); color: var(--info-text); }
+:is([data-forge-part="badge"], .forge-badge) [data-icon] { display: inline-flex; width: 1em; height: 1em; flex-shrink: 0; }
+:is([data-forge-part="badge"], .forge-badge)[data-dismissible] { padding-inline-end: .25rem; }
+[data-badge-dot] { display: inline-block; width: .375rem; height: .375rem; border-radius: 50%; background: currentColor; }
+[data-badge-label], [data-badge-dismiss] {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: inherit;
+}
+[data-badge-dismiss] { justify-content: center; width: 1.125rem; height: 1.125rem; border-radius: var(--radius-sm); }
+[data-badge-dismiss]:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+:is(a[href], button, [role="link"], [role="button"]):is([data-forge-part="badge"], .forge-badge, [data-badge-label], [data-badge-dismiss]):not(:disabled, [aria-disabled="true"]) { cursor: pointer; }
+:is([data-forge-part="badge"], .forge-badge):is(:where(a[href], button, [role="link"], [role="button"]):not(:disabled, [aria-disabled="true"]):hover,
+  :has(> [data-badge-label]:where(a[href], button, [role="link"], [role="button"]):not(:disabled, [aria-disabled="true"]):hover)) {
+  background-color: var(--badge-hover-fill);
+  border-color: var(--badge-hover-border);
+  text-decoration: var(--badge-hover-decoration);
+}
+:is([data-forge-part="badge"], .forge-badge, [data-badge-label], [data-badge-dismiss]):focus-visible {
+  outline: 2px solid var(--focus-ring); outline-offset: 2px;
+}

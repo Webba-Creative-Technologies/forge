@@ -1,0 +1,85 @@
+/* The native field and the primitive entries share the Forge medium dimensions. */
+[data-slot="slider"], [data-slot="slider-control"] {
+  --slider-track-size: 6px;
+  position: relative; display: flex; align-items: center; width: 100%; min-height: 34px;
+  touch-action: none; user-select: none;
+}
+[data-slot="slider"][data-orientation="vertical"], [data-slot="slider-control"][data-orientation="vertical"] {
+  min-height: 10rem; height: 100%; width: 34px; flex-direction: column;
+}
+[data-slot="slider"][data-disabled] { opacity: .5; cursor: not-allowed; }
+[data-slot="slider-track"] {
+  position: relative; flex: 1; width: 100%; height: var(--slider-track-size);
+  background: var(--bg-tertiary); border-radius: 999px;
+}
+[data-slot="slider"][data-orientation="vertical"] [data-slot="slider-track"] { width: var(--slider-track-size); height: 100%; }
+[data-slot="slider-range"] { position: absolute; height: 100%; border-radius: inherit; background: var(--brand-primary); }
+[data-slot="slider"][data-orientation="vertical"] [data-slot="slider-range"] { width: 100%; height: auto; }
+[data-slot="slider-thumb"] {
+  position: relative; display: block; box-sizing: border-box; width: 18px; height: 18px;
+  border-radius: 50%; cursor: grab;
+}
+/* Animate the face, so scaling never displaces the primitive's positioning anchor. */
+[data-slot="slider-knob"] {
+  position: absolute; inset: 0; box-sizing: border-box; pointer-events: none;
+  border: 1px solid var(--border-control); border-radius: inherit; background: white;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 15%);
+}
+[data-slot="slider-knob"]::before {
+  content: ''; position: absolute; inset: 30%; border-radius: 50%;
+  background: var(--brand-primary); opacity: .9; transform: scale(0);
+}
+[data-slot="slider-knob"]::after {
+  content: ''; position: absolute; top: 3px; inset-inline: 3px; height: 35%;
+  border-radius: inherit; background: linear-gradient(white, rgb(255 255 255 / 30%));
+}
+@media (hover: hover) {
+  [data-slot="slider"]:not([data-disabled]) [data-slot="slider-thumb"]:hover > [data-slot="slider-knob"] {
+    transform: scale(1.15); box-shadow: 0 6px 16px rgb(0 0 0 / 25%);
+  }
+}
+[data-slot="slider"][data-disabled] [data-slot="slider-thumb"] { cursor: not-allowed; }
+[data-slot="slider"]:not([data-disabled]):active [data-slot="slider-thumb"]:is(:active, [data-dragging], :focus-within) {
+  cursor: grabbing;
+}
+[data-slot="slider"]:not([data-disabled]):active [data-slot="slider-thumb"]:is(:active, [data-dragging], :focus-within) > [data-slot="slider-knob"] {
+  transform: scale(.95); box-shadow: 0 4px 16px rgb(0 0 0 / 25%); transition-duration: .1s;
+}
+[data-slot="slider"]:not([data-disabled]):active [data-slot="slider-thumb"]:is(:active, [data-dragging], :focus-within) > [data-slot="slider-knob"]::before {
+  transform: scale(1);
+}
+[data-slot="slider-thumb"]::before { content: ''; position: absolute; inset: -6px; border-radius: 50%; }
+[data-slot="slider-thumb"]:is(:focus-visible, [data-focus-visible], [data-forge-keyboard-focus], :has([data-forge-keyboard-focus])), [data-slot="slider-thumb"]:has(:is(:focus-visible, [data-forge-keyboard-focus])) { outline: var(--forge-focus-outline, 2px solid var(--focus-ring)); outline-offset: 2px; }
+[data-slot="slider"][data-orientation="horizontal"] [data-aria-track] > [data-slot="slider-thumb"] { top: 50%; }
+[data-slot="slider"][data-orientation="vertical"] [data-aria-track] > [data-slot="slider-thumb"] { left: 50%; }
+
+[data-slot="slider-value-tip"], [data-slot="slider-thumb"][role="slider"]::after {
+  position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+  padding: .375rem .625rem; white-space: nowrap; border-radius: var(--radius-md);
+  background: var(--bg-primary); color: var(--text-primary); border: 1px solid var(--border-color);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 15%); font-size: .75rem; font-weight: 600;
+  pointer-events: none; visibility: hidden; z-index: 1;
+}
+[data-slot="slider-thumb"][role="slider"]::after { content: attr(aria-valuenow); }
+[data-slot="slider"]:not([data-disabled]) [data-slot="slider-thumb"]:is(:hover, :focus-within, [data-dragging]) > [data-slot="slider-value-tip"],
+[data-slot="slider"]:not([data-disabled]) [data-slot="slider-thumb"][role="slider"]:is(:hover, :focus-visible, :active)::after { visibility: visible; }
+@media (hover: hover) {
+  [data-slot="slider"]:not([data-disabled]):has([data-slot="slider-thumb"]:hover) [data-slot="slider-track"] { --slider-track-size: 8px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot="slider-track"] { transition: height .2s ease, width .2s ease; }
+  [data-slot="slider-knob"] { transition: transform .5s cubic-bezier(.4, 0, .2, 1), box-shadow .5s; }
+  [data-slot="slider-knob"]::before { transition: transform .2s cubic-bezier(.34, 1.56, .64, 1); }
+  [data-slot="slider"] { --slider-entry-origin: 0%; --slider-entry-time: .5s cubic-bezier(.4, 0, .2, 1) .1s backwards; }
+  [data-slot="slider"][data-slider-multiple], [data-aria-track][data-slider-multiple] { --slider-entry-origin: 50%; }
+  [data-orientation="horizontal"] > [data-slot="slider-thumb"],
+  [data-orientation="horizontal"] > span:has(> [data-slot="slider-thumb"]),
+  [data-orientation="horizontal"] [data-aria-track] > [data-slot="slider-thumb"] { animation: forge-slider-enter-inline var(--slider-entry-time); }
+  [data-orientation="vertical"] > [data-slot="slider-thumb"],
+  [data-orientation="vertical"] > span:has(> [data-slot="slider-thumb"]) { animation: forge-slider-enter-bottom var(--slider-entry-time); }
+  [data-orientation="vertical"] [data-aria-track] > [data-slot="slider-thumb"] { animation: forge-slider-enter-top var(--slider-entry-time); }
+  [data-slot="slider"]:focus-within { --slider-entry-time: 0s; }
+}
+@keyframes forge-slider-enter-inline { from { inset-inline-start: var(--slider-entry-origin); } }
+@keyframes forge-slider-enter-bottom { from { bottom: var(--slider-entry-origin); } }
+@keyframes forge-slider-enter-top { from { top: calc(100% - var(--slider-entry-origin)); } }

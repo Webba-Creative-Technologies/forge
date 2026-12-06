@@ -1,0 +1,26 @@
+[data-slot="message-group"] { display: flex; flex-direction: column; min-width: 0; gap: .25rem; }
+[data-slot="message"] { --forge-message-footer-offset: 0px; position: relative; display: flex; gap: .5rem; width: 100%; min-width: 0; align-items: flex-end; }
+[data-slot="message"][data-align="end"] { flex-direction: row-reverse; }
+[data-slot="message-avatar"] { display: flex; align-self: flex-end; flex: 0 0 auto; align-items: center; justify-content: center; margin-block-end: var(--forge-message-footer-offset, 0px); }
+[data-slot="message-avatar"]:empty { width: 2rem; }
+[data-slot="message-content"] { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: .625rem; min-width: 0; overflow-wrap: anywhere; }
+[data-slot="message"][data-align="end"] > [data-slot="message-content"] { align-items: flex-end; }
+[data-slot="message"] [data-forge-part="bubble"] { max-inline-size: 100%; margin-inline: 0; }
+[data-slot="message-content"] > [data-forge-part="bubble-group"] { max-inline-size: 100%; align-items: flex-start; }
+[data-slot="message"][data-align="end"] > [data-slot="message-content"] > [data-forge-part="bubble-group"] { align-items: flex-end; }
+[data-slot="message-header"], [data-slot="message-footer"] {
+  display: flex; flex-wrap: wrap; align-items: center; min-width: 0; max-width: 100%; gap: .25rem;
+  font-size: .75rem; line-height: 1rem; color: var(--text-secondary);
+}
+[data-slot="message-header"] { align-self: flex-start; font-weight: 600; }
+[data-slot="message"][data-align="end"] > [data-slot="message-content"] > [data-slot="message-footer"] { justify-content: flex-end; }
+
+/* Keep avatar labels inside the transcript at either edge. */
+[data-forge-part="chat-box"] [data-slot="message-avatar"] { --avatar-tooltip-shift: 0%; }
+[data-forge-part="chat-box"] :is([data-align="start"]:dir(ltr), [data-align="end"]:dir(rtl)) > [data-slot="message-avatar"] {
+  --avatar-tooltip-left: 0; --avatar-tooltip-arrow-left: 1rem;
+}
+[data-forge-part="chat-box"] :is([data-align="end"]:dir(ltr), [data-align="start"]:dir(rtl)) > [data-slot="message-avatar"] {
+  --avatar-tooltip-left: auto; --avatar-tooltip-right: 0;
+  --avatar-tooltip-arrow-left: auto; --avatar-tooltip-arrow-right: 1rem; --avatar-tooltip-arrow-shift: 50%;
+}

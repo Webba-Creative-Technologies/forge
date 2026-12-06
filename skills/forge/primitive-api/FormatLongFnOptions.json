@@ -1,0 +1,1 @@
+{"calendar-locales":{"FormatLongFnOptions":{"declaration":"export interface FormatLongFnOptions {\n    width?: FormatLongWidth;\n}","variants":[],"signatures":[]}}}

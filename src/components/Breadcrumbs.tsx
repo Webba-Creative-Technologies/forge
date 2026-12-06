@@ -1,10 +1,15 @@
-import { ReactNode, Fragment } from 'react'
-import { Home20Regular } from '@fluentui/react-icons'
-import { useInteractionState } from '../hooks/useInteractionState'
+import {
+  Children, Fragment, forwardRef, type AnchorHTMLAttributes, type CSSProperties, type HTMLAttributes,
+  type LiHTMLAttributes, type MouseEventHandler, type OlHTMLAttributes, type ReactElement, type ReactNode,
+} from 'react'
+import { ChevronRight16Regular, Home20Regular, MoreHorizontal20Regular } from '@fluentui/react-icons'
+import { DropdownMenu } from './Dropdown'
+import { Button } from './Button'
+import { useForwardedElement } from '../hooks/useForwardedElement'
+import { useForgePart } from '../hooks/useForgePart'
+import '../styles/breadcrumb.css'
 
-// ============================================
-// TYPES
-// ============================================
+/** Data record for the item-driven Breadcrumbs API. */
 export interface BreadcrumbItem {
   label: string
   href?: string
@@ -12,354 +17,159 @@ export interface BreadcrumbItem {
   icon?: ReactNode
 }
 
-// ============================================
-// HOME BUTTON (internal)
-// ============================================
-function HomeButton({ href, onClick, iconSize }: { href?: string; onClick?: () => void; iconSize: number }) {
-  const { hovered: isHovered, pressed: isPressed, bind } = useInteractionState()
+export const Breadcrumb = forwardRef<HTMLElement, HTMLAttributes<HTMLElement>>(function Breadcrumb(props, ref) {
+  return <nav aria-label="breadcrumb" {...props} ref={ref} data-slot="breadcrumb" />
+})
 
-  return (
-    <a
-      href={href}
-      onClick={(e) => {
-        if (onClick) {
-          e.preventDefault()
-          onClick()
-        }
-      }}
-      {...bind}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: 28,
-        height: 28,
-        borderRadius: 'var(--radius-sm)',
-        color: isHovered ? 'var(--brand-primary)' : 'var(--text-muted)',
-        backgroundColor: isHovered ? 'var(--bg-tertiary)' : 'transparent',
-        textDecoration: 'none',
-        transition: 'all 0.15s ease',
-        transform: isPressed ? 'scale(0.92)' : isHovered ? 'scale(1.05)' : 'scale(1)'
-      }}
-    >
-      <Home20Regular style={{ fontSize: iconSize }} />
-    </a>
-  )
+export const breadcrumbListStyle: CSSProperties = {
+  display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', listStyle: 'none',
+  margin: 0, padding: 0, color: 'var(--text-secondary)', fontSize: '0.875rem', lineHeight: 1.5,
+}
+export const breadcrumbItemStyle: CSSProperties = {
+  display: 'inline-flex', alignItems: 'center', minWidth: 0, gap: '0.375rem', overflowWrap: 'anywhere',
 }
 
-// ============================================
-// BREADCRUMB ITEM COMPONENT (internal)
-// ============================================
-interface BreadcrumbItemComponentProps {
-  item: BreadcrumbItem
-  isLast: boolean
-  fontSize: string
-  iconSize: number
+export const BreadcrumbList = forwardRef<HTMLOListElement, OlHTMLAttributes<HTMLOListElement>>(function BreadcrumbList({
+  style, ...props
+}, ref) {
+  return <ol {...props} ref={ref} role="list" data-slot="breadcrumb-list" style={{ ...breadcrumbListStyle, ...style }} />
+})
+
+export const BreadcrumbItem = forwardRef<HTMLLIElement, LiHTMLAttributes<HTMLLIElement>>(function BreadcrumbItem({
+  style, ...props
+}, ref) {
+  return <li {...props} ref={ref} data-slot="breadcrumb-item" style={{ ...breadcrumbItemStyle, ...style }} />
+})
+
+export const BreadcrumbPage = forwardRef<HTMLSpanElement, HTMLAttributes<HTMLSpanElement>>(function BreadcrumbPage({
+  style, ...props
+}, ref) {
+  return <span role="link" aria-disabled="true" aria-current="page" {...props} ref={ref} data-slot="breadcrumb-page"
+    style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', color: 'var(--text-primary)', ...style }} />
+})
+
+export const BreadcrumbSeparator = forwardRef<HTMLLIElement, LiHTMLAttributes<HTMLLIElement>>(function BreadcrumbSeparator({
+  children, style, ...props
+}, ref) {
+  return <li {...props} ref={ref} role="presentation" aria-hidden="true" data-slot="breadcrumb-separator"
+    style={{ display: 'inline-flex', alignItems: 'center', color: 'var(--text-muted)', flexShrink: 0, ...style }}>
+    {children ?? <ChevronRight16Regular className="forge-breadcrumb-chevron" />}
+  </li>
+})
+
+export const BreadcrumbEllipsis = forwardRef<HTMLSpanElement, HTMLAttributes<HTMLSpanElement>>(function BreadcrumbEllipsis({
+  children, style, ...props
+}, ref) {
+  return <span role="presentation" {...props} ref={ref} data-slot="breadcrumb-ellipsis" aria-hidden="true"
+    style={{ display: 'inline-flex', alignItems: 'center', ...style }}>{children ?? <MoreHorizontal20Regular />}</span>
+})
+
+interface BreadcrumbRouterProps extends AnchorHTMLAttributes<HTMLAnchorElement> {
+  ref: (element: HTMLAnchorElement | null) => void
 }
 
-function BreadcrumbItemComponent({ item, isLast, fontSize, iconSize }: BreadcrumbItemComponentProps) {
-  const isClickable = !isLast && (item.href || item.onClick)
-  const { hovered: isHovered, pressed: isPressed, bind } = useInteractionState({ enabled: !!isClickable })
+export interface BreadcrumbLinkProps extends Omit<AnchorHTMLAttributes<HTMLElement>, 'onClick'> {
+  download?: string | boolean
+  isActive?: boolean
+  /** Apply link attributes and the forwarded ref to a single router link or anchor child. */
+  asChild?: boolean
+  onClick?: MouseEventHandler<HTMLElement>
+  /** Render a router anchor and forward the supplied props, including its ref. */
+  render?: (props: BreadcrumbRouterProps) => ReactElement
+}
 
-  const content = (
-    <span style={{
-      display: 'inline-flex',
-      alignItems: 'center',
-      gap: '0.375rem',
-      lineHeight: 1
-    }}>
-      {item.icon && (
-        <span style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          fontSize: iconSize,
-          transition: 'transform 0.15s ease',
-          transform: isHovered ? 'scale(1.1)' : 'scale(1)'
-        }}>
-          {item.icon}
-        </span>
-      )}
-      <span>{item.label}</span>
-    </span>
-  )
-
-  const baseStyle: React.CSSProperties = {
-    fontSize,
-    lineHeight: 1,
-    textDecoration: 'none',
-    transition: 'color 0.15s ease, transform 0.15s ease',
-    transform: isPressed ? 'scale(0.98)' : 'scale(1)',
-    display: 'inline-flex',
-    alignItems: 'center'
+export const BreadcrumbLink = forwardRef<HTMLElement, BreadcrumbLinkProps>(function BreadcrumbLink({
+  href, target, rel, download, onClick, children, asChild, isActive = false, render, className, style, ...dom
+}, ref) {
+  const { attach } = useForwardedElement(ref)
+  const props = {
+    ...dom, ...(onClick && { onClick }), ...(isActive && { 'aria-current': 'page' as const }),
+    'data-slot': 'breadcrumb-link', className: ['forge-breadcrumb-link', className].filter(Boolean).join(' '), style,
   }
-
-  if (isClickable) {
-    const clickableStyle: React.CSSProperties = {
-      ...baseStyle,
-      color: isHovered ? 'var(--brand-primary)' : 'var(--text-secondary)',
-      cursor: 'pointer'
-    }
-
-    if (item.href) {
-      return (
-        <a
-          href={item.href}
-          style={clickableStyle}
-          {...bind}
-        >
-          {content}
-        </a>
-      )
-    }
-
-    return (
-      <button
-        onClick={item.onClick}
-        style={{
-          ...clickableStyle,
-          backgroundColor: 'transparent',
-          border: 'none',
-          padding: 0
-        }}
-        {...bind}
-      >
-        {content}
-      </button>
-    )
+  const slotted = asChild && !render
+  const anchor = {
+    ...props, ...(href !== undefined && { href }), ...(target !== undefined && { target }),
+    ...(rel !== undefined && { rel }), ...(download !== undefined && { download }), ref: attach,
+    ...(!slotted && { children }),
   }
+  const link = useForgePart('a', slotted ? Children.only(children) as ReactElement : undefined, anchor)
+  if (render) return render(anchor)
+  if (slotted || href !== undefined) return link
+  if (onClick) return <button {...props} ref={attach} type="button">{children}</button>
+  return <span {...props} ref={attach}>{children}</span>
+})
 
-  // Last item (current page) - non clickable
-  return (
-    <span style={{
-      ...baseStyle,
-      color: 'var(--text-primary)',
-      fontWeight: 500
-    }}>
-      {content}
-    </span>
-  )
-}
-
-// ============================================
-// BREADCRUMBS
-// ============================================
-interface BreadcrumbsProps {
+export interface BreadcrumbsProps extends HTMLAttributes<HTMLElement> {
   items: BreadcrumbItem[]
   separator?: ReactNode
   showHome?: boolean
   homeHref?: string
   onHomeClick?: () => void
+  /** Number of visible data items. Extra intermediate destinations go into a menu. */
   maxItems?: number
   size?: 'sm' | 'md' | 'lg'
+  /** Accessible label of the home control. */
+  homeLabel?: string
+  /** Accessible label of the intermediate destinations menu. */
+  overflowLabel?: string
 }
 
-export function Breadcrumbs({
-  items,
-  separator,
-  showHome = false,
-  homeHref = '/',
-  onHomeClick,
-  maxItems,
-  size = 'md'
-}: BreadcrumbsProps) {
-  const sizeStyles = {
-    sm: { fontSize: '0.75rem', gap: '0.375rem', iconSize: 14 },
-    md: { fontSize: '0.8125rem', gap: '0.5rem', iconSize: 16 },
-    lg: { fontSize: '0.875rem', gap: '0.625rem', iconSize: 18 }
-  }
+const trailSizes = {
+  sm: { fontSize: '0.75rem', gap: '0.375rem' },
+  md: { fontSize: '0.8125rem', gap: '0.5rem' },
+  lg: { fontSize: '0.875rem', gap: '0.625rem' },
+}
 
-  const s = sizeStyles[size]
-
-  // Handle collapsing if maxItems is set
-  let displayItems = items
-  let collapsed = false
-
-  if (maxItems && items.length > maxItems) {
-    const firstItem = items[0]
-    const lastItems = items.slice(-(maxItems - 1))
-    displayItems = [firstItem, ...lastItems]
-    collapsed = true
-  }
-
-  const defaultSeparator = (
-    <span
-      aria-hidden="true"
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        flexShrink: 0,
-        width: '0.5em',
-        height: '1em',
-        lineHeight: 1,
-        color: 'var(--text-muted)'
-      }}
-    >
-      <svg
-        width="100%"
-        height="100%"
-        viewBox="0 0 8 16"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        style={{ display: 'block', overflow: 'visible' }}
-      >
-        <path
-          d="M2 6 L6 10 L2 14"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    </span>
-  )
-
-  const renderItem = (item: BreadcrumbItem, isLast: boolean, index: number) => {
-    return (
-      <span
-        key={index}
-        className="animate-fadeIn"
-        style={{
-          animationDelay: `${index * 50}ms`,
-          animationFillMode: 'backwards'
-        }}
-      >
-        <BreadcrumbItemComponent
-          item={item}
-          isLast={isLast}
-          fontSize={s.fontSize}
-          iconSize={s.iconSize}
-        />
-      </span>
-    )
-  }
-
+export const Breadcrumbs = forwardRef<HTMLElement, BreadcrumbsProps>(function Breadcrumbs({
+  items, separator, showHome = false, homeHref = '/', onHomeClick, maxItems, size = 'md',
+  homeLabel = 'Home', overflowLabel = 'More pages', ...dom
+}, ref) {
+  const limit = maxItems && maxItems > 0 ? Math.max(1, Math.floor(maxItems)) : items.length
+  const hidden = limit > 1 && items.length > limit ? items.slice(1, items.length - limit + 1) : []
+  const visible = limit === 1 ? items.slice(-1) : hidden.length ? [items[0], ...items.slice(1 + hidden.length)] : items
+  const separatorElement = <BreadcrumbSeparator>{separator}</BreadcrumbSeparator>
+  const homeStyle: CSSProperties = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 28, height: 28 }
   return (
-    <nav
-      aria-label="Breadcrumb"
-      className="animate-fadeIn"
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: s.gap,
-        flexWrap: 'wrap',
-        lineHeight: 1
-      }}
-    >
-      {/* Home icon */}
-      {showHome && (
-        <>
-          {homeHref || onHomeClick ? (
-            <HomeButton
-              href={homeHref}
-              onClick={onHomeClick}
-              iconSize={s.iconSize + 2}
-            />
-          ) : (
-            <span style={{
-              display: 'flex',
-              color: 'var(--text-muted)'
-            }}>
-              <Home20Regular style={{ fontSize: s.iconSize + 2 }} />
-            </span>
-          )}
-          {separator || defaultSeparator}
-        </>
-      )}
-
-      {/* Items */}
-      {displayItems.map((item, index) => {
-        const isLast = index === displayItems.length - 1
-        const showCollapsedIndicator = collapsed && index === 0
-
-        return (
-          <Fragment key={index}>
-            {renderItem(item, isLast, index)}
-
-            {/* Collapsed indicator */}
-            {showCollapsedIndicator && (
-              <>
-                {separator || defaultSeparator}
-                <span style={{
-                  fontSize: s.fontSize,
-                  color: 'var(--text-muted)',
-                  padding: '0 0.25rem'
-                }}>
-                  ...
-                </span>
-              </>
-            )}
-
-            {/* Separator */}
-            {!isLast && (separator || defaultSeparator)}
+    <Breadcrumb {...dom} ref={ref}>
+      <BreadcrumbList style={trailSizes[size]}>
+        {showHome && <BreadcrumbItem>
+          <BreadcrumbLink href={homeHref || undefined} aria-label={homeLabel} style={homeStyle}
+            onClick={onHomeClick ? event => {
+              if (homeHref && (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)) return
+              event.preventDefault()
+              onHomeClick()
+            } : undefined}>
+            <Home20Regular aria-hidden="true" />
+          </BreadcrumbLink>
+        </BreadcrumbItem>}
+        {visible.map((item, index) => (
+          <Fragment key={item.label + '-' + index}>
+            {(index > 0 || showHome) && separatorElement}
+            <BreadcrumbItem>
+              {index === visible.length - 1 ? <BreadcrumbPage>
+                {item.icon && <span aria-hidden="true">{item.icon}</span>}{item.label}
+              </BreadcrumbPage> : <BreadcrumbLink href={item.href} onClick={item.onClick}>
+                {item.icon && <span aria-hidden="true">{item.icon}</span>}{item.label}
+              </BreadcrumbLink>}
+            </BreadcrumbItem>
+            {index === 0 && hidden.length > 0 && <>
+              {separatorElement}
+              <BreadcrumbItem>
+                <DropdownMenu align="left" trigger={<Button type="button" variant="ghost" size="icon-xs" aria-label={overflowLabel} icon={<BreadcrumbEllipsis />} />}
+                  items={hidden.map((entry, offset) => ({
+                    id: String(offset), label: entry.label, icon: entry.icon, href: entry.href,
+                    onClick: entry.onClick, disabled: !entry.href && !entry.onClick,
+                  }))} />
+              </BreadcrumbItem>
+            </>}
           </Fragment>
-        )
-      })}
-    </nav>
+        ))}
+      </BreadcrumbList>
+    </Breadcrumb>
   )
-}
+})
 
-// ============================================
-// BREADCRUMB LINK (for custom rendering)
-// ============================================
-interface BreadcrumbLinkProps {
-  href?: string
-  onClick?: () => void
-  children: ReactNode
-  isActive?: boolean
-}
-
-export function BreadcrumbLink({
-  href,
-  onClick,
-  children,
-  isActive = false
-}: BreadcrumbLinkProps) {
-  const style: React.CSSProperties = {
-    fontSize: '0.8125rem',
-    color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
-    fontWeight: isActive ? 500 : 400,
-    textDecoration: 'none',
-    transition: 'color 0.15s ease'
-  }
-
-  if (href) {
-    return (
-      <a
-        href={href}
-        onClick={onClick}
-        className={!isActive ? 'interactive-text' : undefined}
-        style={style}
-      >
-        {children}
-      </a>
-    )
-  }
-
-  if (onClick) {
-    return (
-      <button
-        onClick={onClick}
-        className={!isActive ? 'interactive-text' : undefined}
-        style={{
-          ...style,
-          backgroundColor: 'transparent',
-          border: 'none',
-          padding: 0,
-          cursor: 'pointer'
-        }}
-      >
-        {children}
-      </button>
-    )
-  }
-
-  return <span style={style}>{children}</span>
-}
-
-// ============================================
 // PAGE BREADCRUMB (with page title integration)
-// ============================================
 interface PageBreadcrumbProps {
   items: BreadcrumbItem[]
   title: string

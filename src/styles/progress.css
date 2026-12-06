@@ -1,0 +1,11 @@
+@import "./motion-preference.css";
+
+[data-slot="progress"] { display: flex; flex-flow: row wrap; align-items: center; gap: .5rem; width: 100%; }
+[data-slot="progress-track"] { position: relative; display: block; width: 100%; height: .25rem; overflow: hidden; background: var(--bg-tertiary); border-radius: var(--radius-xs); }
+[data-slot="progress-indicator"] { display: block; height: 100%; background: var(--text-primary); transition: var(--forge-motion-animation, width .25s ease); }
+[data-slot="progress-indicator"][data-indeterminate] { width: 40%; animation: var(--forge-motion-animation, var(--forge-progress-animation, forge-progress-unknown) 1.4s ease-in-out infinite alternate); }
+[data-slot="progress-indicator"][data-indeterminate]:dir(rtl) { --forge-progress-animation: forge-progress-unknown-rtl; }
+[data-slot="progress-label"] { color: var(--text-primary); font-size: .875rem; font-weight: 500; }
+[data-slot="progress-value"] { margin-inline-start: auto; color: var(--text-secondary); font-size: .875rem; font-variant-numeric: tabular-nums; }
+@keyframes forge-progress-unknown { from { transform: translateX(0); } to { transform: translateX(150%); } }
+@keyframes forge-progress-unknown-rtl { from { transform: translateX(0); } to { transform: translateX(-150%); } }

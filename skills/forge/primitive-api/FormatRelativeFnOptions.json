@@ -1,0 +1,1 @@
+{"calendar-locales":{"FormatRelativeFnOptions":{"declaration":"export interface FormatRelativeFnOptions extends WeekOptions, LocalizedOptions<\"options\" | \"formatRelative\"> {\n}","variants":[],"signatures":[]}}}

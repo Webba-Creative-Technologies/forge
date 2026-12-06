@@ -1,0 +1,64 @@
+[
+  {
+    "name": "empty-state-create",
+    "title": "Empty state with create",
+    "description": "Explain an empty collection and offer a create action.",
+    "categories": [
+      "feedback"
+    ],
+    "dependencies": {
+      "@fluentui/react-icons": "^2.0.270"
+    }
+  },
+  {
+    "name": "no-search-results",
+    "title": "No search results",
+    "description": "Explain which search returned no matches and reset its filters.",
+    "categories": [
+      "feedback"
+    ],
+    "dependencies": {
+      "@fluentui/react-icons": "^2.0.270"
+    }
+  },
+  {
+    "name": "retry-error",
+    "title": "Error with retry",
+    "description": "Display a request error and retry it with pending feedback.",
+    "categories": [
+      "feedback"
+    ]
+  },
+  {
+    "name": "pending-submit",
+    "title": "Pending submit",
+    "description": "Prevent duplicate submissions and show feedback after completion.",
+    "categories": [
+      "feedback"
+    ]
+  },
+  {
+    "name": "undo-notification",
+    "title": "Notification with undo",
+    "description": "Offer a recoverable undo action after a change.",
+    "categories": [
+      "feedback"
+    ]
+  },
+  {
+    "name": "unsaved-changes-dialog",
+    "title": "Unsaved changes dialog",
+    "description": "Confirm discarding changes and restore focus when the dialog closes.",
+    "categories": [
+      "feedback"
+    ]
+  },
+  {
+    "name": "skeleton-list",
+    "title": "Skeleton list",
+    "description": "Reserve list space during loading and announce progress to assistive technology.",
+    "categories": [
+      "feedback"
+    ]
+  }
+]

@@ -1,0 +1,1 @@
+{"calendar-locales":{"FormatLongWidth":{"declaration":"export type FormatLongWidth = \"full\" | \"long\" | \"medium\" | \"short\" | \"any\";","variants":[],"signatures":[]}}}

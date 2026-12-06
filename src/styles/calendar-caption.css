@@ -1,0 +1,1 @@
+[data-slot="select-content"][data-calendar-options] { max-height: min(16rem, var(--radix-select-content-available-height)); }

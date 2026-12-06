@@ -1,0 +1,9 @@
+[data-forge-part="message-scroller"] { position: relative; display: flex; flex-direction: column; min-height: 0; height: 100%; overflow: hidden; }
+[data-forge-part="message-scroller-viewport"] { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none; }
+[data-forge-part="message-scroller-content"] { display: flex; flex-direction: column; gap: var(--spacing-sm); }
+[data-forge-part="message-scroller-item"], [data-message-scroller-spacer] { flex: none; }
+[data-forge-part="message-scroller-button"][data-active="false"] { visibility: hidden; pointer-events: none; }
+[data-forge-part="message-scroller-viewport"][data-pending-scroll] { visibility: hidden; }
+[data-forge-part="message-scroller-button"] { position: absolute; left: 50%; transform: translateX(-50%); }
+[data-forge-part="message-scroller-button"][data-direction="start"] { top: var(--spacing-sm); }
+[data-forge-part="message-scroller-button"][data-direction="end"] { bottom: var(--spacing-sm); }

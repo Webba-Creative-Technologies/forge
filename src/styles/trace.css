@@ -1,0 +1,20 @@
+[data-slot="trace"], [data-slot="trace-collapsible"] { display: flex; width: 100%; min-width: 0; flex-direction: column; align-items: flex-start; gap: .5rem; }
+[data-slot="trace-line"], [data-slot="trace-collapsible-trigger"], [data-slot="trace"] :is(a,button):has(> [data-slot="trace-line"]) { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; width: fit-content; gap: .5rem; font: inherit; font-size: .875rem; color: var(--text-secondary); text-align: start; }
+[data-slot="trace"] a:has(> [data-slot="trace-line"]) { text-decoration: none; }
+[data-slot="trace-collapsible-trigger"], [data-slot="trace"] button:has(> [data-slot="trace-line"]) { padding: 0; background: transparent; border: 0; cursor: pointer; }
+[data-slot="trace-collapsible-trigger"]:focus-visible, [data-slot="trace"] :is(button,a):has(> [data-slot="trace-line"]):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+:is(button,a):hover > [data-slot="trace-line"]:not([data-status="error"]) { color: var(--text-primary); }
+[data-slot="trace-line"][data-status="error"] { color: var(--error-text); }
+[data-slot="trace-line"][data-status="pending"] { opacity: .65; }
+[data-slot="trace-icon"] { display: inline-flex; align-items: center; justify-content: center; flex: none; }
+[data-slot="trace-icon"] svg, [data-slot="trace-chevron"] { flex: none; width: 16px; height: 16px; }
+[data-slot="trace-title"], [data-slot="trace-description"] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-slot="trace-description"] { max-width: 100%; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+[data-slot="trace-title"] ~ [data-slot="trace-description"] { flex: none; max-width: 50%; }
+[data-slot="trace-collapsible-content"] { max-width: 100%; min-width: 0; }
+[data-slot="trace-collapsible-content-inner"] { margin: .5rem 0 .25rem; margin-inline-start: 7px; border-inline-start: 1px solid var(--border-color); padding-inline-start: 1rem; overflow-wrap: anywhere; color: var(--text-secondary); font-size: .875rem; }
+[data-slot="trace-collapsible-trigger"][aria-expanded="true"] [data-slot="trace-chevron"] { transform: rotate(90deg); }
+@media (prefers-reduced-motion: no-preference) {
+  [data-status="running"] > [data-slot="trace-title"] { animation: forge-trace-running 1.6s ease-in-out infinite alternate; }
+}
+@keyframes forge-trace-running { to { opacity: .55; } }

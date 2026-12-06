@@ -1,0 +1,25 @@
+@import "./motion-preference.css";
+
+[data-slot="questionnaire"] { inline-size: 100%; min-inline-size: 0; display: grid; gap: var(--spacing-md); }
+[data-slot="questionnaire-progress"], [data-slot="questionnaire-description"], [data-slot="questionnaire-choice-description"] { color: var(--text-secondary); font-size: .875rem; }
+[data-slot="questionnaire-item"] { border: 0; min-inline-size: 0; margin: 0; padding: 0; }
+[data-slot="questionnaire-title"] { font-size: 1.125rem; font-weight: 600; padding: 0; }
+[data-slot="questionnaire-description"] { margin: var(--spacing-xs) 0 var(--spacing-md); }
+[data-slot="questionnaire-choices"] { display: grid; gap: var(--spacing-xs); }
+[data-slot="questionnaire-choice"] { display: flex; align-items: baseline; gap: var(--spacing-sm); padding: var(--spacing-md) var(--spacing-lg); min-inline-size: 0; cursor: pointer; background-color: var(--questionnaire-choice-surface, var(--bg-secondary)); border: 1px solid var(--border-color); border-radius: var(--radius-sm); }
+[data-slot="dialog-content"] { --questionnaire-choice-surface: var(--bg-tertiary); }
+@media (hover: hover) {
+  [data-slot="questionnaire-choice"]:not([data-checked], [data-disabled]):hover { background-color: color-mix(in srgb, var(--bg-secondary) 90%, var(--text-primary)); }
+}
+[data-slot="questionnaire-choice"][data-checked] { background-color: color-mix(in srgb, var(--bg-secondary) 84%, var(--text-primary)); }
+[data-slot="questionnaire-choice"][data-disabled] { color: var(--text-muted); cursor: default; }
+[data-slot="questionnaire-choice"] input { margin: 0; accent-color: var(--brand-primary); }
+[data-slot="questionnaire-choice-description"] { display: block; }
+[data-slot="questionnaire-shortcut"] { margin-inline-start: auto; font: inherit; color: var(--text-muted); }
+[data-slot="questionnaire-input"] { box-sizing: border-box; display: block; width: 100%; min-height: var(--size-md); margin-top: var(--spacing-sm); border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-secondary); color: var(--text-primary); padding-inline: var(--spacing-sm); font: inherit; }
+[data-slot="questionnaire-error"] { color: var(--error-text); }
+[data-slot="questionnaire-actions"] { display: flex; justify-content: end; align-items: center; flex-wrap: wrap; gap: var(--spacing-sm); }
+[data-slot="questionnaire-previous"] { margin-inline-end: auto; }
+[data-slot="questionnaire"] [hidden] { display: none !important; }
+[data-slot="questionnaire-item"][data-animate][data-active] { animation: var(--forge-motion-animation, forge-questionnaire-enter .2s ease-out); }
+@keyframes forge-questionnaire-enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }

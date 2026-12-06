@@ -1,0 +1,1 @@
+{"calendar-locales":{"DayPickerLocale":{"declaration":"export interface DayPickerLocale extends DateFnsLocale {\n    labels?: DayPickerLocaleLabels;\n}","variants":[],"signatures":[]}}}

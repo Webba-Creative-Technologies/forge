@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 
 /**
- * useDebounce — debounce a value by `delay` ms.
+ * useDebounce; debounce a value by `delay` ms.
  * The returned value only updates after the input stays stable for the delay.
  */
 export function useDebounce<T>(value: T, delay: number = 300): T {
@@ -16,7 +16,7 @@ export function useDebounce<T>(value: T, delay: number = 300): T {
 }
 
 /**
- * useThrottle — throttle a value so it updates at most once per `interval` ms.
+ * useThrottle; throttle a value so it updates at most once per `interval` ms.
  */
 export function useThrottle<T>(value: T, interval: number = 300): T {
   const [throttled, setThrottled] = useState<T>(value)
@@ -41,7 +41,7 @@ export function useThrottle<T>(value: T, interval: number = 300): T {
 }
 
 /**
- * useLocalStorage — synced state backed by localStorage.
+ * useLocalStorage; synced state backed by localStorage.
  * Returns `[value, setValue, remove]`.
  */
 export function useLocalStorage<T>(key: string, initial: T): [T, (v: T | ((prev: T) => T)) => void, () => void] {
@@ -96,7 +96,7 @@ export function useLocalStorage<T>(key: string, initial: T): [T, (v: T | ((prev:
 }
 
 /**
- * useSessionStorage — same shape as useLocalStorage but backed by sessionStorage.
+ * useSessionStorage; same shape as useLocalStorage but backed by sessionStorage.
  */
 export function useSessionStorage<T>(key: string, initial: T): [T, (v: T | ((prev: T) => T)) => void, () => void] {
   const read = useCallback((): T => {
@@ -136,7 +136,7 @@ export function useSessionStorage<T>(key: string, initial: T): [T, (v: T | ((pre
 }
 
 /**
- * useClickOutside — call `handler` when a click lands outside `ref.current`.
+ * useClickOutside; call `handler` when a click lands outside `ref.current`.
  * Returns nothing; pass the handler via dependency.
  */
 export function useClickOutside<T extends HTMLElement = HTMLElement>(
@@ -159,7 +159,7 @@ export function useClickOutside<T extends HTMLElement = HTMLElement>(
 }
 
 /**
- * usePrevious — remember the previous render's value.
+ * usePrevious; remember the previous render's value.
  */
 export function usePrevious<T>(value: T): T | undefined {
   const ref = useRef<T>()

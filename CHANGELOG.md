@@ -1,6 +1,63 @@
 # Changelog
 
-All notable changes to `wss3-forge` will be documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+All notable changes to `wss3-forge` are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The package version is WSS.Forge.patch; a new Forge generation can remove APIs even when the npm version changes only in its middle number. Pin an exact version or use a tilde range when an automatic Forge generation upgrade would be unsafe.
+
+## [3.2.0] | 2026-12-06
+
+### Added
+
+- The Recharts adapter supports peer versions from 3.8 through the current 3.x series. Tooltip and legend content accept formatting, filtering, native attributes and per-series events. An active tooltip can render a caller-supplied HTML template.
+- Base UI context menus support detached menu handles, typed trigger payloads and trigger IDs. Command dialogs expose native dismissal options on their Base UI and React Aria entries.
+
+- Fields and selection controls expose typed `onValueChange` or `onCheckedChange` callbacks.
+- Common form controls forward refs to their native input or picker trigger. `Slider` forwards its minimum thumb in range mode.
+- Dialogs, sheets, alert dialogs and command dialogs accept controlled `open` or uncontrolled `defaultOpen`, with `onOpenChange` for visibility changes.
+- Button supports `tone="danger"` alongside its visual variant and `variant="danger"` for a solid destructive action.
+- Public prop types for form controls, actions, overlays, navigation controls and ForgeProvider can be imported from `wss3-forge`.
+- Table accepts remote query state, stable identity and known or unknown result counts. Tree and list primitives expose keyboard interaction and loading states for asynchronous data.
+- FileUpload supports native form ownership, validation and abortable upload progress and retry. VideoPlayer supports WebVTT text tracks, and the audio and video components expose load, playback and error states.
+- CartesianChart renders bar, line and area series with shared axes, formatters, thresholds, keyboard and touch inspection, and a data table. Use adaptChartData to convert positional series.
+- AreaChart, ComposedChart, ScatterChart, PieChart, RadarChart and RadialBarChart extend the accessible chart catalog. Cartesian bars support grouped, signed stacked and percentage layouts.
+- Added Direction, Field, NativeSelect, Toggle and ToggleGroup, Menubar, and resizable panels. Anchored popovers and date picker portals follow the direction of their trigger.
+- Portable v1 theme presets can be validated, applied or serialized through public APIs. The CLI discovers, previews and installs recipes from the packaged registry.
+- The registry includes 62 new component blocks with standalone sources and individual installation commands.
+- Text and Heading accept native attributes. Empty accepts a heading level and an optional decorative icon. CookieConsent can run as a temporary notice with `persist={false}`.
+
+### Changed
+
+- The React Aria AlertDialog entry uses its documented trigger-owned composition. Removed the earlier trigger-button and content composition and its separate content prop type.
+- Package ESM modules support tree-shaking and Next.js client boundaries. Source maps reference included source files.
+- Forge uses its signature violet (`#8b5cf6`) as the default brand accent in both themes.
+- PieChart provides both pie and donut modes with shared data, rendering and inspection.
+
+### Removed
+
+- Removed the duplicate root toast queue (`ToastProvider`, `useToast`, `SimpleToast` and their types). Use the documented `wss3-forge/base-ui` or `wss3-forge/sonner` entry for transient feedback.
+- Removed the undocumented `FormGroup` layout wrapper; use the documented `FieldGroup` for grouped form controls. Removed the unused `LoadingOverlay` and `WebbaThinking` exports; use `Spinner` or `SpinnerIcon` for progress, and compose a label with the documented typography components.
+- The `spring()` options accept the positional starting value and `initialVelocity` only; the unused `from` option and duplicate `velocity` option are removed.
+- `Calendar` and `DateCalendar` no longer expose deprecated `react-day-picker` navigation, focus and day-event props in their public TypeScript contract.
+- Select scroll arrows and Drawer portal/backdrop are internal parts of their content components and are no longer public exports.
+- Removed unused media-overlay control styling and the obsolete `legacy-group-input` autofill selectors.
+- Use `KpiCard` for dashboard metrics; its duplicate card names are removed. Layer constants now expose only the current semantic keys.
+- Use the compound `Dialog` for standard dialogs and `AlertDialog` for confirmations. `DialogContent` accepts preset or custom widths and can fill the viewport.
+- Menu actions use `DropdownMenu`, saved field values use `Select`, and search palettes use `Command` with `CommandDialog`.
+- Use `PieChart variant="donut"`, `Sidebar` with `sections`, `Table` with `headers` and `rows`, and `Sheet` for side panels.
+
+- Removed `ImageCard` and `ImageCardProps`. Compose a media teaser with `Card`, an image, `CardHeader`, and `CardFooter`. Use `ImageGallery` for a collection with a lightbox.
+
+- Removed the standalone `IconButton` export. Use `Button size="icon"` with an accessible name and an icon child.
+
+- Replaced the standalone `DateRangePicker` export with `<DatePicker mode="range" />`. Its controlled `DateRange` value, change handler, linked date bounds and separate form field names carry over.
+
+- Removed the `Banner` and `AnnouncementBanner` exports. Use `Alert` with `AlertTitle`, `AlertDescription` and an optional `AlertAction` for inline feedback. Set `dismissible` and `onDismiss` for a close button.
+
+### Fixed
+
+- Legacy charts handle empty, missing, zero and signed data with finite geometry. Chart gradients now use stable IDs for server rendering.
+- Filled violet controls use white text. Forge shades the fill when white text needs more contrast.
+- SegmentedControl marks selection with a solid neutral fill, with no moving indicator or shadow.
+- In forced colors, SegmentedControl uses system colors for the selected option and focus indicator.
+- Grid and Card respond to theme spacing. Overlay focus targets accept nullable React 19 refs. Countdown and Timer callbacks can update their consumer without running inside a React state updater.
 
 ## [3.1.3] | 2026-05-17
 
@@ -78,7 +135,7 @@ All notable changes to `wss3-forge` will be documented in this file. The format 
 - Utility hooks: `useDebounce`, `useThrottle`, `useLocalStorage`, `useSessionStorage`, `useClickOutside`, `usePrevious`.
 
 ### Changed
-- Skill: documented the orientation rule for primary nav. `Navbar` is always the horizontal top bar, `AppSidebar` is always the vertical side column. The pick is the menu's reading direction, not the use case. Rewrote the "Docs site" recipe to the canonical 3-zone pattern (Navbar at the App level + AppSidebar on the left + main + TOC on the right), matching Forge's own docs site, Mantine, Shadcn, Tailwind, MDN.
+- Skill: documented the orientation rule for primary nav. `Navbar` is always the horizontal top bar, `AppSidebar` is always the vertical side column. The pick is the menu's reading direction, not the use case. Rewrote the "Docs site" recipe to the canonical 3-zone pattern (Navbar at the App level + AppSidebar on the left + main + TOC on the right), matching Forge's documentation site.
 - Skill: docs site recipe in `patterns.md` now uses `position: fixed` for both the sidebar and the TOC instead of `position: sticky`. Sticky inside a grid track silently collapses or jumps under the Navbar in edge cases; fixed truly anchors to the viewport. The shell drops the grid and reserves space via `padding-left: 240px` and `padding-right: clamp(260px, 22vw, 300px)`. Companion entry added to `anti-patterns.md` under Navigation.
 - `Banner` and `AnnouncementBanner` rename `closable` to `showCloseButton` to align with `Drawer` and `Modal` ("show the X button" naming). Default stays `false` on `Banner` and `true` on `AnnouncementBanner`.
 - `Pills` rename `selected` to `value` so the prop matches `Tabs`, `SegmentedControl`, and the rest of the controlled-selection family.
@@ -139,14 +196,14 @@ All notable changes to `wss3-forge` will be documented in this file. The format 
 - `ForgeTheme` now accepts flat radius overrides (`radiusXs` ... `radiusFull`) and spacing overrides (`spacingNone` ... `spacing4xl`).
 - `ForgeProvider.fontFamily` prop injects `--font-family` and applies it on the provider wrapper.
 - CLI commands: `npx wss3-forge init` installs the `/forge` skill into `.claude/skills/forge/`. `upgrade` re-syncs after a package update. `doctor` validates the local setup.
-- `bin/cli.js` with shadcn-style output (progress, prompts, version marker).
+- `bin/cli.js` with progress output, prompts and a version marker.
 - `skills/forge/` on-demand documentation: SKILL.md, components.md, tokens.md, theming.md, motion.md, patterns.md, design.md. Shipped inside the package.
 - `AGENTS.md` and `DESIGN.md` at the package root for project-level AI integration.
 
 ### Changed
 - Z-index scale rescaled with semantic keys: `dropdown=200, popover=210, tooltip=220, drawer=300, modalBackdrop=400, modal=410, commandBar=420, notification=500, toast=510, tour=600, cookieConsent=700, blocking=800, max=999`. Legacy keys kept as aliases (`above`, `elevated`, `high`, `higher`, `highest`, `floatButton`, `overlay`).
 - Card `padding` union extended from `'sm' | 'md' | 'lg' | 'xl'` to `'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl'`.
-- Size scale extended to `'xs' | 'sm' | 'md' | 'lg' | 'xl'` on `Button`, `IconButton`, `Input`, `Textarea`, `Select`, `Checkbox`, `Radio`, `Switch`, `Tabs`, `PillTabs`, `TagInput`, `NumberInput`, `OTPInput`, `PasswordInput`, `PhoneInput`, `SegmentedControl`.
+- Size scale extended to `'xs' | 'sm' | 'md' | 'lg' | 'xl'` on `Button`, `Input`, `Textarea`, `Select`, `Checkbox`, `Radio`, `Switch`, `Tabs`, `Pills`, `TagInput`, `NumberInput`, `InputOTP`, `PasswordInput`, and `PhoneInput`.
 - `Navbar` gains `background` (`'solid' | 'transparent' | 'glass' | 'none'`), `itemsAlignment` (`'left' | 'center' | 'right'`), `scrollFade`, `scrollFadeThreshold`, `size`, `actionsSize`, `height`. `variant` prop deprecated.
 - `bgElevated`, `bgSubtle` added to `ForgeTheme`. `bgHover` and `bgActive` auto-derived from `brandPrimary` when empty.
 - `styles/motion.css` now bundled into `dist/` (previously declared in exports but never built, leading to a 404 on `import 'wss3-forge/styles/motion.css'`).
@@ -185,4 +242,4 @@ All notable changes to `wss3-forge` will be documented in this file. The format 
 - **minor**: new components, new props, additive changes, deprecations announced
 - **patch**: bug fixes, a11y fixes, doc corrections, internal refactors
 
-Deprecated props stay for one major version before removal. Legacy Z-index aliases and deprecated `Navbar.variant` are current examples.
+Breaking API removals are recorded in the corresponding release notes.

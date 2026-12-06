@@ -1,4 +1,5 @@
-import { useState, useEffect, createContext, useContext, useCallback, ReactNode } from 'react'
+import '../styles/notification.css'
+import { useState, useRef, useEffect, createContext, useContext, useCallback, ReactNode } from 'react'
 import {
   Dismiss16Regular,
   CheckmarkCircle20Filled,
@@ -6,22 +7,25 @@ import {
   Warning20Filled,
   Info20Filled
 } from '@fluentui/react-icons'
-import { IconButton } from './Button'
 import { Button } from './Button'
 import { Text } from './Typography'
 import { Z_INDEX } from '../constants'
 import { useInteractionState } from '../hooks/useInteractionState'
 
-// ============================================
 // TYPES
-// ============================================
 export type NotificationType = 'info' | 'success' | 'warning' | 'error'
+
+export type NotificationEntrance = 'none' | 'slide' | 'expressive'
+const positions = ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'] as const
+export type NotificationPosition = typeof positions[number]
 
 export interface NotificationData {
   id: string
   variant: NotificationType
   title: string
   message?: string
+  position?: NotificationPosition
+  entrance?: NotificationEntrance
   duration?: number | null // null = persistent
   actions?: Array<{
     label: string
@@ -41,9 +45,7 @@ interface NotificationContextType {
   dismissAll: () => void
 }
 
-// ============================================
 // CONTEXT
-// ============================================
 const NotificationContext = createContext<NotificationContextType | null>(null)
 
 export function useNotification() {
@@ -54,18 +56,18 @@ export function useNotification() {
   return context
 }
 
-// ============================================
 // PROVIDER
-// ============================================
 interface NotificationProviderProps {
   children: ReactNode
-  position?: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left'
+  position?: NotificationPosition
+  entrance?: NotificationEntrance
   maxVisible?: number
 }
 
 export function NotificationProvider({
   children,
   position = 'top-right',
+  entrance = 'slide',
   maxVisible = 5
 }: NotificationProviderProps) {
   const [notifications, setNotifications] = useState<NotificationData[]>([])
@@ -74,24 +76,15 @@ export function NotificationProvider({
     const id = `notification-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
     const newNotification: NotificationData = {
       ...notification,
+      position: notification.position ?? position,
+      entrance: notification.entrance ?? entrance,
       id,
-      timestamp: new Date()
+      timestamp: notification.timestamp ?? new Date()
     }
 
-    setNotifications(prev => {
-      const updated = [newNotification, ...prev]
-      return updated.slice(0, maxVisible + 5) // Keep a few extra for animation
-    })
-
-    // Auto dismiss if duration is set
-    if (notification.duration !== null && notification.duration !== undefined) {
-      setTimeout(() => {
-        dismiss(id)
-      }, notification.duration)
-    }
-
+    setNotifications(prev => [newNotification, ...prev])
     return id
-  }, [maxVisible])
+  }, [position, entrance])
 
   const dismiss = useCallback((id: string) => {
     setNotifications(prev => prev.filter(n => n.id !== id))
@@ -101,98 +94,79 @@ export function NotificationProvider({
     setNotifications([])
   }, [])
 
-  const positionStyles: Record<string, React.CSSProperties> = {
-    'top-right': { top: 16, right: 16 },
-    'top-left': { top: 16, left: 16 },
-    'bottom-right': { bottom: 16, right: 16 },
-    'bottom-left': { bottom: 16, left: 16 }
-  }
-
+  const visible = maxVisible > 0 ? notifications.slice(-maxVisible) : []
   return (
     <NotificationContext.Provider value={{ notifications, notify, dismiss, dismissAll }}>
       {children}
-      {/* Notification container */}
-      <div
-        style={{
-          position: 'fixed',
-          ...positionStyles[position],
-          display: 'flex',
-          flexDirection: position.startsWith('top') ? 'column' : 'column-reverse',
-          gap: 12,
-          zIndex: Z_INDEX.dropdown,
-          maxWidth: 400,
-          width: '100%',
-          pointerEvents: 'none'
-        }}
-      >
-        {notifications.slice(0, maxVisible).map((notification, index) => (
-          <NotificationItem
-            key={notification.id}
-            notification={notification}
-            onClose={() => dismiss(notification.id)}
-            index={index}
-          />
-        ))}
-      </div>
+      {positions.map(placement => {
+        const cards = visible.filter(card => card.position === placement)
+        if (!cards.length) return null
+        return <div key={placement} className="forge-notification-stack" data-position={placement}
+          style={{ zIndex: Z_INDEX.notification }}>
+          {cards.map(card => <NotificationItem key={card.id} notification={card} onClose={dismiss} />)}
+        </div>
+      })}
     </NotificationContext.Provider>
   )
 }
 
-// ============================================
 // NOTIFICATION ITEM
-// ============================================
-interface NotificationItemProps {
-  notification: NotificationData
-  onClose: () => void
-  index: number
+const typeConfig: Record<NotificationType, { icon: ReactNode; color: string }> = {
+  info: { icon: <Info20Filled />, color: 'var(--color-info)' },
+  success: { icon: <CheckmarkCircle20Filled />, color: 'var(--color-success)' },
+  warning: { icon: <Warning20Filled />, color: 'var(--color-warning)' },
+  error: { icon: <ErrorCircle20Filled />, color: 'var(--color-error)' }
 }
 
-function NotificationItem({ notification, onClose, index }: NotificationItemProps) {
-  const [isVisible, setIsVisible] = useState(false)
+interface NotificationItemProps {
+  notification: NotificationData
+  onClose: (id: string) => void
+}
+
+function NotificationItem({ notification, onClose }: NotificationItemProps) {
   const [isLeaving, setIsLeaving] = useState(false)
-  const { hovered, bind } = useInteractionState()
+  const { hovered, focused, bind } = useInteractionState()
+  const remaining = useRef(notification.duration === undefined ? 5000 : notification.duration)
+  useEffect(() => {
+    if (isLeaving || hovered || focused || remaining.current === null) return
+    const start = Date.now()
+    const timer = window.setTimeout(() => setIsLeaving(true), remaining.current)
+    return () => {
+      clearTimeout(timer)
+      remaining.current = Math.max(0, (remaining.current ?? 0) - (Date.now() - start))
+    }
+  }, [hovered, focused, isLeaving])
 
   useEffect(() => {
-    requestAnimationFrame(() => setIsVisible(true))
-  }, [])
-
-  const handleDismiss = () => {
-    setIsLeaving(true)
-    setTimeout(() => {
+    if (!isLeaving) return
+    const timer = window.setTimeout(() => {
+      onClose(notification.id)
       notification.onClose?.()
-      onClose()
     }, 200)
-  }
+    return () => clearTimeout(timer)
+  }, [isLeaving, notification, onClose])
 
-  const typeConfig: Record<NotificationType, { icon: ReactNode; color: string }> = {
-    info: { icon: <Info20Filled />, color: 'var(--brand-primary)' },
-    success: { icon: <CheckmarkCircle20Filled />, color: '#10b981' },
-    warning: { icon: <Warning20Filled />, color: '#f59e0b' },
-    error: { icon: <ErrorCircle20Filled />, color: '#ef4444' }
-  }
-
+  const handleDismiss = () => setIsLeaving(true)
   const config = typeConfig[notification.variant]
 
   return (
-    <div
+    <div className="forge-notification" data-entrance={notification.entrance} data-position={notification.position}
       {...bind}
       style={{
-        backgroundColor: hovered ? 'var(--bg-tertiary)' : 'var(--bg-secondary)',
+        backgroundColor: 'var(--bg-secondary)',
+        border: '1px solid var(--border-subtle)',
+        overflowWrap: 'anywhere',
         borderRadius: 'var(--radius-lg)',
         boxShadow: 'var(--shadow-toast)',
         padding: '1rem',
         pointerEvents: 'auto',
-        opacity: isVisible && !isLeaving ? 1 : 0,
-        transform: isVisible && !isLeaving
-          ? 'translateX(0) scale(1)'
-          : 'translateX(20px) scale(0.95)',
-        transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-        transitionDelay: `${index * 50}ms`
+        opacity: isLeaving ? 0 : 1,
+        transition: 'opacity .2s ease-out',
       }}
     >
       <div style={{ display: 'flex', gap: 10 }}>
         {/* Icon or Avatar */}
-        <div style={{ flexShrink: 0, paddingTop: 2 }}>
+        <div data-notification-icon style={{ flexShrink: 0, paddingTop: 2, alignSelf: 'flex-start' }}>
           {notification.avatar ? (
             <img
               src={notification.avatar}
@@ -217,14 +191,14 @@ function NotificationItem({ notification, onClose, index }: NotificationItemProp
         </div>
 
         {/* Content */}
-        <div style={{ flex: 1, minWidth: 0 }}>
+        <div data-notification-body style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-            <Text weight="semibold" style={{ marginBottom: 2 }}>
+            <Text role={notification.variant === 'error' ? 'alert' : 'status'} weight="semibold" style={{ marginBottom: 2 }}>
               {notification.title}
             </Text>
-            <IconButton
+            <Button type="button" aria-label="Dismiss notification"
               icon={<Dismiss16Regular />}
-              size="xs"
+              size="icon-xs"
               variant="ghost"
               onClick={handleDismiss}
             />
@@ -242,7 +216,7 @@ function NotificationItem({ notification, onClose, index }: NotificationItemProp
               {notification.actions.map((action, i) => (
                 <Button
                   key={i}
-                  variant={action.variant || (i === 0 ? 'primary' : 'ghost')}
+                  variant={action.variant || (i === 0 ? 'primary' : 'secondary')}
                   size="xs"
                   onClick={() => {
                     action.onClick()
@@ -267,9 +241,7 @@ function NotificationItem({ notification, onClose, index }: NotificationItemProp
   )
 }
 
-// ============================================
 // HELPERS
-// ============================================
 function formatTime(date: Date): string {
   const now = new Date()
   const diff = now.getTime() - date.getTime()
@@ -283,10 +255,9 @@ function formatTime(date: Date): string {
   return date.toLocaleDateString('en-US', { day: 'numeric', month: 'short' })
 }
 
-// ============================================
 // STANDALONE NOTIFICATION (no provider needed)
-// ============================================
 interface StandaloneNotificationProps {
+  entrance?: NotificationEntrance
   variant: NotificationType
   title: string
   message?: string
@@ -297,6 +268,7 @@ interface StandaloneNotificationProps {
 }
 
 export function Notification({
+  entrance = 'none',
   variant,
   title,
   message,
@@ -307,18 +279,11 @@ export function Notification({
 }: StandaloneNotificationProps) {
   const { hovered, bind } = useInteractionState()
 
-  const typeConfig: Record<NotificationType, { icon: ReactNode; color: string }> = {
-    info: { icon: <Info20Filled />, color: 'var(--brand-primary)' },
-    success: { icon: <CheckmarkCircle20Filled />, color: '#10b981' },
-    warning: { icon: <Warning20Filled />, color: '#f59e0b' },
-    error: { icon: <ErrorCircle20Filled />, color: '#ef4444' }
-  }
-
   const config = typeConfig[variant]
 
   return (
     <div
-      className={className}
+      className={['forge-notification', className].filter(Boolean).join(' ')} data-entrance={entrance}
       {...bind}
       style={{
         backgroundColor: hovered ? 'var(--bg-tertiary)' : 'var(--bg-secondary)',
@@ -330,7 +295,7 @@ export function Notification({
         ...style
       }}
     >
-      <div style={{
+      <div data-notification-icon style={{
         color: config.color,
         display: 'flex',
         alignItems: 'center',
@@ -341,11 +306,11 @@ export function Notification({
         {config.icon}
       </div>
 
-      <div style={{ flex: 1 }}>
+      <div data-notification-body style={{ flex: 1 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <Text weight="semibold">{title}</Text>
           {onClose && (
-            <IconButton icon={<Dismiss16Regular />} size="xs" variant="ghost" onClick={onClose} />
+            <Button type="button" aria-label="Dismiss notification" icon={<Dismiss16Regular />} size="icon-xs" variant="ghost" onClick={onClose} />
           )}
         </div>
         {message && <Text size="sm" color="secondary">{message}</Text>}
@@ -354,7 +319,7 @@ export function Notification({
             {actions.map((action, i) => (
               <Button
                 key={i}
-                variant={action.variant || (i === 0 ? 'primary' : 'ghost')}
+                variant={action.variant || (i === 0 ? 'primary' : 'secondary')}
                 size="xs"
                 onClick={action.onClick}
               >

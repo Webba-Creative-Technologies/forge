@@ -1,0 +1,8 @@
+[role="treeitem"]:is(:focus-visible, [data-forge-keyboard-focus]) > [data-slot="tree-row"] {
+  outline: var(--forge-focus-outline, 2px solid var(--focus-ring));
+  outline-offset: -2px;
+}
+
+[role="treeitem"][aria-expanded="false"] > [data-slot="tree-row"] > [data-slot="tree-chevron"]:dir(rtl) {
+  transform: scaleX(-1);
+}

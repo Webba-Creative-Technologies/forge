@@ -1,8 +1,6 @@
 import type { CSSProperties, ElementType, ReactNode } from 'react'
 
-// ============================================
 // GRADIENT TEXT
-// ============================================
 
 export interface GradientTextProps {
   children: ReactNode
@@ -15,7 +13,7 @@ export interface GradientTextProps {
   /** Gradient angle in degrees. @default 90 (left -> right) */
   angle?: number
   /**
-   * Animate the gradient — the background position shifts left/right
+   * Animate the gradient; the background position shifts left/right
    * continuously. Disabled by default because it's attention-grabbing.
    * @default false
    */

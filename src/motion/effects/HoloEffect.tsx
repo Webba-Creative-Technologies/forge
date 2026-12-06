@@ -2,9 +2,7 @@ import { useRef, type CSSProperties, type ReactNode } from 'react'
 import { useCursorPosition } from '../hooks/useCursorPosition'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 
-// ============================================
 // HOLO EFFECT
-// ============================================
 // Holographic sticker: silver surface with rainbow refraction bands
 // always visible. Cursor movement shifts the bands and adds a glare,
 // like tilting a real holographic label.

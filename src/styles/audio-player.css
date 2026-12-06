@@ -1,0 +1,123 @@
+[data-audio-player] {
+  --media-range-accent: var(--text-primary);
+  container: forge-audio / inline-size;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  color: var(--text-primary);
+}
+
+.forge-audio-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(10.5rem, 1.6fr) minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--spacing-sm);
+}
+
+.forge-audio-track, .forge-audio-options, .forge-audio-volume, .forge-audio-volume-panel {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+}
+
+.forge-audio-track { grid-area: 1 / 1; min-width: 0; gap: var(--spacing-md); }
+.forge-audio-metadata { display: grid; min-width: 0; }
+.forge-audio-metadata > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.forge-audio-metadata > span:first-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.forge-audio-cover {
+  display: block;
+  width: 2.75rem;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  flex: none;
+}
+[data-audio-player][data-variant="card"] .forge-audio-cover { width: 4rem; }
+[data-audio-player][data-variant="compact"] .forge-audio-cover { width: 2rem; }
+[data-audio-player][data-variant="compact"] .forge-audio-metadata > span:first-child { -webkit-line-clamp: 1; }
+
+.forge-audio-main { grid-area: 1 / 2; display: grid; min-width: 0; gap: var(--spacing-xs); }
+.forge-audio-transport {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, var(--size-sm)));
+  justify-content: center;
+  align-items: center;
+  justify-items: center;
+}
+.forge-audio-back { grid-column: 2; }
+.forge-audio-play { grid-column: 3; --brand-fill: var(--text-primary); --brand-on-primary: var(--bg-primary); }
+.forge-audio-forward { grid-column: 4; }
+.forge-audio-loop { grid-column: 5; }
+.forge-audio-transport:not(:has(.forge-audio-forward)) .forge-audio-loop { grid-column: 4; }
+
+.forge-audio-options { grid-area: 1 / 3; justify-content: flex-end; gap: var(--spacing-xs); flex-wrap: wrap; }
+.forge-audio-timeline {
+  display: grid;
+  align-items: center;
+  grid-template-columns: var(--audio-time-width) minmax(0, 1fr) var(--audio-time-width);
+  gap: var(--spacing-sm);
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+.forge-audio-timeline > span:first-child { text-align: end; }
+.forge-audio-timeline input {
+  --audio-track: linear-gradient(to right, var(--text-primary) var(--audio-progress), var(--text-muted) var(--audio-progress));
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  height: 1.5rem;
+}
+.forge-audio-timeline input:dir(rtl) {
+  --audio-track: linear-gradient(to left, var(--text-primary) var(--audio-progress), var(--text-muted) var(--audio-progress));
+}
+.forge-audio-timeline input:disabled { cursor: default; }
+.forge-audio-timeline input::-webkit-slider-runnable-track { height: .1875rem; border-radius: 1rem; background: var(--audio-track); }
+.forge-audio-timeline input::-moz-range-track { height: .1875rem; border-radius: 1rem; background: var(--audio-track); }
+.forge-audio-timeline input::-webkit-slider-thumb {
+  appearance: none; width: .75rem; height: .75rem; margin-top: -.28125rem;
+  border-radius: 50%; background: var(--text-primary); opacity: 0;
+}
+.forge-audio-timeline input::-moz-range-thumb { width: .75rem; height: .75rem; border: 0; border-radius: 50%; background: var(--text-primary); opacity: 0; }
+.forge-audio-timeline input:is(:hover, :focus-visible, :active)::-webkit-slider-thumb { opacity: 1; }
+.forge-audio-timeline input:is(:hover, :focus-visible, :active)::-moz-range-thumb { opacity: 1; }
+@media (forced-colors: active) {
+  .forge-audio-timeline input { appearance: auto; }
+}
+.forge-audio-volume-panel { --media-range-accent: var(--text-primary); }
+.forge-audio-volume { width: var(--size-sm); gap: var(--spacing-xs); }
+.forge-audio-volume > button { flex: none; }
+.forge-audio-volume :disabled { cursor: default; }
+.forge-audio-volume input, .forge-audio-volume-panel input { height: var(--size-sm); cursor: pointer; }
+@container forge-audio (min-width: 42rem) {
+  .forge-audio-volume { --audio-inline-volume: 1; width: clamp(6rem, 14cqw, 8rem); }
+}
+[data-audio-player] > [data-accordion-root],
+[data-audio-player] > div:has(> [role="status"]:not(:empty)) { margin-block-start: var(--spacing-sm); }
+
+@container forge-audio (max-width: 24rem) {
+  .forge-audio-layout {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: var(--spacing-sm);
+  }
+  .forge-audio-options { grid-area: 1 / 2; max-width: 7rem; }
+  .forge-audio-main { grid-area: 2 / 1 / 3 / -1; }
+  .forge-audio-layout:not(:has(.forge-audio-track, .forge-audio-options)) .forge-audio-main { grid-row: 1; }
+  [data-variant="card"] .forge-audio-track:has(.forge-audio-cover) { display: contents; }
+  [data-variant="card"] .forge-audio-layout:has(.forge-audio-cover) .forge-audio-cover {
+    grid-area: 1 / 1 / 2 / -1;
+    width: 100%;
+    height: auto;
+    margin-block-end: calc(var(--spacing-md) - var(--spacing-sm));
+  }
+  [data-variant="card"] .forge-audio-layout:has(.forge-audio-cover) .forge-audio-metadata { grid-area: 2 / 1; }
+  [data-variant="card"] .forge-audio-layout:has(.forge-audio-cover) .forge-audio-options { grid-row: 2; }
+  [data-variant="card"] .forge-audio-layout:has(.forge-audio-cover) .forge-audio-main { grid-row: 3; }
+  [data-variant="card"] .forge-audio-layout:has(.forge-audio-cover):not(:has(.forge-audio-metadata, .forge-audio-options)) .forge-audio-main { grid-row: 2; }
+}

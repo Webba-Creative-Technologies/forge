@@ -1,0 +1,1 @@
+{"calendar-locales":{"FormatPart":{"declaration":"export interface FormatPart {\n    isToken: boolean;\n    value: string;\n}","variants":[],"signatures":[]}}}

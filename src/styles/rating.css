@@ -1,0 +1,15 @@
+@import "./motion-preference.css";
+
+[data-slot="rating-label"] { margin-block-end: .375rem; font-size: .8125rem; font-weight: 500; }
+[data-slot="rating"] { display: inline-flex; align-items: center; }
+[data-slot="rating-star"] { position: relative; display: inline-grid; place-items: center; }
+[data-slot="rating-star"][data-interactive] { min-width: 24px; min-height: 24px; }
+[data-slot="rating-star"] input { position: absolute; inset-block: 0; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+[data-slot="rating-star"]:has(input:focus-visible) { outline: var(--forge-focus-outline, 2px solid var(--focus-ring)); outline-offset: 2px; border-radius: var(--radius-sm); }
+[data-slot="rating-star"]:dir(rtl) svg[data-half] { scale: -1 1; }
+[data-slot="rating-value"] { margin-inline-start: .25rem; font-size: .875rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+[data-slot="rating-star"][data-interactive] svg { transition: var(--forge-motion-animation, transform 150ms ease); }
+@media (hover: hover) {
+  [data-slot="rating-star"][data-interactive]:hover svg { transform: var(--forge-motion-animation, scale(1.1)); }
+}
+[data-slot="rating-star"][data-interactive]:active svg { transform: var(--forge-motion-animation, scale(.95)); }

@@ -1,9 +1,7 @@
 import { useRef, type CSSProperties, type ReactNode } from 'react'
 import { useScrollProgress } from './hooks/useScroll'
 
-// ============================================
 // STICKY SECTION
-// ============================================
 // A tall container with an inner sticky viewport. The inner render prop
 // receives a 0-1 progress scalar representing how far the container has
 // scrolled through the viewport, enabling multi-phase scroll

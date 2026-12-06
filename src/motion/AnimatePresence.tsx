@@ -8,17 +8,16 @@ import {
   useState,
   type CSSProperties,
   type ReactElement,
-  type ReactNode
+  type ReactNode,
+  type Ref
 } from 'react'
 
-// ============================================
 // TYPES
-// ============================================
 
 export interface AnimatePresenceProps {
   children: ReactNode
   /**
-   * Called once after every child's exit animation has completed.
+   * Called once when an exit finishes and no other exits remain. Re-entry alone does not call it.
    */
   onExitComplete?: () => void
   /**
@@ -29,9 +28,8 @@ export interface AnimatePresenceProps {
   /**
    * Controls how entering and exiting children are handled.
    * - "sync" (default): enter and exit happen simultaneously
-   * - "wait": new children wait until exiting children finish before entering
-   * - "popLayout": exiting children are taken out of flow immediately,
-   *   new children enter right away
+   * - "wait": the latest requested children wait until active exits finish
+   * - "popLayout": exiting children retain their position out of flow so new children enter immediately
    */
   mode?: 'sync' | 'wait' | 'popLayout'
 }
@@ -40,13 +38,17 @@ interface TrackedChild {
   key: string
   element: ReactElement
   isPresent: boolean
-  /** For popLayout: captured bounding rect when the child starts exiting */
-  exitRect?: DOMRect
+  /** For popLayout: captured position in the containing block when an exit starts. */
+  exitStyle?: CSSProperties
 }
 
-// ============================================
+interface PresenceState {
+  tracked: TrackedChild[]
+  pending: TrackedChild[]
+  completed: number
+}
+
 // HELPERS
-// ============================================
 
 function getChildKey(child: ReactElement, index: number): string {
   if (child.key != null) return String(child.key)
@@ -57,14 +59,25 @@ function childrenToArray(children: ReactNode): ReactElement[] {
   return Children.toArray(children).filter(isValidElement) as ReactElement[]
 }
 
-// ============================================
+function getPopStyle(element: HTMLElement): CSSProperties {
+  const style = getComputedStyle(element)
+  return {
+    position: 'absolute',
+    left: element.offsetLeft - (parseFloat(style.marginLeft) || 0),
+    top: element.offsetTop - (parseFloat(style.marginTop) || 0),
+    right: 'auto',
+    bottom: 'auto',
+    width: style.width,
+    height: style.height
+  }
+}
+
 // COMPONENT
-// ============================================
 
 /**
  * Defers the unmount of children until their exit animation has completed.
  *
- * Pairs with <Motion> — when a child with an `exit` prop is removed from
+ * Pairs with <Motion>; when a child with an `exit` prop is removed from
  * the children array, AnimatePresence keeps it mounted, flips `isPresent`
  * to false so Motion plays the exit transition, then actually unmounts it
  * once Motion calls `onExitComplete`.
@@ -82,7 +95,7 @@ function childrenToArray(children: ReactNode): ReactElement[] {
  *         animate={{ opacity: 1, scale: 1 }}
  *         exit={{ opacity: 0, scale: 0.95 }}
  *       >
- *         <Modal />
+ *         <DialogContent />
  *       </Motion>
  *     )}
  *   </AnimatePresence>
@@ -93,42 +106,40 @@ export function AnimatePresence({
   initial = true,
   mode = 'sync'
 }: AnimatePresenceProps) {
-  const [tracked, setTracked] = useState<TrackedChild[]>(() => {
+  const [{ tracked, completed }, setPresence] = useState<PresenceState>(() => {
     const arr = childrenToArray(children)
-    return arr.map((el, i) => ({
-      key: getChildKey(el, i),
-      element: el,
-      isPresent: true
-    }))
+    return {
+      tracked: arr.map((el, i) => ({ key: getChildKey(el, i), element: el, isPresent: true })),
+      pending: [],
+      completed: 0
+    }
   })
 
-  // "wait" mode: pending children stored in a ref, flushed after all exits
-  const pendingEnterRef = useRef<TrackedChild[]>([])
-
-  // Track refs for popLayout bounding rect capture
+  // Track refs for popLayout position capture.
   const childRefs = useRef<Map<string, HTMLElement>>(new Map())
 
   const firstRenderRef = useRef(true)
+  const notified = useRef(0)
 
   useEffect(() => {
     const nextArr = childrenToArray(children)
     const nextKeys = new Set(nextArr.map((el, i) => getChildKey(el, i)))
 
-    setTracked((prev) => {
+    setPresence((prev) => {
       const merged: TrackedChild[] = []
       const seen = new Set<string>()
       const newEntries: TrackedChild[] = []
 
-      for (const t of prev) {
+      for (const t of prev.tracked) {
         if (nextKeys.has(t.key)) {
           const latest = nextArr.find((el, i) => getChildKey(el, i) === t.key)!
-          merged.push({ ...t, element: latest, isPresent: true })
+          merged.push({ key: t.key, element: latest, isPresent: true })
           seen.add(t.key)
         } else {
           if (mode === 'popLayout') {
             const el = childRefs.current.get(t.key)
-            const rect = el ? el.getBoundingClientRect() : undefined
-            merged.push({ ...t, isPresent: false, exitRect: rect })
+            const exitStyle = t.exitStyle ?? (el ? getPopStyle(el) : undefined)
+            merged.push({ ...t, isPresent: false, exitStyle })
           } else {
             merged.push({ ...t, isPresent: false })
           }
@@ -144,13 +155,9 @@ export function AnimatePresence({
 
       const someExiting = merged.some((t) => !t.isPresent)
 
-      if (mode === 'wait' && someExiting && newEntries.length > 0) {
-        pendingEnterRef.current = newEntries
-      } else {
-        merged.push(...newEntries)
-      }
-
-      return merged
+      return mode === 'wait' && someExiting
+        ? { ...prev, tracked: merged, pending: newEntries }
+        : { ...prev, tracked: [...merged, ...newEntries], pending: [] }
     })
   }, [children, mode])
 
@@ -158,25 +165,23 @@ export function AnimatePresence({
     firstRenderRef.current = false
   }, [])
 
+  useEffect(() => {
+    if (completed === notified.current) return
+    notified.current = completed
+    onExitComplete?.()
+  }, [completed, onExitComplete])
+
   const handleExitComplete = useCallback((key: string) => {
-    setTracked((prev) => {
-      const next = prev.filter((t) => t.key !== key)
+    setPresence((prev) => {
+      if (!prev.tracked.some((t) => t.key === key && !t.isPresent)) return prev
+      const next = prev.tracked.filter((t) => t.key !== key)
       const allDone = next.every((t) => t.isPresent)
 
-      if (allDone) {
-        onExitComplete?.()
-      }
-
-      // Always flush pending entries when all exits are done
-      if (allDone && pendingEnterRef.current.length > 0) {
-        const pending = pendingEnterRef.current
-        pendingEnterRef.current = []
-        return [...next, ...pending]
-      }
-
-      return next
+      return allDone
+        ? { tracked: [...next, ...prev.pending], pending: [], completed: prev.completed + 1 }
+        : { ...prev, tracked: next }
     })
-  }, [onExitComplete])
+  }, [])
 
   // Ref callback for popLayout
   const setChildRef = useCallback((key: string, node: HTMLElement | null) => {
@@ -195,18 +200,6 @@ export function AnimatePresence({
             ? { initial: false }
             : {}
 
-        // popLayout: exiting children get absolute positioning at their last rect
-        let popStyle: CSSProperties | undefined
-        if (mode === 'popLayout' && !t.isPresent && t.exitRect) {
-          popStyle = {
-            position: 'absolute',
-            left: t.exitRect.left,
-            top: t.exitRect.top,
-            width: t.exitRect.width,
-            height: t.exitRect.height
-          }
-        }
-
         const extraProps: Record<string, unknown> = {
           ...skipInitial,
           key: t.key,
@@ -215,11 +208,27 @@ export function AnimatePresence({
         }
 
         if (mode === 'popLayout') {
-          extraProps.ref = (node: HTMLElement | null) => setChildRef(t.key, node)
-          if (popStyle) {
+          const originalRef = (Object.getOwnPropertyDescriptor(t.element.props, 'ref')?.value ??
+            Object.getOwnPropertyDescriptor(t.element, 'ref')?.value) as Ref<HTMLElement> | undefined
+          let disposeRef: (() => void) | undefined
+          extraProps.ref = (node: HTMLElement | null) => {
+            setChildRef(t.key, node)
+            if (typeof originalRef === 'function') {
+              if (!node && disposeRef) {
+                disposeRef()
+                disposeRef = undefined
+              } else {
+                const dispose = originalRef(node) as unknown
+                if (typeof dispose === 'function') disposeRef = dispose as () => void
+              }
+            } else if (originalRef && typeof originalRef === 'object') {
+              (originalRef as { current: HTMLElement | null }).current = node
+            }
+          }
+          if (!t.isPresent && t.exitStyle) {
             extraProps.style = {
               ...(t.element.props?.style ?? {}),
-              ...popStyle
+              ...t.exitStyle
             }
           }
         }

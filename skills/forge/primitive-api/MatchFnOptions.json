@@ -1,0 +1,1 @@
+{"calendar-locales":{"MatchFnOptions":{"declaration":"export interface MatchFnOptions<Result> {\n    width?: LocaleWidth;\n    valueCallback?: MatchValueCallback<string, Result>;\n}","variants":[],"signatures":[]}}}

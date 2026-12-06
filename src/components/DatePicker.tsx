@@ -1,78 +1,22 @@
-import { useState, useRef, useEffect, CSSProperties } from 'react'
+import { createContext, useContext, useState, useRef, useEffect, useId, type CSSProperties, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { useNativeReset } from '../hooks/useFieldControl'
+import { useModalPortal } from '../hooks/useModalLayer'
+import { useOverlayPosition } from '../hooks/useOverlayPosition'
+import { clampDay, localDateKey, outsideDates, useDateGrid } from '../hooks/useDateGrid'
 import {
-  ChevronLeft20Regular,
-  ChevronRight20Regular,
   Calendar20Regular,
-  Dismiss20Regular,
-  ChevronUp16Regular,
-  ChevronDown16Regular
+  Dismiss20Regular
 } from '@fluentui/react-icons'
 import { SIZES } from './Button'
-import { COLORS, Z_INDEX } from '../constants'
-
-const DAYS_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-const MONTHS_EN = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December'
-]
+import { TimeSpinner } from './TimeSpinner'
+import { calendarPopupSurface } from './calendarPopupSurface'
+import { CalendarDayButton, DateCalendar } from './DateCalendar'
+import type { DayButtonProps, WeekdaysProps } from 'react-day-picker'
+import { Z_INDEX } from '../constants'
 
 const pad = (n: number) => n.toString().padStart(2, '0')
 
-function getDaysInMonth(date: Date): (Date | null)[] {
-  const year = date.getFullYear()
-  const month = date.getMonth()
-  const firstDay = new Date(year, month, 1)
-  const lastDay = new Date(year, month + 1, 0)
-  const daysInMonth = lastDay.getDate()
-
-  let startDay = firstDay.getDay() - 1
-  if (startDay < 0) startDay = 6
-
-  const days: (Date | null)[] = []
-  for (let i = 0; i < startDay; i++) days.push(null)
-  for (let i = 1; i <= daysInMonth; i++) days.push(new Date(year, month, i))
-  return days
-}
-
-function isSameDay(a: Date, b: Date): boolean {
-  return (
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate()
-  )
-}
-
-function isDateDisabled(date: Date, minDate?: Date, maxDate?: Date): boolean {
-  if (minDate) {
-    const min = new Date(minDate)
-    min.setHours(0, 0, 0, 0)
-    if (date < min) return true
-  }
-  if (maxDate) {
-    const max = new Date(maxDate)
-    max.setHours(23, 59, 59, 999)
-    if (date > max) return true
-  }
-  return false
-}
-
-const navBtnStyle: CSSProperties = {
-  width: 28,
-  height: 28,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  background: 'transparent',
-  border: 'none',
-  color: 'var(--text-primary)',
-  cursor: 'pointer',
-  borderRadius: 'var(--radius-sm)'
-}
-
-// ============================================
-// CALENDAR GRID PANEL (shared by DatePicker + DateTimePicker popups)
-// ============================================
 interface CalendarGridPanelProps {
   viewDate: Date
   onViewDateChange: (d: Date) => void
@@ -80,138 +24,330 @@ interface CalendarGridPanelProps {
   onSelectDate: (d: Date) => void
   minDate?: Date
   maxDate?: Date
+  locale: string
 }
 
-function CalendarGridPanel({
-  viewDate,
-  onViewDateChange,
-  selectedDate,
-  onSelectDate,
-  minDate,
-  maxDate
-}: CalendarGridPanelProps) {
-  const today = new Date()
+const PickerDayNavigation = createContext<ReturnType<typeof useDateGrid>['dayProps'] | null>(null)
 
-  return (
-    <>
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: '0.75rem'
-      }}>
-        <button
-          type="button"
-          onClick={() => onViewDateChange(new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1))}
-          className="interactive-icon"
-          style={navBtnStyle}
-          aria-label="Previous month"
-        >
-          <ChevronLeft20Regular />
-        </button>
-        <span style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.875rem' }}>
-          {MONTHS_EN[viewDate.getMonth()]} {viewDate.getFullYear()}
-        </span>
-        <button
-          type="button"
-          onClick={() => onViewDateChange(new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1))}
-          className="interactive-icon"
-          style={navBtnStyle}
-          aria-label="Next month"
-        >
-          <ChevronRight20Regular />
-        </button>
-      </div>
-
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(7, 1fr)',
-        gap: 2,
-        marginBottom: '0.25rem'
-      }}>
-        {DAYS_EN.map(d => (
-          <div key={d} style={{
-            textAlign: 'center',
-            fontSize: '0.6875rem',
-            fontWeight: 600,
-            color: 'var(--text-muted)',
-            padding: '0.25rem'
-          }}>
-            {d}
-          </div>
-        ))}
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 2 }}>
-        {getDaysInMonth(viewDate).map((date, idx) => {
-          if (!date) return <div key={`empty-${idx}`} />
-          const dis = isDateDisabled(date, minDate, maxDate)
-          const sel = selectedDate ? isSameDay(date, selectedDate) : false
-          const tod = isSameDay(date, today)
-          return (
-            <button
-              key={date.toISOString()}
-              type="button"
-              onClick={() => !dis && onSelectDate(date)}
-              disabled={dis}
-              className={!sel && !dis ? 'interactive-row' : undefined}
-              style={{
-                width: 32,
-                height: 32,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: '50%',
-                border: 'none',
-                cursor: dis ? 'not-allowed' : 'pointer',
-                opacity: dis ? 0.3 : 1,
-                backgroundColor: sel
-                  ? 'var(--brand-primary)'
-                  : tod
-                    ? 'var(--bg-active)'
-                    : 'transparent',
-                color: sel
-                  ? 'white'
-                  : tod
-                    ? 'var(--brand-primary)'
-                    : 'var(--text-primary)',
-                fontSize: '0.8125rem',
-                fontWeight: sel || tod ? 600 : 400,
-                transition: 'background-color 0.1s'
-              }}
-            >
-              {date.getDate()}
-            </button>
-          )
-        })}
-      </div>
-    </>
-  )
+function PickerDayButton(props: DayButtonProps) {
+  const navigation = useContext(PickerDayNavigation)?.(props.day.date)
+  return <CalendarDayButton {...props} {...navigation} onFocus={event => {
+    props.onFocus?.(event)
+    navigation?.onFocus()
+  }} />
 }
 
-// ============================================
+function PickerWeekdays(props: WeekdaysProps) {
+  // Keep the field's localized weekday names available to assistive technology.
+  return <thead><tr {...props} /></thead>
+}
+
+function CalendarGridPanel({ viewDate, onViewDateChange, selectedDate, onSelectDate, minDate, maxDate, locale }: CalendarGridPanelProps) {
+  const year = viewDate.getFullYear()
+  const month = viewDate.getMonth()
+  const days = new Date(year, month + 1, 0).getDate()
+  const grid = useDateGrid({
+    dates: Array.from({ length: days }, (_, i) => new Date(year, month, i + 1)),
+    preferred: viewDate, onNavigate: onViewDateChange, locale, weekStartsOn: 1, minDate, maxDate, focusOnMount: true
+  })
+  // Keep the unbounded ends navigable, including dates outside DayPicker's default century.
+  const currentYear = new Date().getFullYear()
+  const startMonth = minDate ?? new Date(Math.min(year, currentYear) - 100, 0)
+  const endMonth = maxDate ?? new Date(Math.max(year, currentYear) + 100, 11)
+  const monthYear = (date: Date) => date.toLocaleDateString(locale, { month: 'long', year: 'numeric' })
+  return <div ref={grid.ref}>
+    <PickerDayNavigation.Provider value={grid.dayProps}>
+      <DateCalendar mode="single" required month={viewDate} onMonthChange={onViewDateChange}
+        selected={selectedDate ?? undefined} onSelect={onSelectDate}
+        captionLayout="dropdown" startMonth={startMonth} endMonth={endMonth}
+        disabled={day => outsideDates(day, minDate, maxDate)} weekStartsOn={1} showOutsideDays={false}
+        cellSize="min(2.25rem, calc((100vw - 42px) / 7))"
+        style={{ border: 0, borderRadius: 0, padding: 0, background: 'transparent', marginInline: 'auto' }}
+        components={{ DayButton: PickerDayButton, Weekdays: PickerWeekdays }}
+        formatters={{
+          formatCaption: monthYear,
+          formatMonthDropdown: date => date.toLocaleDateString(locale, { month: 'short' }),
+          formatYearDropdown: date => date.toLocaleDateString(locale, { year: 'numeric' }),
+          formatWeekdayName: date => date.toLocaleDateString(locale, { weekday: 'short' }),
+          formatDay: date => date.toLocaleDateString(locale, { day: 'numeric' })
+        }}
+        labels={{
+          labelPrevious: () => 'Previous month', labelNext: () => 'Next month',
+          labelGrid: monthYear,
+          labelDayButton: day => day.toLocaleDateString(locale, { dateStyle: 'full' }),
+          labelWeekday: day => day.toLocaleDateString(locale, { weekday: 'long' })
+        }} />
+    </PickerDayNavigation.Provider>
+  </div>
+}
+
 // DATE PICKER
-// ============================================
-interface DatePickerProps {
-  value: Date | null
-  onChange: (date: Date | null) => void
+interface DateFieldProps {
+  value?: Date | null
+  /** @default null */
+  defaultValue?: Date | null
+  onChange?: (date: Date | null) => void
+  id?: string
+  name?: string
+  form?: string
   label?: string
+  'aria-label'?: string
+  'aria-describedby'?: string
+  /** @default 'Select a date' */
   placeholder?: string
   minDate?: Date
   maxDate?: Date
+  /** @default 'en-US' */
   locale?: string
   disabled?: boolean
   error?: string
   hint?: string
+  /** @default true */
   clearable?: boolean
+  /** @default 'md' */
   size?: 'sm' | 'md' | 'lg'
   required?: boolean
 }
 
-export function DatePicker({
+export interface DateRange {
+  start: Date | null
+  end: Date | null
+}
+
+interface RangeFieldProps extends Pick<DateFieldProps,
+  'label' | 'form' | 'minDate' | 'maxDate' | 'locale' | 'disabled' | 'error' | 'hint' | 'clearable' | 'size' | 'required'> {
+  mode: 'range'
+  /** Controlled start and end dates. */
+  value: DateRange
+  onChange: (range: DateRange) => void
+  /** Name used to submit the start date. */
+  startName?: string
+  /** Name used to submit the end date. */
+  endName?: string
+  /** @default 'Start' */
+  startPlaceholder?: string
+  /** @default 'End' */
+  endPlaceholder?: string
+  className?: string
+  style?: CSSProperties
+}
+
+interface SingleDateProps extends DateFieldProps {
+  /** @default 'single' */
+  mode?: 'single'
+}
+
+export type DatePickerProps = SingleDateProps | RangeFieldProps
+
+function useDateValue(controlled: Date | null | undefined, initial: Date | null, notify: DateFieldProps['onChange']) {
+  const [local, setLocal] = useState(initial)
+  return {
+    value: controlled === undefined ? local : controlled,
+    change(next: Date | null) {
+      if (controlled === undefined) setLocal(next)
+      notify?.(next)
+    },
+    setLocal
+  }
+}
+
+function useDatePopup(open: boolean, setOpen: (value: boolean) => void) {
+  const ref = useRef<HTMLDivElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const popupRef = useRef<HTMLDivElement>(null)
+  const placement = useOverlayPosition(open, buttonRef, popupRef, 'bottom', 'start')
+
+  function close(restoreFocus = true) {
+    if (restoreFocus) buttonRef.current?.focus({ preventScroll: true })
+    setOpen(false)
+  }
+
+  useModalPortal(open, popupRef, close)
+
+  useEffect(() => {
+    if (!open) return
+    const root = ref.current
+    if (!root) return
+    const document = root.ownerDocument
+    const contains = (target: Node | null) => root.contains(target) || popupRef.current?.contains(target)
+    const handlePointer = (event: PointerEvent) => {
+      if (!contains(event.target as Node)) setOpen(false)
+    }
+    const handleFocus = (event: FocusEvent) => {
+      if (!contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', handlePointer)
+    document.addEventListener('focusin', handleFocus)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointer)
+      document.removeEventListener('focusin', handleFocus)
+    }
+  }, [open, setOpen])
+
+  return {
+    ref, buttonRef, popupRef, placement, close,
+    onKeyDown(event: KeyboardEvent<HTMLElement>) {
+      if (!open || event.key !== 'Escape' || event.defaultPrevented) return
+      event.preventDefault()
+      event.stopPropagation()
+      close()
+    }
+  }
+}
+
+const visuallyHiddenInput: CSSProperties = {
+  position: 'absolute', width: 1, height: 1, padding: 0, border: 0, opacity: 0, pointerEvents: 'none'
+}
+
+function DateFormValue({ name, form, value, disabled, required, minDate, maxDate, withTime, onInvalid }: Pick<DateFieldProps,
+  'name' | 'form' | 'value' | 'disabled' | 'required' | 'minDate' | 'maxDate'> & { withTime?: boolean; onInvalid: (focus: boolean) => void }) {
+  if (!name && !required) return null
+
+  const dateValue = value ? localDateKey(value) : ''
+  const time = withTime && value ? `T${pad(value.getHours())}:${pad(value.getMinutes())}:${pad(value.getSeconds())}` : ''
+
+  return <input
+    type={withTime ? 'datetime-local' : 'date'}
+    name={name}
+    form={form}
+    value={dateValue + time}
+    onChange={() => {}}
+    required={required}
+    disabled={disabled}
+    min={minDate ? localDateKey(minDate) + (withTime ? 'T00:00' : '') : undefined}
+    max={maxDate ? localDateKey(maxDate) + (withTime ? 'T23:59:59' : '') : undefined}
+    step={withTime ? 'any' : undefined}
+    tabIndex={-1}
+    aria-hidden="true"
+    style={visuallyHiddenInput}
+    onInvalid={event => {
+      const input = event.currentTarget
+      const firstInvalid = Array.from(input.form?.elements ?? []).find(element => element.matches('input:invalid, select:invalid, textarea:invalid, button:invalid'))
+      event.preventDefault()
+      onInvalid(firstInvalid === undefined || firstInvalid === input)
+    }}
+  />
+}
+
+function dateTriggerAria(label: string | undefined, labelId: string, valueId: string, ariaLabel: string | undefined, text: string) {
+  if (ariaLabel) return { 'aria-label': `${ariaLabel}${ariaLabel === text ? '' : `, ${text}`}` }
+  if (!label) return {}
+  return { 'aria-labelledby': label === text ? labelId : `${labelId} ${valueId}` }
+}
+
+export function DatePicker(props: DatePickerProps) {
+  return props.mode === 'range' ? <RangeDateFields {...props} /> : <SingleDateField {...props} />
+}
+
+function RangeDateFields({
   value,
   onChange,
   label,
+  startName,
+  endName,
+  form,
+  startPlaceholder = 'Start',
+  endPlaceholder = 'End',
+  minDate,
+  maxDate,
+  locale,
+  disabled,
+  error,
+  hint,
+  clearable = true,
+  size = 'md',
+  required,
+  className,
+  style
+}: RangeFieldProps) {
+  const id = useId()
+  const labelId = `${id}-label`
+  const feedbackId = `${id}-feedback`
+  const handleStart = (start: Date | null) => {
+    if (!start || (value.end && localDateKey(start) > localDateKey(value.end))) {
+      onChange({ start, end: null })
+      return
+    }
+    onChange({ start, end: value.end })
+  }
+
+  const handleEnd = (end: Date | null) => {
+    onChange({ start: value.start, end })
+  }
+
+  return (
+    <div role="group" aria-labelledby={label ? labelId : undefined} aria-label={label ? undefined : 'Date range'}
+      aria-describedby={error || hint ? feedbackId : undefined} className={className} style={style}>
+      {label && (
+        <div id={labelId} style={{
+          display: 'block',
+          marginBottom: '0.5rem',
+          fontSize: '0.8rem',
+          fontWeight: 500,
+          color: 'var(--text-secondary)'
+        }}>
+          {label}
+          {required && <span aria-hidden="true" style={{ color: 'var(--error-text)', marginLeft: 4 }}>*</span>}
+        </div>
+      )}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 11rem), 1fr))', gap: 'var(--spacing-sm)' }}>
+        <div style={{ minWidth: 0 }}>
+          <SingleDateField
+            value={value.start}
+            onChange={handleStart}
+            name={startName}
+            form={form}
+            label={startPlaceholder}
+            aria-describedby={error || hint ? feedbackId : undefined}
+            placeholder={startPlaceholder}
+            minDate={minDate}
+            maxDate={maxDate}
+            locale={locale}
+            disabled={disabled}
+            clearable={clearable}
+            size={size}
+            required={required}
+          />
+        </div>
+        <div style={{ minWidth: 0 }}>
+          <SingleDateField
+            value={value.end}
+            onChange={handleEnd}
+            name={endName}
+            form={form}
+            label={endPlaceholder}
+            aria-describedby={error || hint ? feedbackId : undefined}
+            placeholder={endPlaceholder}
+            minDate={value.start && (!minDate || localDateKey(value.start) >= localDateKey(minDate)) ? value.start : minDate}
+            maxDate={maxDate}
+            locale={locale}
+            disabled={disabled || !value.start}
+            clearable={clearable}
+            size={size}
+            required={required}
+          />
+        </div>
+      </div>
+      {error && (
+        <p id={feedbackId} role="alert" style={{ marginTop: 6, fontSize: '0.75rem', color: 'var(--error-text)' }}>{error}</p>
+      )}
+      {hint && !error && (
+        <p id={feedbackId} style={{ marginTop: 6, fontSize: '0.75rem', color: 'var(--text-muted)' }}>{hint}</p>
+      )}
+    </div>
+  )
+}
+
+function SingleDateField({
+  value: controlled,
+  defaultValue = null,
+  onChange: notify,
+  id,
+  name,
+  form,
+  label,
+  'aria-label': ariaLabel,
+  'aria-describedby': describedBy,
   placeholder = 'Select a date',
   minDate,
   maxDate,
@@ -222,56 +358,44 @@ export function DatePicker({
   clearable = true,
   size = 'md',
   required
-}: DatePickerProps) {
+}: DateFieldProps) {
+  const { value, change: onChange, setLocal } = useDateValue(controlled, defaultValue, notify)
+  const fieldId = useId()
+  const triggerId = id ?? fieldId
+  const labelId = `${fieldId}-label`
+  const valueId = `${fieldId}-value`
+  const popupId = `${fieldId}-popup`
+  const feedbackId = `${fieldId}-feedback`
+  const requiredId = `${fieldId}-required`
   const [open, setOpen] = useState(false)
-  const [viewDate, setViewDate] = useState(value || new Date())
-  const [dropdownPos, setDropdownPos] = useState({ top: 0, left: 0 })
-  const ref = useRef<HTMLDivElement>(null)
-  const buttonRef = useRef<HTMLButtonElement>(null)
-  const calendarRef = useRef<HTMLDivElement>(null)
+  const [viewDate, setViewDate] = useState(() => clampDay(value ?? new Date(), minDate, maxDate))
+  const [invalid, setInvalid] = useState(false)
+  const popup = useDatePopup(open, setOpen)
+  useNativeReset(popup.buttonRef, () => {
+    setLocal(defaultValue)
+    setOpen(false)
+    setInvalid(false)
+  })
   const s = SIZES[size]
-
-  useEffect(() => {
-    const handleClick = (e: MouseEvent) => {
-      const target = e.target as Node
-      const isOutsideMain = ref.current && !ref.current.contains(target)
-      const isOutsideCalendar = calendarRef.current && !calendarRef.current.contains(target)
-      if (isOutsideMain && isOutsideCalendar) setOpen(false)
-    }
-    document.addEventListener('mousedown', handleClick)
-    return () => document.removeEventListener('mousedown', handleClick)
-  }, [])
-
-  useEffect(() => {
-    if (!open || !buttonRef.current) return
-    const updatePosition = () => {
-      if (buttonRef.current) {
-        const rect = buttonRef.current.getBoundingClientRect()
-        setDropdownPos({ top: rect.bottom + 4, left: rect.left })
-      }
-    }
-    window.addEventListener('scroll', updatePosition, true)
-    window.addEventListener('resize', updatePosition)
-    return () => {
-      window.removeEventListener('scroll', updatePosition, true)
-      window.removeEventListener('resize', updatePosition)
-    }
-  }, [open])
-
-  const formatDate = (date: Date | null) => {
-    if (!date) return ''
-    return date.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })
-  }
+  const invalidDate = invalid && (!value || outsideDates(value, minDate, maxDate))
+  const feedback = error ?? (invalidDate ? (value ? 'Select a date within the allowed range.' : 'Select a date.') : hint)
+  const valueText = value?.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }) ?? placeholder
+  const description = [describedBy, required ? requiredId : null, feedback ? feedbackId : null].filter(Boolean).join(' ') || undefined
 
   const selectDate = (date: Date) => {
     onChange(date)
-    setOpen(false)
+    popup.close()
   }
 
   return (
-    <div ref={ref} style={{ position: 'relative' }}>
+    <div ref={popup.ref} style={{ position: 'relative' }}>
+      {required && <span id={requiredId} hidden>Required.</span>}
+      <DateFormValue {...{ name, form, value, disabled, required, minDate, maxDate }} onInvalid={focus => {
+        setInvalid(true)
+        if (focus) popup.buttonRef.current?.focus()
+      }} />
       {label && (
-        <label style={{
+        <label id={labelId} htmlFor={triggerId} style={{
           display: 'block',
           marginBottom: '0.5rem',
           fontSize: '0.8rem',
@@ -279,53 +403,61 @@ export function DatePicker({
           color: 'var(--text-secondary)'
         }}>
           {label}
-          {required && <span style={{ color: COLORS.error, marginLeft: 4 }}>*</span>}
+          {required && <span aria-hidden="true" style={{ color: 'var(--error-text)', marginLeft: 4 }}>*</span>}
         </label>
       )}
 
       <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
         <button
-          ref={buttonRef}
+          id={triggerId}
+          ref={popup.buttonRef}
           type="button"
+          form={form}
+          disabled={disabled}
+          {...dateTriggerAria(label, labelId, valueId, ariaLabel, valueText)}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-controls={open ? popupId : undefined}
+          aria-describedby={description}
+          aria-invalid={!!error || invalidDate || undefined}
+          onKeyDown={popup.onKeyDown}
           onClick={() => {
-            if (disabled) return
-            if (!open && buttonRef.current) {
-              const rect = buttonRef.current.getBoundingClientRect()
-              setDropdownPos({ top: rect.bottom + 4, left: rect.left })
-            }
+            if (!open) setViewDate(clampDay(value ?? new Date(), minDate, maxDate))
             setOpen(!open)
           }}
           style={{
             width: '100%',
             height: s.height,
             padding: '0 0.75rem',
-            paddingRight: clearable && value ? '2.5rem' : '0.75rem',
+            paddingInlineEnd: clearable && value ? '2.5rem' : '0.75rem',
             display: 'flex',
             alignItems: 'center',
             gap: '0.75rem',
-            backgroundColor: 'var(--bg-secondary)',
-            border: `1px solid ${error ? COLORS.error : open ? 'var(--brand-primary)' : 'var(--border-color)'}`,
+            backgroundColor: 'var(--field-surface, var(--bg-secondary))',
+            border: `1px solid ${error || invalidDate ? 'var(--error-text)' : 'var(--border-color)'}`,
+            outlineColor: 'var(--focus-ring)',
+            outlineOffset: 2,
             borderRadius: s.borderRadius,
             color: value ? 'var(--text-primary)' : 'var(--text-muted)',
             fontSize: s.fontSize,
             cursor: disabled ? 'not-allowed' : 'pointer',
             opacity: disabled ? 0.5 : 1,
-            textAlign: 'left',
+            textAlign: 'start',
             transition: 'border-color 0.15s ease',
             boxSizing: 'border-box'
           }}
         >
           <Calendar20Regular style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
-          <span style={{ flex: 1 }}>{value ? formatDate(value) : placeholder}</span>
+          <span id={valueId} style={{ flex: 1 }}>{valueText}</span>
         </button>
 
         {clearable && value && !disabled && (
           <button
             type="button"
-            onClick={e => { e.stopPropagation(); onChange(null) }}
+            onClick={() => { popup.close(); onChange(null) }}
             style={{
               position: 'absolute',
-              right: '0.75rem',
+              insetInlineEnd: '0.75rem',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -347,19 +479,23 @@ export function DatePicker({
 
       {open && createPortal(
         <div
-          ref={calendarRef}
+          id={popupId}
+          ref={popup.popupRef}
+          role="dialog"
+          dir={popup.placement.direction}
+          aria-label={label ?? ariaLabel ?? placeholder}
+          onKeyDown={popup.onKeyDown}
           style={{
             position: 'fixed',
-            top: dropdownPos.top,
-            left: dropdownPos.left,
-            backgroundColor: 'var(--bg-elevated)',
-            border: '1px solid var(--border-color)',
-            borderRadius: 'var(--radius-lg)',
-            boxShadow: 'var(--shadow-dropdown)',
-            zIndex: Z_INDEX.overlay,
+            top: popup.placement.top,
+            left: popup.placement.left,
+            ...calendarPopupSurface,
+            zIndex: `var(--forge-modal-portal-z, ${Z_INDEX.blocking})`,
             padding: '0.75rem',
             width: 280,
-            animation: 'scaleIn 0.15s ease-out'
+            maxWidth: 'calc(100vw - 16px)',
+            boxSizing: 'border-box',
+            animation: 'var(--forge-motion-animation, scaleIn 0.15s ease-out)'
           }}
         >
           <CalendarGridPanel
@@ -369,6 +505,7 @@ export function DatePicker({
             onSelectDate={selectDate}
             minDate={minDate}
             maxDate={maxDate}
+            locale={locale}
           />
 
           <div style={{
@@ -378,17 +515,18 @@ export function DatePicker({
             paddingTop: '0.75rem',
             borderTop: '1px solid var(--border-color)'
           }}>
-            <button
+            {clearable && <button
               type="button"
-              onClick={() => { onChange(null); setOpen(false) }}
+              onClick={() => { popup.close(); onChange(null) }}
               className="interactive-row"
               style={footerBtnStyle('muted')}
             >
               Clear
-            </button>
+            </button>}
             <button
               type="button"
               onClick={() => selectDate(new Date())}
+              disabled={outsideDates(new Date(), minDate, maxDate)}
               className="interactive-row"
               style={footerBtnStyle('primary')}
             >
@@ -399,11 +537,8 @@ export function DatePicker({
         document.body
       )}
 
-      {error && (
-        <p style={{ color: COLORS.error, fontSize: '0.75rem', marginTop: '0.25rem' }}>{error}</p>
-      )}
-      {hint && !error && (
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.75rem', marginTop: '0.25rem' }}>{hint}</p>
+      {feedback && (
+        <p id={feedbackId} aria-live="polite" style={{ color: error || invalidDate ? 'var(--error-text)' : 'var(--text-muted)', fontSize: '0.75rem', marginTop: '0.25rem' }}>{feedback}</p>
       )}
     </div>
   )
@@ -421,176 +556,8 @@ function footerBtnStyle(tone: 'muted' | 'primary'): CSSProperties {
   }
 }
 
-// ============================================
-// TIME SPINNER (compact horizontal, used inside DateTimePicker popup)
-// ============================================
-interface SpinCellProps {
-  value: number
-  onChange: (next: number) => void
-  min: number
-  max: number
-  step?: number
-}
-
-function SpinCell({ value, onChange, min, max, step = 1 }: SpinCellProps) {
-  const inc = () => {
-    const next = value + step
-    onChange(next > max ? min : next)
-  }
-  const dec = () => {
-    const prev = value - step
-    onChange(prev < min ? max : prev)
-  }
-  const chevronStyle: CSSProperties = {
-    width: 28,
-    height: 18,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    background: 'transparent',
-    border: 'none',
-    color: 'var(--text-muted)',
-    cursor: 'pointer',
-    borderRadius: 'var(--radius-xs)'
-  }
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-      <button type="button" onClick={inc} className="interactive-icon" style={chevronStyle} tabIndex={-1} aria-hidden>
-        <ChevronUp16Regular />
-      </button>
-      <div style={{
-        width: 40,
-        height: 32,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: 'var(--bg-tertiary)',
-        borderRadius: 'var(--radius-sm)',
-        fontSize: '0.9375rem',
-        fontWeight: 600,
-        color: 'var(--text-primary)',
-        fontVariantNumeric: 'tabular-nums'
-      }}>
-        {pad(value)}
-      </div>
-      <button type="button" onClick={dec} className="interactive-icon" style={chevronStyle} tabIndex={-1} aria-hidden>
-        <ChevronDown16Regular />
-      </button>
-    </div>
-  )
-}
-
-interface TimeSpinnerProps {
-  hours: number
-  minutes: number
-  seconds: number
-  period: 'AM' | 'PM'
-  format: '12h' | '24h'
-  showSeconds: boolean
-  minuteStep: number
-  onHoursChange: (h: number) => void
-  onMinutesChange: (m: number) => void
-  onSecondsChange: (s: number) => void
-  onPeriodChange: (p: 'AM' | 'PM') => void
-}
-
-function TimeSpinner({
-  hours,
-  minutes,
-  seconds,
-  period,
-  format,
-  showSeconds,
-  minuteStep,
-  onHoursChange,
-  onMinutesChange,
-  onSecondsChange,
-  onPeriodChange
-}: TimeSpinnerProps) {
-  const maxHours = format === '12h' ? 12 : 23
-  const minHours = format === '12h' ? 1 : 0
-
-  const colon: CSSProperties = {
-    display: 'flex',
-    alignItems: 'center',
-    padding: '0 4px',
-    fontSize: '1rem',
-    fontWeight: 600,
-    color: 'var(--text-muted)',
-    marginTop: 18
-  }
-
-  return (
-    <div style={{
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 6,
-      padding: '0.5rem 0'
-    }}>
-      <SpinCell value={hours} onChange={onHoursChange} min={minHours} max={maxHours} />
-      <span style={colon}>:</span>
-      <SpinCell value={minutes} onChange={onMinutesChange} min={0} max={59} step={minuteStep} />
-      {showSeconds && (
-        <>
-          <span style={colon}>:</span>
-          <SpinCell value={seconds} onChange={onSecondsChange} min={0} max={59} />
-        </>
-      )}
-      {format === '12h' && (
-        <div style={{
-          display: 'flex',
-          flexDirection: 'column',
-          marginLeft: 8,
-          marginTop: 18,
-          border: '1px solid var(--border-color)',
-          borderRadius: 'var(--radius-sm)',
-          overflow: 'hidden'
-        }}>
-          {(['AM', 'PM'] as const).map(p => {
-            const active = p === period
-            return (
-              <button
-                key={p}
-                type="button"
-                onClick={() => onPeriodChange(p)}
-                style={{
-                  padding: '6px 10px',
-                  border: 'none',
-                  background: active ? 'var(--brand-primary)' : 'transparent',
-                  color: active ? 'white' : 'var(--text-secondary)',
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
-              >
-                {p}
-              </button>
-            )
-          })}
-        </div>
-      )}
-    </div>
-  )
-}
-
-// ============================================
 // DATE TIME PICKER (unified single-input, single-popup)
-// ============================================
-interface DateTimePickerProps {
-  value: Date | null
-  onChange: (date: Date | null) => void
-  label?: string
-  placeholder?: string
-  minDate?: Date
-  maxDate?: Date
-  locale?: string
-  disabled?: boolean
-  error?: string
-  hint?: string
-  clearable?: boolean
-  size?: 'sm' | 'md' | 'lg'
-  required?: boolean
+export interface DateTimePickerProps extends DateFieldProps {
   format?: '12h' | '24h'
   minuteStep?: number
   showSeconds?: boolean
@@ -633,9 +600,15 @@ function pendingToDate(p: PendingState, format: '12h' | '24h', showSeconds: bool
 }
 
 export function DateTimePicker({
-  value,
-  onChange,
+  value: controlled,
+  defaultValue = null,
+  onChange: notify,
+  id,
+  name,
+  form,
   label,
+  'aria-label': ariaLabel,
+  'aria-describedby': describedBy,
   placeholder = 'Select date and time',
   minDate,
   maxDate,
@@ -654,63 +627,28 @@ export function DateTimePicker({
   okLabel = 'OK',
   clearLabel = 'Clear'
 }: DateTimePickerProps) {
+  const { value, change: onChange, setLocal } = useDateValue(controlled, defaultValue, notify)
+  const fieldId = useId()
+  const triggerId = id ?? fieldId
+  const labelId = `${fieldId}-label`
+  const valueId = `${fieldId}-value`
+  const popupId = `${fieldId}-popup`
+  const feedbackId = `${fieldId}-feedback`
+  const requiredId = `${fieldId}-required`
   const [open, setOpen] = useState(false)
   const [pending, setPending] = useState<PendingState>(() => toPending(value, format))
-  const [viewDate, setViewDate] = useState<Date>(value || new Date())
-  const [dropdownPos, setDropdownPos] = useState({ top: 0, left: 0 })
-  const ref = useRef<HTMLDivElement>(null)
-  const buttonRef = useRef<HTMLButtonElement>(null)
-  const popupRef = useRef<HTMLDivElement>(null)
+  const [viewDate, setViewDate] = useState(() => clampDay(value ?? new Date(), minDate, maxDate))
+  const [invalid, setInvalid] = useState(false)
+  const popup = useDatePopup(open, setOpen)
+  useNativeReset(popup.buttonRef, () => {
+    setLocal(defaultValue)
+    setOpen(false)
+    setInvalid(false)
+  })
   const s = SIZES[size]
-
-  // Reset pending state each time the popup opens (so cancel via outside click discards edits)
-  useEffect(() => {
-    if (open) {
-      setPending(toPending(value, format))
-      setViewDate(value || new Date())
-    }
-  }, [open, value, format])
-
-  // Outside click closes without committing
-  useEffect(() => {
-    const handleClick = (e: MouseEvent) => {
-      const target = e.target as Node
-      const isOutsideMain = ref.current && !ref.current.contains(target)
-      const isOutsidePopup = popupRef.current && !popupRef.current.contains(target)
-      if (isOutsideMain && isOutsidePopup) setOpen(false)
-    }
-    document.addEventListener('mousedown', handleClick)
-    return () => document.removeEventListener('mousedown', handleClick)
-  }, [])
-
-  // Keep popup anchored to the trigger on scroll/resize
-  useEffect(() => {
-    if (!open || !buttonRef.current) return
-    const updatePosition = () => {
-      if (buttonRef.current) {
-        const rect = buttonRef.current.getBoundingClientRect()
-        setDropdownPos({ top: rect.bottom + 4, left: rect.left })
-      }
-    }
-    window.addEventListener('scroll', updatePosition, true)
-    window.addEventListener('resize', updatePosition)
-    return () => {
-      window.removeEventListener('scroll', updatePosition, true)
-      window.removeEventListener('resize', updatePosition)
-    }
-  }, [open])
-
-  // Keyboard: Esc cancels, Enter commits
-  useEffect(() => {
-    if (!open) return
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { setOpen(false); e.stopPropagation() }
-      if (e.key === 'Enter') { commit(); e.stopPropagation() }
-    }
-    document.addEventListener('keydown', handleKey)
-    return () => document.removeEventListener('keydown', handleKey)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, pending])
+  const invalidDate = invalid && (!value || outsideDates(value, minDate, maxDate))
+  const feedback = error ?? (invalidDate ? (value ? 'Select a date within the allowed range.' : 'Select a date and time.') : hint)
+  const description = [describedBy, required ? requiredId : null, feedback ? feedbackId : null].filter(Boolean).join(' ') || undefined
 
   const formatDisplay = (d: Date | null) => {
     if (!d) return ''
@@ -732,17 +670,18 @@ export function DateTimePicker({
 
   const toggle = () => {
     if (disabled) return
-    if (!open && buttonRef.current) {
-      const rect = buttonRef.current.getBoundingClientRect()
-      setDropdownPos({ top: rect.bottom + 4, left: rect.left })
+    if (!open) {
+      setPending(toPending(value, format))
+      setViewDate(clampDay(value ?? new Date(), minDate, maxDate))
     }
     setOpen(!open)
   }
 
   const commit = () => {
     const out = pendingToDate(pending, format, showSeconds)
+    if (!out || outsideDates(out, minDate, maxDate)) return
     onChange(out)
-    setOpen(false)
+    popup.close()
   }
 
   const setNow = () => {
@@ -753,13 +692,21 @@ export function DateTimePicker({
 
   const clearAll = () => {
     onChange(null)
-    setOpen(false)
+    popup.close()
   }
 
+  const valueText = value ? formatDisplay(value) : placeholder
+  const pendingValid = pending.date !== null && !outsideDates(pending.date, minDate, maxDate)
+
   return (
-    <div ref={ref} style={{ position: 'relative' }}>
+    <div ref={popup.ref} style={{ position: 'relative' }}>
+      {required && <span id={requiredId} hidden>Required.</span>}
+      <DateFormValue withTime {...{ name, form, value, disabled, required, minDate, maxDate }} onInvalid={focus => {
+        setInvalid(true)
+        if (focus) popup.buttonRef.current?.focus()
+      }} />
       {label && (
-        <label style={{
+        <label id={labelId} htmlFor={triggerId} style={{
           display: 'block',
           marginBottom: '0.5rem',
           fontSize: '0.8rem',
@@ -767,50 +714,58 @@ export function DateTimePicker({
           color: 'var(--text-secondary)'
         }}>
           {label}
-          {required && <span style={{ color: COLORS.error, marginLeft: 4 }}>*</span>}
+          {required && <span aria-hidden="true" style={{ color: 'var(--error-text)', marginLeft: 4 }}>*</span>}
         </label>
       )}
 
       <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
         <button
-          ref={buttonRef}
+          id={triggerId}
+          ref={popup.buttonRef}
           type="button"
+          form={form}
           onClick={toggle}
+          onKeyDown={popup.onKeyDown}
           disabled={disabled}
+          {...dateTriggerAria(label, labelId, valueId, ariaLabel, valueText)}
           aria-haspopup="dialog"
           aria-expanded={open}
-          aria-invalid={!!error}
+          aria-controls={open ? popupId : undefined}
+          aria-describedby={description}
+          aria-invalid={!!error || invalidDate || undefined}
           style={{
             width: '100%',
             height: s.height,
             padding: '0 0.75rem',
-            paddingRight: clearable && value ? '2.5rem' : '0.75rem',
+            paddingInlineEnd: clearable && value ? '2.5rem' : '0.75rem',
             display: 'flex',
             alignItems: 'center',
             gap: '0.75rem',
-            backgroundColor: 'var(--bg-secondary)',
-            border: `1px solid ${error ? COLORS.error : open ? 'var(--brand-primary)' : 'var(--border-color)'}`,
+            backgroundColor: 'var(--field-surface, var(--bg-secondary))',
+            border: `1px solid ${error || invalidDate ? 'var(--error-text)' : 'var(--border-color)'}`,
+            outlineColor: 'var(--focus-ring)',
+            outlineOffset: 2,
             borderRadius: s.borderRadius,
             color: value ? 'var(--text-primary)' : 'var(--text-muted)',
             fontSize: s.fontSize,
             cursor: disabled ? 'not-allowed' : 'pointer',
             opacity: disabled ? 0.5 : 1,
-            textAlign: 'left',
+            textAlign: 'start',
             transition: 'border-color 0.15s ease',
             boxSizing: 'border-box'
           }}
         >
           <Calendar20Regular style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
-          <span style={{ flex: 1 }}>{value ? formatDisplay(value) : placeholder}</span>
+          <span id={valueId} style={{ flex: 1 }}>{valueText}</span>
         </button>
 
         {clearable && value && !disabled && (
           <button
             type="button"
-            onClick={e => { e.stopPropagation(); onChange(null) }}
+            onClick={clearAll}
             style={{
               position: 'absolute',
-              right: '0.75rem',
+              insetInlineEnd: '0.75rem',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -832,25 +787,29 @@ export function DateTimePicker({
 
       {open && createPortal(
         <div
-          ref={popupRef}
+          id={popupId}
+          ref={popup.popupRef}
           role="dialog"
-          aria-label={label || 'Select date and time'}
+          dir={popup.placement.direction}
+          aria-label={label ?? ariaLabel ?? placeholder}
+          onKeyDown={popup.onKeyDown}
           style={{
             position: 'fixed',
-            top: dropdownPos.top,
-            left: dropdownPos.left,
-            backgroundColor: 'var(--bg-elevated)',
-            border: '1px solid var(--border-color)',
-            borderRadius: 'var(--radius-lg)',
-            boxShadow: 'var(--shadow-dropdown)',
-            zIndex: Z_INDEX.overlay,
+            top: popup.placement.top,
+            left: popup.placement.left,
+            ...calendarPopupSurface,
+            zIndex: `var(--forge-modal-portal-z, ${Z_INDEX.blocking})`,
             padding: 0,
             width: 440 + (format === '12h' ? 80 : 0) + (showSeconds ? 60 : 0),
-            animation: 'scaleIn 0.15s ease-out'
+            maxWidth: 'calc(100vw - 16px)',
+            maxHeight: 'calc(100vh - 16px)',
+            overflow: 'auto',
+            boxSizing: 'border-box',
+            animation: 'var(--forge-motion-animation, scaleIn 0.15s ease-out)'
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'stretch' }}>
-            <div style={{ padding: '0.75rem', width: 280, flex: '0 0 auto' }}>
+          <div style={{ display: 'flex', alignItems: 'stretch', flexWrap: 'wrap' }}>
+            <div style={{ padding: '0.75rem', width: 280, maxWidth: '100%', boxSizing: 'border-box', flex: '0 0 auto' }}>
               <CalendarGridPanel
                 viewDate={viewDate}
                 onViewDateChange={setViewDate}
@@ -858,6 +817,7 @@ export function DateTimePicker({
                 onSelectDate={d => setPending(p => ({ ...p, date: d }))}
                 minDate={minDate}
                 maxDate={maxDate}
+                locale={locale}
               />
             </div>
             <div style={{ width: 1, backgroundColor: 'var(--border-color)' }} />
@@ -908,6 +868,7 @@ export function DateTimePicker({
                 <button
                   type="button"
                   onClick={setNow}
+                  disabled={outsideDates(new Date(), minDate, maxDate)}
                   className="interactive-row"
                   style={footerBtnStyle('muted')}
                 >
@@ -928,16 +889,16 @@ export function DateTimePicker({
             <button
               type="button"
               onClick={commit}
-              disabled={!pending.date}
+              disabled={!pendingValid}
               style={{
                 padding: '0.4375rem 0.875rem',
-                background: pending.date ? 'var(--brand-primary)' : 'var(--bg-tertiary)',
+                background: pendingValid ? 'var(--brand-fill)' : 'var(--bg-tertiary)',
                 border: 'none',
                 borderRadius: 'var(--radius-sm)',
-                color: pending.date ? 'white' : 'var(--text-muted)',
+                color: pendingValid ? 'var(--brand-on-primary)' : 'var(--text-muted)',
                 fontSize: '0.8125rem',
                 fontWeight: 600,
-                cursor: pending.date ? 'pointer' : 'not-allowed'
+                cursor: pendingValid ? 'pointer' : 'not-allowed'
               }}
             >
               {okLabel}
@@ -947,11 +908,8 @@ export function DateTimePicker({
         document.body
       )}
 
-      {error && (
-        <p role="alert" style={{ marginTop: 6, fontSize: '0.75rem', color: COLORS.error }}>{error}</p>
-      )}
-      {hint && !error && (
-        <p style={{ marginTop: 6, fontSize: '0.75rem', color: 'var(--text-muted)' }}>{hint}</p>
+      {feedback && (
+        <p id={feedbackId} aria-live="polite" style={{ marginTop: 6, fontSize: '0.75rem', color: error || invalidDate ? 'var(--error-text)' : 'var(--text-muted)' }}>{feedback}</p>
       )}
     </div>
   )

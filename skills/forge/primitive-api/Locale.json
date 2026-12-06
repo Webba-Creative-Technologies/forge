@@ -1,0 +1,1 @@
+{"calendar-locales":{"Locale":{"declaration":"export interface Locale {\n    code: string;\n    formatDistance: FormatDistanceFn;\n    formatRelative: FormatRelativeFn;\n    localize: Localize;\n    formatLong: FormatLong;\n    match: Match;\n    options?: LocaleOptions;\n}","variants":[],"signatures":[]}}}

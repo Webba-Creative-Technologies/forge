@@ -1,0 +1,9 @@
+[
+  {
+    "name": "status-summary",
+    "title": "Status summary",
+    "description": "Summarize service health with a status badge and an optional refresh action.",
+    "categories": ["feedback", "dashboard"],
+    "dependencies": { "@fluentui/react-icons": "^2.0.270" }
+  }
+]

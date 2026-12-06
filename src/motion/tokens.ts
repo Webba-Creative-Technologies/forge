@@ -1,6 +1,4 @@
-// ============================================
-// FORGE MOTION — TOKENS
-// ============================================
+// FORGE MOTION; TOKENS
 // Foundational motion vocabulary: durations, easings, spring configs and
 // motion scales. Every motion primitive, hook and component in Forge reads
 // from these tokens so consumers can retheme the whole motion language via
@@ -86,13 +84,11 @@ export type MotionScaleKey = keyof typeof MOTION_SCALES
 // --------------------------------------------
 // REDUCED MOTION POLICY
 // --------------------------------------------
-// 'auto'   — respect the user's system preference (matchMedia)
-// 'always' — force reduced motion regardless of system preference
-// 'never'  — ignore system preference, always play full motion
+/** Motion preference that follows the system, forces reduction, or opts into normal motion. */
 export type ReducedMotionPolicy = 'auto' | 'always' | 'never'
 
 // --------------------------------------------
-// HELPERS — resolve a token value
+// HELPERS; resolve a token value
 // --------------------------------------------
 /**
  * Resolve a duration key or raw ms number to a CSS `${n}ms` string.

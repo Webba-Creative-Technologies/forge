@@ -1,150 +1,68 @@
-import { useInteractionState } from '../hooks/useInteractionState'
+import { forwardRef, useId, type InputHTMLAttributes } from 'react'
+import '../styles/switch.css'
+import { mergeDescriptions, useFieldIds, useNativeChecked } from '../hooks/useFieldControl'
 
-// ============================================
 // SWITCH / TOGGLE
-// ============================================
-interface SwitchProps {
-  checked: boolean
-  onChange: (checked: boolean) => void
+export interface SwitchProps extends Pick<InputHTMLAttributes<HTMLInputElement>, 'id' | 'name' | 'value' | 'form' | 'required' | 'defaultChecked' | 'aria-label' | 'aria-labelledby' | 'aria-describedby' | 'aria-invalid' | 'aria-required' | 'dir' | 'className' | 'style' | 'title' | 'autoFocus'> {
+  checked?: boolean
+  onCheckedChange?: (checked: boolean) => void
   disabled?: boolean
   label?: string
   hint?: string
   error?: string
-  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'
+  size?: 'xs' | 'sm' | 'default' | 'md' | 'lg' | 'xl'
 }
 
-export function Switch({
+export const Switch = forwardRef<HTMLInputElement, SwitchProps>(function Switch({
   checked,
-  onChange,
+  defaultChecked,
+  onCheckedChange,
   disabled,
   label,
   hint,
   error,
-  size = 'md'
-}: SwitchProps) {
-  const { hovered, pressed: pressing, bind } = useInteractionState({ enabled: !disabled })
+  size = 'md',
+  dir, className, style,
+  ...props
+}, forwardedRef) {
+  const field = useFieldIds(props.id)
+  const { attach, selected, control } = useNativeChecked(checked, defaultChecked, onCheckedChange, forwardedRef)
 
-  const sizeStyles = {
-    xs: { track: { width: 26, height: 14 }, thumb: 10, offset: 2, box: 24 },
-    sm: { track: { width: 32, height: 18 }, thumb: 14, offset: 2, box: 32 },
-    md: { track: { width: 40, height: 22 }, thumb: 18, offset: 2, box: 40 },
-    lg: { track: { width: 48, height: 26 }, thumb: 22, offset: 2, box: 48 },
-    xl: { track: { width: 56, height: 30 }, thumb: 26, offset: 2, box: 56 }
-  }
-
-  const s = sizeStyles[size]
-
-  // Thumb position calculation
-  const thumbLeft = checked
-    ? s.track.width - s.thumb - s.offset
-    : s.offset
-
-  // Thumb stretch effect when pressing
-  const thumbWidth = pressing && !disabled ? s.thumb + 4 : s.thumb
-  const thumbLeftAdjust = pressing && !disabled && checked ? thumbLeft - 4 : thumbLeft
+  const Wrapper = label || hint ? 'label' : 'span'
 
   return (
-    <div style={{ display: 'inline-block' }}>
-    <label
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: '0.625rem',
-        minHeight: s.box,
-        cursor: disabled ? 'not-allowed' : 'pointer',
-        opacity: disabled ? 0.5 : 1,
-        userSelect: 'none',
-        WebkitUserSelect: 'none'
-      }}
-      {...bind}
+    <div dir={dir} className={className} style={{ display: 'inline-flex', flexDirection: 'column', verticalAlign: 'middle', ...style }}>
+    <Wrapper
+      data-switch-control="" data-size={size}
+      htmlFor={label || hint ? field.id : undefined}
+      style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: '0.625rem',
+        cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.5 : 1, userSelect: 'none' }}
     >
       {/* Hidden input for accessibility */}
       <input
+        ref={attach}
+        {...props}
+        {...control}
+        id={field.id}
         type="checkbox"
         role="switch"
-        checked={checked}
-        onChange={e => onChange(e.target.checked)}
         disabled={disabled}
-        aria-checked={checked}
-        aria-label={label}
-        aria-invalid={error ? true : undefined}
-        style={{ position: 'absolute', opacity: 0, pointerEvents: 'none' }}
+        aria-checked={selected}
+        aria-labelledby={props['aria-labelledby'] ?? (!props['aria-label'] && label ? field.labelId : undefined)}
+        aria-describedby={mergeDescriptions(props['aria-describedby'], hint ? field.hintId : undefined, error ? field.errorId : undefined)}
+        aria-invalid={error ? true : props['aria-invalid']}
+        style={{ position: 'absolute', inset: 0, margin: 0, width: '100%', height: '100%', opacity: 0, zIndex: 2, cursor: 'inherit' }}
       />
 
-      {/* Track */}
-      <span
-        style={{
-          position: 'relative',
-          width: s.track.width,
-          height: s.track.height,
-          borderRadius: s.track.height / 2,
-          backgroundColor: checked ? 'var(--brand-primary)' : 'var(--bg-tertiary)',
-          border: checked ? 'none' : '1px solid var(--border-color)',
-          transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
-          boxShadow: checked
-            ? hovered && !disabled
-              ? '0 0 0 4px color-mix(in srgb, var(--brand-primary) 20%, transparent), inset 0 2px 4px rgba(0,0,0,0.1)'
-              : 'inset 0 2px 4px rgba(0,0,0,0.1)'
-            : hovered && !disabled
-              ? '0 0 0 4px var(--bg-subtle)'
-              : 'none',
-          flexShrink: 0
-        }}
-      >
-        {/* Glow effect when checked */}
-        {checked && (
-          <span
-            style={{
-              position: 'absolute',
-              inset: -1,
-              borderRadius: s.track.height / 2,
-              background: 'linear-gradient(135deg, var(--brand-primary), var(--brand-secondary))',
-              opacity: hovered ? 0.3 : 0,
-              transition: 'opacity 0.2s ease',
-              zIndex: 0
-            }}
-          />
-        )}
-
-        {/* Thumb */}
-        <span
-          style={{
-            position: 'absolute',
-            top: '50%',
-            left: thumbLeftAdjust,
-            transform: `translateY(-50%) ${pressing && !disabled ? 'scale(0.95)' : 'scale(1)'}`,
-            width: thumbWidth,
-            height: s.thumb,
-            borderRadius: s.thumb / 2,
-            backgroundColor: 'white',
-            boxShadow: checked
-              ? '0 2px 8px color-mix(in srgb, var(--brand-primary) 40%, transparent), 0 1px 2px rgba(0,0,0,0.2)'
-              : '0 2px 4px rgba(0,0,0,0.2), 0 1px 2px rgba(0,0,0,0.1)',
-            transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
-            zIndex: 1
-          }}
-        >
-          {/* Inner highlight */}
-          <span
-            style={{
-              position: 'absolute',
-              top: 2,
-              left: 2,
-              right: 2,
-              height: '40%',
-              borderRadius: s.thumb / 2,
-              background: 'linear-gradient(180deg, rgba(255,255,255,0.8) 0%, rgba(255,255,255,0) 100%)',
-              opacity: 0.5
-            }}
-          />
-        </span>
+      <span aria-hidden="true" data-slot="switch-track" data-size={size}>
+        <span data-slot="switch-thumb" />
       </span>
 
       {/* Label and hint */}
       {(label || hint) && (
         <span style={{ display: 'flex', flexDirection: 'column', gap: '0.125rem' }}>
           {label && (
-            <span style={{
+            <span id={field.labelId} style={{
               fontSize: '0.875rem',
               color: 'var(--text-primary)',
               lineHeight: 1.3
@@ -153,7 +71,7 @@ export function Switch({
             </span>
           )}
           {hint && (
-            <span style={{
+            <span id={field.hintId} style={{
               fontSize: '0.75rem',
               color: 'var(--text-muted)',
               lineHeight: 1.4
@@ -163,29 +81,31 @@ export function Switch({
           )}
         </span>
       )}
-    </label>
+    </Wrapper>
     {error && (
-      <p style={{ color: 'var(--error)', fontSize: '0.75rem', marginTop: '0.25rem' }}>{error}</p>
+      <p id={field.errorId} role="alert" style={{ color: 'var(--error-text)', fontSize: '0.75rem', marginTop: '0.25rem' }}>{error}</p>
     )}
     </div>
   )
-}
+})
 
-// ============================================
 // SWITCH GROUP (for settings panels)
-// ============================================
-interface SwitchGroupProps {
+export interface SwitchGroupProps {
   items: Array<{
     id: string
     label: string
     hint?: string
     checked: boolean
+    name?: string
+    value?: string
+    required?: boolean
   }>
   onChange: (id: string, checked: boolean) => void
   disabled?: boolean
 }
 
 export function SwitchGroup({ items, onChange, disabled }: SwitchGroupProps) {
+  const groupId = useId()
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       {items.map(item => (
@@ -201,27 +121,33 @@ export function SwitchGroup({ items, onChange, disabled }: SwitchGroupProps) {
             gap: '1rem'
           }}
         >
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{
-              fontSize: '0.875rem',
+          <label htmlFor={`${groupId}-${encodeURIComponent(item.id)}`} style={{ flex: 1, minWidth: 0, cursor: disabled ? 'default' : 'pointer' }}>
+            <span id={`${groupId}-${encodeURIComponent(item.id)}-label`} style={{
+              display: 'block', fontSize: '0.875rem',
               color: 'var(--text-primary)',
               fontWeight: 500
             }}>
               {item.label}
-            </div>
+            </span>
             {item.hint && (
-              <div style={{
+              <span id={`${groupId}-${encodeURIComponent(item.id)}-hint`} style={{
                 fontSize: '0.75rem',
                 color: 'var(--text-muted)',
-                marginTop: '0.125rem'
+                display: 'block', marginTop: '0.125rem'
               }}>
                 {item.hint}
-              </div>
+              </span>
             )}
-          </div>
+          </label>
           <Switch
+            id={`${groupId}-${encodeURIComponent(item.id)}`}
+            name={item.name}
+            value={item.value}
+            required={item.required}
+            aria-labelledby={`${groupId}-${encodeURIComponent(item.id)}-label`}
+            aria-describedby={item.hint ? `${groupId}-${encodeURIComponent(item.id)}-hint` : undefined}
             checked={item.checked}
-            onChange={(checked) => onChange(item.id, checked)}
+            onCheckedChange={(checked) => onChange(item.id, checked)}
             disabled={disabled}
             size="sm"
           />

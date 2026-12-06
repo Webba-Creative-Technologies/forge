@@ -1,0 +1,34 @@
+[data-slot="tour"] { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+[data-slot="tour-spotlight"] { position: absolute; background: rgb(0 0 0 / 62%); }
+[data-slot="tour-shield"] { position: absolute; inset: 0; pointer-events: none; }
+[data-slot="tour-spotlight"][data-target] {
+  background: transparent;
+  border-radius: var(--radius-md);
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 62%);
+  outline: 1px solid var(--border-control);
+}
+[data-slot="tour-panel"], [data-slot="tour-sample"] {
+  width: min(20rem, 100%);
+  box-sizing: border-box;
+}
+[data-slot="tour-panel"] {
+  width: min(20rem, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  position: absolute;
+  overflow: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  outline: none;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-popover);
+}
+[data-slot="tour-card"] { overflow-wrap: anywhere; }
+[data-slot="tour-header"] { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; padding: 1rem 1rem .5rem; }
+[data-slot="tour-header"] h3 { margin: .25rem 0 0; color: var(--text-primary); font-size: 1rem; line-height: 1.35; }
+[data-slot="tour-counter"] { color: var(--text-muted); font-size: .75rem; }
+[data-slot="tour-description"] { padding: 0 1rem; font-size: .875rem; line-height: 1.5; color: var(--text-secondary); }
+[data-slot="tour-progress"] { display: flex; flex-wrap: wrap; padding: .25rem .75rem 0; }
+[data-slot="tour-progress"] button { display: grid; place-items: center; width: 1.25rem; height: 1.5rem; padding: 0; background: transparent; border: 0; cursor: pointer; }
+[data-slot="tour-progress"] span { width: .375rem; height: .375rem; border-radius: var(--radius-full); background: var(--text-muted); }
+[data-slot="tour-progress"] [aria-current="step"] span { width: .875rem; background: var(--text-primary); }
+[data-slot="tour-footer"] { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: .375rem; padding: .75rem 1rem 1rem; }

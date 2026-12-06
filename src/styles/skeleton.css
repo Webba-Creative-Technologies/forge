@@ -1,0 +1,6 @@
+@import "./skeleton-motion.css";
+:where([data-slot="skeleton"]) { width: 100%; height: 16px; border-radius: var(--radius-xs); background-color: var(--bg-tertiary); }
+:where([data-slot="skeleton"][data-variant="rectangular"]) { border-radius: 0; }
+:where([data-slot="skeleton"][data-variant="rounded"]) { border-radius: var(--radius-md); }
+:where([data-slot="skeleton"][data-variant="circular"]) { border-radius: 50%; aspect-ratio: 1; height: auto; }
+@media (prefers-reduced-motion: reduce) { [data-slot="skeleton"]:is(.skeleton-pulse, .skeleton-wave) { animation: none; background-image: none; } }

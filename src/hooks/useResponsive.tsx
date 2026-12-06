@@ -1,9 +1,8 @@
 import React, { useState, useEffect, createContext, useContext } from 'react'
 import { StackGapContext } from '../components/_stackContext'
+import '../styles/grid.css'
 
-// ============================================
 // SPACING SYSTEM
-// ============================================
 export const SPACING = {
   0: '0',
   px: '1px',
@@ -82,9 +81,7 @@ export function resolveSpacing(value: SpacingValue | undefined): string | undefi
   return undefined
 }
 
-// ============================================
 // BREAKPOINTS
-// ============================================
 export const BREAKPOINTS = {
   xs: 0,
   sm: 640,
@@ -96,9 +93,7 @@ export const BREAKPOINTS = {
 
 export type Breakpoint = keyof typeof BREAKPOINTS
 
-// ============================================
 // Responsive Override (context-based viewport simulation)
-// ============================================
 // When set, all responsive hooks use this width instead of window.innerWidth.
 // Used by preview frames / docs to simulate viewports without resizing the real window.
 const ResponsiveOverrideContext = createContext<number | null>(null)
@@ -129,9 +124,7 @@ function widthToBreakpoint(width: number): Breakpoint {
   return 'xs'
 }
 
-// ============================================
 // useMediaQuery
-// ============================================
 // Parses `(max-width: Npx)` / `(min-width: Npx)` fragments so it can honor the
 // override context. Falls back to window.matchMedia when no override is set.
 function parseMediaQuery(query: string): { maxWidth?: number; minWidth?: number } {
@@ -176,19 +169,24 @@ export function useMediaQuery(query: string): boolean {
   return matches
 }
 
-// ============================================
 // useBreakpoint
-// ============================================
 export function useBreakpoint(): Breakpoint {
+  return useLayoutBreakpoint(true)
+}
+
+/** Skip viewport observation when a component has only scalar layout props. */
+export function useLayoutBreakpoint(enabled: boolean): Breakpoint {
   const override = useContext(ResponsiveOverrideContext)
 
   const [breakpoint, setBreakpoint] = useState<Breakpoint>(() => {
+    if (!enabled) return 'xs'
     if (override !== null) return widthToBreakpoint(override)
     if (typeof window === 'undefined') return 'lg'
     return widthToBreakpoint(window.innerWidth)
   })
 
   useEffect(() => {
+    if (!enabled) return
     if (override !== null) {
       setBreakpoint(widthToBreakpoint(override))
       return
@@ -200,14 +198,12 @@ export function useBreakpoint(): Breakpoint {
     updateBreakpoint()
     window.addEventListener('resize', updateBreakpoint)
     return () => window.removeEventListener('resize', updateBreakpoint)
-  }, [override])
+  }, [enabled, override])
 
   return breakpoint
 }
 
-// ============================================
 // useIsMobile / useIsDesktop
-// ============================================
 export function useIsMobile(): boolean {
   return useMediaQuery(`(max-width: ${BREAKPOINTS.md - 1}px)`)
 }
@@ -220,9 +216,7 @@ export function useIsDesktop(): boolean {
   return useMediaQuery(`(min-width: ${BREAKPOINTS.lg}px)`)
 }
 
-// ============================================
 // useWindowSize
-// ============================================
 export function useWindowSize(): { width: number; height: number } {
   const [size, setSize] = useState({ width: 1024, height: 768 })
 
@@ -241,14 +235,14 @@ export function useWindowSize(): { width: number; height: number } {
   return size
 }
 
-// ============================================
 // Responsive Value Helper
-// ============================================
 export type ResponsiveValue<T> = T | Partial<Record<Breakpoint, T>>
 
 export function useResponsiveValue<T>(value: ResponsiveValue<T>, defaultValue: T): T {
-  const breakpoint = useBreakpoint()
+  return resolveResponsiveValue(value, defaultValue, useBreakpoint())
+}
 
+export function resolveResponsiveValue<T>(value: ResponsiveValue<T>, defaultValue: T, breakpoint: Breakpoint): T {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return value as T
   }
@@ -268,9 +262,7 @@ export function useResponsiveValue<T>(value: ResponsiveValue<T>, defaultValue: T
   return defaultValue
 }
 
-// ============================================
 // Show/Hide Components
-// ============================================
 interface ShowProps {
   children: React.ReactNode
   above?: Breakpoint
@@ -328,9 +320,7 @@ export function Hide({ children, above, below, at }: ShowProps): React.ReactNode
   return shouldHide ? null : children
 }
 
-// ============================================
 // Container Component
-// ============================================
 interface ContainerProps {
   children: React.ReactNode
   maxWidth?: Breakpoint | 'full' | number
@@ -360,6 +350,7 @@ export function Container({
   return (
     <div style={{
       width: '100%',
+      boxSizing: 'border-box',
       maxWidth: maxWidthValue,
       marginLeft: center ? 'auto' : undefined,
       marginRight: center ? 'auto' : undefined,
@@ -374,9 +365,7 @@ export function Container({
   )
 }
 
-// ============================================
 // Stack Component (responsive flex)
-// ============================================
 interface StackProps {
   children: React.ReactNode
   direction?: ResponsiveValue<'row' | 'column'>
@@ -433,74 +422,101 @@ export function Stack({
   )
 }
 
-// ============================================
 // Grid Component (responsive grid)
-// ============================================
-interface GridProps {
-  children: React.ReactNode
+type GridItemAlignment = 'start' | 'center' | 'end' | 'stretch' | 'baseline'
+type GridDistribution = 'start' | 'center' | 'end' | 'stretch' | 'between' | 'around' | 'evenly' | 'space-between' | 'space-around' | 'space-evenly'
+
+export interface GridProps extends React.HTMLAttributes<HTMLElement> {
+  as?: 'div' | 'span' | 'section' | 'ul' | 'ol'
   columns?: ResponsiveValue<number | string>
-  gap?: SpacingValue
-  rowGap?: SpacingValue
-  columnGap?: SpacingValue
-  style?: React.CSSProperties
+  rows?: ResponsiveValue<number | string>
+  /** CSS grid-template-areas with a quoted string for each row. */
+  areas?: ResponsiveValue<string>
+  flow?: ResponsiveValue<'row' | 'column' | 'dense' | 'row dense' | 'column dense'>
+  align?: ResponsiveValue<GridItemAlignment>
+  justifyItems?: ResponsiveValue<GridItemAlignment>
+  justify?: ResponsiveValue<GridDistribution>
+  alignContent?: ResponsiveValue<GridDistribution>
+  display?: ResponsiveValue<'grid' | 'inline-grid' | 'none'>
+  gap?: ResponsiveValue<SpacingValue>
+  rowGap?: ResponsiveValue<SpacingValue>
+  columnGap?: ResponsiveValue<SpacingValue>
 }
 
-export function Grid({
-  children,
-  columns = 1,
-  gap = 'md',
-  rowGap,
-  columnGap,
-  style
-}: GridProps): React.ReactNode {
-  const resolvedColumns = useResponsiveValue(columns, 1)
+function gridTracks(value: number | string | undefined) {
+  const count = typeof value === 'string' && /^[1-9]\d*$/.test(value.trim()) ? Number(value) : value
+  if (typeof count !== 'number') return count
+  return 'repeat(' + (Number.isFinite(count) ? Math.max(1, Math.floor(count)) : 1) + ', minmax(0, 1fr))'
+}
 
-  const gridTemplateColumns = typeof resolvedColumns === 'number'
-    ? `repeat(${resolvedColumns}, minmax(0, 1fr))`
-    : resolvedColumns
-
-  // Inline gap resolution
-  const getGap = (g: SpacingValue): string => {
-    if (typeof g === 'string') {
-      const map: Record<string, string> = {
-        none: '0', xs: '0.25rem', sm: '0.5rem', md: '1rem',
-        lg: '1.5rem', xl: '2rem', '2xl': '3rem',
-        '3xl': '4rem', '4xl': '6rem'
-      }
-      return map[g] || g
-    }
-    if (typeof g === 'number') {
-      const scale: Record<number, string> = {
-        0: '0', 1: '0.25rem', 2: '0.5rem', 4: '1rem',
-        6: '1.5rem', 8: '2rem', 12: '3rem'
-      }
-      return scale[g] || `${g}px`
-    }
-    return '1rem'
+function gridSpacing(value: SpacingValue | undefined) {
+  if (typeof value === 'number') {
+    // These are the original Grid steps. Other numbers have always meant CSS pixels.
+    if ([0, 1, 2, 4, 6, 8, 12].includes(value)) return resolveSpacing(value)
+    return value + 'px'
   }
+  return stackSpacing(value)
+}
 
-  // Build style object
-  const finalStyle: React.CSSProperties = {
-    display: 'grid',
-    gridTemplateColumns,
+function stackSpacing(value: SpacingValue | undefined) {
+  if (typeof value === 'number') return value + 'px'
+  if (value === 'none') return '0'
+  if (value && Object.prototype.hasOwnProperty.call(SPACING_SEMANTIC, value)) {
+    return 'var(--spacing-' + value + ', ' + SPACING_SEMANTIC[value as SpacingSemantic] + ')'
+  }
+  return value
+}
+
+function layoutDistribution(value: GridDistribution | undefined) {
+  return value === 'between' || value === 'around' || value === 'evenly' ? 'space-' + value : value
+}
+
+type LayoutStyle = React.CSSProperties & { '--forge-layout-gap'?: string }
+
+function applyLayoutGap(styles: LayoutStyle, gap: SpacingValue | undefined, base: string | undefined, y: string | undefined, x: string | undefined) {
+  // Counts, theme tokens and ordinary lengths stay fully inline, including SSR.
+  const simple = typeof gap === 'number' || Object.prototype.hasOwnProperty.call(SPACING_SEMANTIC, gap ?? '')
+    || (typeof gap === 'string' && /^[\d.]+(?:[a-z]+|%)?$/i.test(gap))
+  if (y === undefined && x === undefined) styles.gap = base
+  else if (simple || (y !== undefined && x !== undefined)) styles.gap = (y ?? base) + ' ' + (x ?? base)
+  else {
+    // A custom property may resolve to two values. Keep its shorthand in the
+    // stylesheet and apply the known axis independently.
+    styles['--forge-layout-gap'] = base
+    if (y !== undefined) styles.rowGap = y
+    if (x !== undefined) styles.columnGap = x
+  }
+}
+
+export const Grid = React.forwardRef<HTMLElement, GridProps>(function Grid({
+  as = 'div', children, columns = 1, rows, areas, flow, align, justifyItems, justify,
+  alignContent, display = 'grid', gap = 'md', rowGap, columnGap, style, ...props
+}, ref) {
+  const breakpoint = useBreakpoint()
+  function resolve<T>(value: ResponsiveValue<T> | undefined, fallback?: T) {
+    return resolveResponsiveValue<T | undefined>(value, fallback, breakpoint)
+  }
+  const gapValue = resolve(gap, 'md')
+  const base = gridSpacing(gapValue)
+  const styles: LayoutStyle = {
+    display: resolve(display, 'grid'),
+    gridTemplateColumns: gridTracks(resolve(columns, 1)),
+    gridTemplateRows: gridTracks(resolve(rows)),
+    gridTemplateAreas: resolve(areas),
+    gridAutoFlow: resolve(flow),
+    alignItems: resolve(align),
+    justifyItems: resolve(justifyItems),
+    justifyContent: layoutDistribution(resolve(justify)),
+    alignContent: layoutDistribution(resolve(alignContent)),
     ...style,
-    gap: getGap(gap),
   }
+  const y = gridSpacing(resolve(rowGap))
+  const x = gridSpacing(resolve(columnGap))
+  applyLayoutGap(styles, gapValue, base, y, x)
+  return React.createElement(as, { ...props, ref, 'data-forge-grid': '', style: styles }, children)
+})
 
-  // Only add row/column gap if specified
-  if (rowGap) finalStyle.rowGap = getGap(rowGap)
-  if (columnGap) finalStyle.columnGap = getGap(columnGap)
-
-  return (
-    <div style={finalStyle}>
-      {children}
-    </div>
-  )
-}
-
-// ============================================
 // Box Component (base layout primitive)
-// ============================================
 interface BoxProps {
   children?: React.ReactNode
   // Padding
@@ -557,7 +573,13 @@ const SHADOW_MAP = {
   xl: '0 20px 25px rgba(0,0,0,0.15)'
 }
 
-export function Box({
+export function Box(props: BoxProps): React.ReactNode {
+  return renderBox(props)
+}
+
+type NativeBoxProps = Omit<BoxProps, keyof React.HTMLAttributes<HTMLElement>> & React.HTMLAttributes<HTMLElement>
+
+function renderBox({
   children,
   p, px, py, pt, pr, pb, pl,
   m, mx, my, mt, mr, mb, ml,
@@ -569,9 +591,9 @@ export function Box({
   shadow,
   className,
   style,
-  as: Component = 'div',
-  onClick
-}: BoxProps): React.ReactNode {
+  as = 'div',
+  ...attributes
+}: NativeBoxProps, native?: { ref: React.Ref<HTMLElement>; 'data-forge-hstack'?: string; 'data-forge-vstack'?: string }): React.ReactNode {
   const boxStyle: React.CSSProperties = {
     // Padding
     padding: resolveSpacing(p),
@@ -611,16 +633,11 @@ export function Box({
     }
   })
 
-  return (
-    <Component style={boxStyle} className={className} onClick={onClick}>
-      {children}
-    </Component>
-  )
+  const elementProps = native ? { ...attributes, ...native } : { onClick: attributes.onClick }
+  return React.createElement(as, { ...elementProps, style: boxStyle, className }, children)
 }
 
-// ============================================
 // Flex Component (flexbox primitive)
-// ============================================
 interface FlexProps extends Omit<BoxProps, 'display'> {
   direction?: 'row' | 'row-reverse' | 'column' | 'column-reverse'
   wrap?: 'nowrap' | 'wrap' | 'wrap-reverse' | boolean
@@ -681,9 +698,7 @@ export function Flex({
   )
 }
 
-// ============================================
 // Center Component
-// ============================================
 interface CenterProps extends Omit<FlexProps, 'align' | 'justify'> {
   inline?: boolean
 }
@@ -696,9 +711,7 @@ export function Center({ children, inline, ...props }: CenterProps): React.React
   )
 }
 
-// ============================================
 // Spacer Component
-// ============================================
 interface SpacerProps {
   size?: SpacingValue
   axis?: 'horizontal' | 'vertical' | 'both'
@@ -725,408 +738,96 @@ export function Spacer({ size, axis = 'both', flex }: SpacerProps): React.ReactN
   )
 }
 
-// ============================================
 // VStack / HStack shortcuts
-// ============================================
-interface StackShortcutProps extends Omit<BoxProps, 'display'> {
+type StackWrapping = boolean | 'nowrap' | 'wrap' | 'wrap-reverse'
+type StackJustification = 'start' | 'center' | 'end' | 'between' | 'around' | 'evenly'
+type StackAlignment = 'start' | 'center' | 'end' | 'stretch' | 'baseline'
+export interface HStackProps extends Omit<NativeBoxProps, 'display'> {
   children: React.ReactNode
-  gap?: SpacingValue
-  align?: 'start' | 'center' | 'end' | 'stretch' | 'baseline'
-  justify?: 'start' | 'center' | 'end' | 'between' | 'around' | 'evenly'
-  wrap?: boolean | 'nowrap' | 'wrap' | 'wrap-reverse'
+  /** Named theme spacing, CSS lengths, or a pixel number.
+   * @default 'md'
+   */
+  gap?: ResponsiveValue<SpacingValue>
+  rowGap?: ResponsiveValue<SpacingValue>
+  columnGap?: ResponsiveValue<SpacingValue>
+  /** Cross-axis alignment. Horizontal stacks center children and vertical stacks stretch them by default. */
+  align?: ResponsiveValue<StackAlignment>
+  justify?: ResponsiveValue<StackJustification>
+  wrap?: ResponsiveValue<StackWrapping>
   inline?: boolean
   fullWidth?: boolean
   fullHeight?: boolean
 }
 
-export function VStack({
-  children,
-  gap = 'md',
-  align,
-  justify,
-  wrap,
-  inline,
-  fullWidth,
-  fullHeight,
-  style,
-  ...boxProps
-}: StackShortcutProps): React.ReactNode {
-  const alignMap: Record<string, string> = {
-    start: 'flex-start',
-    center: 'center',
-    end: 'flex-end',
-    stretch: 'stretch',
-    baseline: 'baseline'
-  }
+export type VStackProps = HStackProps
 
-  const justifyMap: Record<string, string> = {
-    start: 'flex-start',
-    center: 'center',
-    end: 'flex-end',
-    between: 'space-between',
-    around: 'space-around',
-    evenly: 'space-evenly'
+function useStackElement(direction: 'row' | 'column', {
+  children, gap = 'md', rowGap, columnGap, align, justify, wrap, inline, fullWidth, fullHeight, style, ...boxProps
+}: HStackProps, ref: React.ForwardedRef<HTMLElement>) {
+  const breakpoint = useLayoutBreakpoint([gap, rowGap, columnGap, align, justify, wrap].some(value => typeof value === 'object'))
+  function resolve<T>(value: ResponsiveValue<T> | undefined, fallback?: T) {
+    return resolveResponsiveValue<T | undefined>(value, fallback, breakpoint)
   }
-
-  // Resolve gap with inline map
-  const getGap = (g: SpacingValue): string => {
-    if (typeof g === 'string') {
-      const map: Record<string, string> = {
-        none: '0', xs: '0.25rem', sm: '0.5rem', md: '1rem',
-        lg: '1.5rem', xl: '2rem', '2xl': '3rem',
-        '3xl': '4rem', '4xl': '6rem'
-      }
-      return map[g] || g
-    }
-    return typeof g === 'number' ? `${g}px` : '1rem'
+  const mainAlign = resolve(justify)
+  const crossAlign = resolve(align) ?? (direction === 'row' ? 'center' : undefined)
+  const wrapping = resolve(wrap)
+  const styles: LayoutStyle = {
+    display: inline ? 'inline-flex' : 'flex',
+    flexDirection: direction,
+    alignItems: crossAlign === 'start' || crossAlign === 'end' ? 'flex-' + crossAlign : crossAlign,
+    justifyContent: mainAlign === 'start' || mainAlign === 'end' ? 'flex-' + mainAlign : layoutDistribution(mainAlign),
+    flexWrap: wrapping === true ? 'wrap' : wrapping === false ? 'nowrap' : wrapping,
+    ...(fullWidth && { width: '100%' }),
+    ...(fullHeight && { height: '100%' }),
+    ...style,
   }
-
+  const spacing = resolve(gap, 'md')
+  applyLayoutGap(styles, spacing, stackSpacing(spacing), stackSpacing(resolve(rowGap)), stackSpacing(resolve(columnGap)))
   return (
     <StackGapContext.Provider value={true}>
-      <Box
-        {...boxProps}
-        style={{
-          display: inline ? 'inline-flex' : 'flex',
-          flexDirection: 'column',
-          alignItems: align ? alignMap[align] : undefined,
-          justifyContent: justify ? justifyMap[justify] : undefined,
-          flexWrap: wrap === true ? 'wrap' : wrap === false ? 'nowrap' : wrap || undefined,
-          width: fullWidth ? '100%' : undefined,
-          height: fullHeight ? '100%' : undefined,
-          ...style,
-          gap: getGap(gap),  // After spread to prevent override
-        }}
-      >
-        {children}
-      </Box>
+      {renderBox({ ...boxProps, children, style: styles }, { ref, [direction === 'row' ? 'data-forge-hstack' : 'data-forge-vstack']: '' })}
     </StackGapContext.Provider>
   )
 }
 
-export function HStack({
-  children,
-  gap = 'md',
-  align = 'center',
-  justify,
-  wrap,
-  inline,
-  fullWidth,
-  fullHeight,
-  style,
-  ...boxProps
-}: StackShortcutProps): React.ReactNode {
-  const alignMap: Record<string, string> = {
-    start: 'flex-start',
-    center: 'center',
-    end: 'flex-end',
-    stretch: 'stretch',
-    baseline: 'baseline'
-  }
+export const HStack = React.forwardRef<HTMLElement, HStackProps>(function HStack(props, ref) {
+  return useStackElement('row', props, ref)
+})
 
-  const justifyMap: Record<string, string> = {
-    start: 'flex-start',
-    center: 'center',
-    end: 'flex-end',
-    between: 'space-between',
-    around: 'space-around',
-    evenly: 'space-evenly'
-  }
+export const VStack = React.forwardRef<HTMLElement, VStackProps>(function VStack(props, ref) {
+  return useStackElement('column', props, ref)
+})
 
-  // Resolve gap with inline map
-  const getGap = (g: SpacingValue): string => {
-    if (typeof g === 'string') {
-      const map: Record<string, string> = {
-        none: '0', xs: '0.25rem', sm: '0.5rem', md: '1rem',
-        lg: '1.5rem', xl: '2rem', '2xl': '3rem',
-        '3xl': '4rem', '4xl': '6rem'
-      }
-      return map[g] || g
-    }
-    return typeof g === 'number' ? `${g}px` : '1rem'
-  }
-
-  return (
-    <StackGapContext.Provider value={true}>
-      <Box
-        {...boxProps}
-        style={{
-          display: inline ? 'inline-flex' : 'flex',
-          flexDirection: 'row',
-          alignItems: align ? alignMap[align] : undefined,
-          justifyContent: justify ? justifyMap[justify] : undefined,
-          flexWrap: wrap === true ? 'wrap' : wrap === false ? 'nowrap' : wrap || undefined,
-          width: fullWidth ? '100%' : undefined,
-          height: fullHeight ? '100%' : undefined,
-          ...style,
-          gap: getGap(gap),  // After spread to prevent override
-        }}
-      >
-        {children}
-      </Box>
-    </StackGapContext.Provider>
-  )
-}
-
-// ============================================
 // AspectRatio Component
-// ============================================
-interface AspectRatioProps {
-  children: React.ReactNode
-  ratio?: number // width / height (e.g., 16/9)
+export interface AspectRatioProps extends React.HTMLAttributes<HTMLDivElement> {
+  /** Frame width divided by height. Non-positive or non-finite values use a square. */
+  ratio?: number
   maxW?: string | number
-  className?: string
-  style?: React.CSSProperties
 }
 
-export function AspectRatio({
+export const AspectRatio = React.forwardRef<HTMLDivElement, AspectRatioProps>(function AspectRatio({
   children,
   ratio = 1,
   maxW,
-  className,
-  style
-}: AspectRatioProps): React.ReactNode {
+  style,
+  ...props
+}, ref) {
   return (
     <div
-      className={className}
+      {...props}
+      ref={ref}
+      data-slot="aspect-ratio"
       style={{
         position: 'relative',
         width: '100%',
         maxWidth: maxW,
+        aspectRatio: Number.isFinite(ratio) && ratio > 0 ? ratio : 1,
         ...style
       }}
     >
-      <div style={{ paddingBottom: `${100 / ratio}%` }} />
-      <div
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0
-        }}
-      >
+      <div style={{ position: 'absolute', inset: 0 }}>
         {children}
       </div>
     </div>
   )
-}
-
-// ============================================
-// Page Component (full page layout)
-// ============================================
-interface PageProps {
-  children: React.ReactNode
-  padding?: SpacingValue
-  bg?: string
-  maxWidth?: Breakpoint | 'full' | number
-  center?: boolean
-  minHeight?: string
-  style?: React.CSSProperties
-}
-
-export function Page({
-  children,
-  padding = 'lg',
-  bg = 'var(--bg-primary)',
-  maxWidth,
-  center,
-  minHeight = '100vh',
-  style
-}: PageProps): React.ReactNode {
-  const maxWidthValue = maxWidth === 'full'
-    ? '100%'
-    : typeof maxWidth === 'number'
-      ? maxWidth
-      : maxWidth
-        ? BREAKPOINTS[maxWidth]
-        : undefined
-
-  return (
-    <div style={{
-      minHeight,
-      backgroundColor: bg,
-      padding: resolveSpacing(padding),
-      width: '100%',
-      maxWidth: maxWidthValue,
-      marginLeft: center ? 'auto' : undefined,
-      marginRight: center ? 'auto' : undefined,
-      boxSizing: 'border-box',
-      ...style
-    }}>
-      {children}
-    </div>
-  )
-}
-
-// ============================================
-// Section Component (page sections)
-// ============================================
-interface SectionProps {
-  children: React.ReactNode
-  padding?: SpacingValue
-  bg?: string
-  rounded?: 'none' | 'sm' | 'md' | 'lg' | 'xl'
-  border?: boolean
-  style?: React.CSSProperties
-}
-
-export function Section({
-  children,
-  padding = 'lg',
-  bg = 'var(--bg-secondary)',
-  rounded = 'lg',
-  border,
-  style
-}: SectionProps): React.ReactNode {
-  const radiusMap = {
-    none: 0,
-    sm: 8,
-    md: 12,
-    lg: 16,
-    xl: 24
-  }
-
-  return (
-    <div style={{
-      padding: resolveSpacing(padding),
-      backgroundColor: bg,
-      borderRadius: radiusMap[rounded],
-      border: border ? '1px solid var(--border-color)' : undefined,
-      ...style
-    }}>
-      {children}
-    </div>
-  )
-}
-
-// ============================================
-// ActionItem Component (clickable item)
-// ============================================
-interface ActionItemProps {
-  children?: React.ReactNode
-  onClick?: () => void
-  icon?: React.ReactNode
-  label?: string
-  color?: string
-  padding?: SpacingValue
-  rounded?: 'none' | 'sm' | 'md' | 'lg' | 'xl'
-  bg?: string
-  hoverBg?: string
-  direction?: 'row' | 'column'
-  align?: 'start' | 'center' | 'end'
-  gap?: SpacingValue
-  disabled?: boolean
-  style?: React.CSSProperties
-}
-
-export function ActionItem({
-  children,
-  onClick,
-  icon,
-  label,
-  color,
-  padding = 'md',
-  rounded = 'md',
-  bg = 'var(--bg-tertiary)',
-  hoverBg = 'var(--bg-hover)',
-  direction = 'column',
-  align = 'center',
-  gap = 'sm',
-  disabled,
-  style
-}: ActionItemProps): React.ReactNode {
-  const [hovered, setHovered] = React.useState(false)
-
-  const radiusMap = {
-    none: 0,
-    sm: 8,
-    md: 12,
-    lg: 16,
-    xl: 24
-  }
-
-  const alignMap: Record<string, string> = {
-    start: 'flex-start',
-    center: 'center',
-    end: 'flex-end'
-  }
-
-  return (
-    <div
-      onClick={disabled ? undefined : onClick}
-      onMouseEnter={() => !disabled && setHovered(true)}
-      onMouseLeave={() => !disabled && setHovered(false)}
-      style={{
-        display: 'flex',
-        flexDirection: direction,
-        alignItems: alignMap[align],
-        justifyContent: direction === 'column' ? 'center' : undefined,
-        gap: resolveSpacing(gap),
-        padding: resolveSpacing(padding),
-        borderRadius: radiusMap[rounded],
-        backgroundColor: hovered && !disabled ? hoverBg : bg,
-        cursor: disabled ? 'not-allowed' : onClick ? 'pointer' : 'default',
-        opacity: disabled ? 0.5 : 1,
-        transition: 'background-color 0.15s ease',
-        ...style
-      }}
-    >
-      {icon && <div style={{ color: color || 'var(--text-secondary)' }}>{icon}</div>}
-      {label && (
-        <span style={{
-          fontSize: '0.875rem',
-          fontWeight: 500,
-          color: 'var(--text-primary)'
-        }}>
-          {label}
-        </span>
-      )}
-      {children}
-    </div>
-  )
-}
-
-// ============================================
-// IconBox Component (icon container)
-// ============================================
-interface IconBoxProps {
-  children: React.ReactNode
-  size?: number
-  color?: string
-  bg?: string
-  rounded?: 'sm' | 'md' | 'lg' | 'full'
-  style?: React.CSSProperties
-}
-
-export function IconBox({
-  children,
-  size = 40,
-  color = 'var(--text-secondary)',
-  bg = 'var(--bg-tertiary)',
-  rounded = 'md',
-  style
-}: IconBoxProps): React.ReactNode {
-  const radiusMap = {
-    sm: 6,
-    md: 10,
-    lg: 12,
-    full: '50%'
-  }
-
-  return (
-    <div style={{
-      width: size,
-      height: size,
-      borderRadius: radiusMap[rounded],
-      backgroundColor: bg,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      color,
-      flexShrink: 0,
-      ...style
-    }}>
-      {children}
-    </div>
-  )
-}
+})

@@ -1,9 +1,7 @@
 import { useRef, useState, useEffect, type CSSProperties, type ReactNode } from 'react'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 
-// ============================================
 // INTERACTIVE STICKER
-// ============================================
 // A peelable sticker. Same visual model as Sticker (curl corner
 // revealing the underside, content clip-path cutting the corner),
 // but the peel size is driven by a click-and-drag gesture on the
@@ -284,9 +282,7 @@ export function InteractiveSticker({
   )
 }
 
-// ============================================
 // RESIDUE
-// ============================================
 
 function StickerResidue({
   width,

@@ -2,9 +2,7 @@ import { useState, useRef, useEffect, type CSSProperties, type ReactNode } from 
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 import { EASINGS } from '../tokens'
 
-// ============================================
 // FLIP CARD
-// ============================================
 // A 3D card with front and back faces. Flips on click or hover
 // using CSS perspective + rotateY + backface-visibility.
 

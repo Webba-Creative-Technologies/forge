@@ -1,0 +1,192 @@
+{
+  "badge": {
+    "choose": "Use Badge for a short category or state and CountBadge for a numeric cue.",
+    "compose": "Pair the status tone with readable text. Give a navigating badge an href and give its separate remove control an action name.",
+    "check": "Verify ambiguous states remain understandable without color and the remove button leaves the badge destination intact."
+  },
+  "avatar": {
+    "choose": "Use Avatar for one person, AvatarStack for a compact group and AvatarCard for a profile with more detail.",
+    "compose": "Use the person's name as the fallback source for consistent initials. Add a status indicator only where presence affects the task.",
+    "check": "Simulate a missing image and confirm a grouped overflow count stays readable and describes the hidden members."
+  },
+  "card": {
+    "choose": "Use Card to establish a distinct surface around a related set of content and actions.",
+    "compose": "Compose CardHeader with CardTitle and optional CardDescription, then CardContent and CardFooter. Use CardAction for a header-level control.",
+    "check": "Compare the fill with its surrounding surface in both themes. Make an interactive card a single action or keep independent actions in a static card."
+  },
+  "attachment": {
+    "choose": "Use Attachment to present a file already associated with a draft or record. Use FileUpload for the pick-and-upload entry point.",
+    "compose": "Use AttachmentMedia, AttachmentContent and AttachmentActions for a custom file row or image tile. Drive state from the real upload and provide retry or cancel where supported.",
+    "check": "Test failure, progress and completion with visible labels. Leave the file-open trigger separate from its actions."
+  },
+  "item": {
+    "choose": "Use Item for one navigable document, person, resource or other record with a compact summary.",
+    "compose": "Put text in ItemContent and neighboring controls in ItemActions. Use ItemGroup for related rows.",
+    "check": "Verify list semantics, long labels and a tab order that keeps independent actions outside the row link."
+  },
+  "marker": {
+    "choose": "Use Marker to annotate a boundary or a short step in the surrounding content.",
+    "compose": "Keep labels in MarkerContent and optional imagery in MarkerIcon. Use the separator variant for a centered boundary label.",
+    "check": "Ensure a running status has meaningful text and stop decorative motion when reduced motion is enabled."
+  },
+  "messagescroller": {
+    "choose": "Use MessageScroller to preserve reading position in a transcript with history, new turns or jump controls.",
+    "compose": "Start with the item-driven API and stable IDs. For custom markup, place the viewport, log content and registered item rows inside MessageScrollerProvider.",
+    "check": "Prepend a page while scrolled up, append a message while near the end and check that only the second case follows the newest turn automatically."
+  },
+  "questionnaire": {
+    "choose": "Use Questionnaire when a multi-step survey needs answers, validation, progress and an explicit submit step.",
+    "compose": "Match QuestionnaireItem names to the rendered definitions or use the data-driven questions API. Read repeated form values with FormData.getAll.",
+    "check": "Try back, skip and retry. Preserve entered values if saving fails and keep skipped and unanswered questions distinguishable."
+  },
+  "trace": {
+    "choose": "Use Trace for a reader-facing sequence of running or completed process events with optional details.",
+    "compose": "Use TraceLine with a title and optional description for a static event. Put expandable diagnostics in the TraceCollapsible parts and render command output as data.",
+    "check": "Append a new event while an older event is collapsed. Preserve the reader's disclosure state and describe errors in text."
+  },
+  "kpicard": {
+    "choose": "Use KpiCard for one named metric with a clearly stated comparison period. Use Chart when readers need axes or exact values at several points.",
+    "compose": "Provide the formatted value, change and context together. Use a sparkline only when its chronological values add information.",
+    "check": "Ensure tone follows the product meaning of the change and provide a text equivalent for any meaningful sparkline."
+  },
+  "pricingcard": {
+    "choose": "Use PricingCard to compare plan features, billing and a purchase or signup action.",
+    "compose": "Choose one featured plan per comparison. Use the CTA destination for navigation or an action callback for an interaction on the current page.",
+    "check": "Toggle billing periods and verify the charge, frequency and label agree, including any monthly equivalent."
+  },
+  "counter": {
+    "choose": "Use Counter for a one-time numeric entrance where animation helps draw attention to a value.",
+    "compose": "Pass a formatter for the displayed unit and locale. Use useCountUp when several nodes must share the same displayed value.",
+    "check": "Confirm a live data update after mount shows the new figure without restarting the entrance animation. Check reduced motion."
+  },
+  "marquee": {
+    "choose": "Use Marquee for an optional browsable strip whose repeated items can safely move out of sight.",
+    "compose": "Give continuously moving content a persistent pause control and keep essential tasks outside the animated strip.",
+    "check": "Test keyboard focus, touch and reduced motion. Verify the pause control stops every affected track."
+  },
+  "collapsible": {
+    "choose": "Use Collapsible for one disclosure such as additional filters. Use Accordion for a named set of related disclosures.",
+    "compose": "Keep its summary visible in CollapsibleTrigger and put details inside CollapsibleContent. Place unrelated actions beside the trigger.",
+    "check": "Open and close with the keyboard. For nested fields, verify entered values persist according to the product flow."
+  },
+  "accordion": {
+    "choose": "Use Accordion for a group of related sections whose details can expand independently or one at a time.",
+    "compose": "Compose AccordionItem, AccordionHeader, AccordionTrigger and AccordionContent. Give each item a stable value and choose single or multiple selection.",
+    "check": "Verify the keyboard moves through the headings, state matches the selected mode and interactive content stays outside its trigger."
+  },
+  "data-table": {
+    "choose": "Use the TanStack composition when a table needs explicit control over how filter, sort, selection and pagination state interact.",
+    "compose": "Use TanStack row models with Forge Table markup and controls. Choose the root Table data API when its built-in workflow already meets the need.",
+    "check": "Filter from a later page and change sorting with rows selected. Confirm pagination and selection use record identities and the intended row model."
+  },
+  "table": {
+    "choose": "Use semantic Table parts for grouped headers or spanning cells, headers and rows for a small static list, and data with columns for an interactive collection.",
+    "compose": "Pick one Table contract branch before adding props. Identify the table with a caption or accessible label and end-align comparable numbers.",
+    "check": "Validate long values and table actions at narrow widths. Expansion, sorting and selection must use stable record identities when applicable."
+  },
+  "codeblock": {
+    "choose": "Use CodeBlock for selectable source, shell output, logs or diffs. Use inline code for short fragments within prose.",
+    "compose": "Pass code for the standard controls or compose CodeBlockContent, line parts and actions when a snippet needs its own layout.",
+    "check": "Copy a multiline sample and confirm the exact original content. Test long lines and preserve the source direction on right-to-left pages."
+  },
+  "timeline": {
+    "choose": "Use Timeline when sequence matters and ActivityTimeline when the event authors are part of the task.",
+    "compose": "Provide meaningful titles, event dates and optional contextual actions in the intended reading order.",
+    "check": "Verify events make sense in DOM order even when alternating visually. Include a precise dateTime when rendering a formatted date."
+  },
+  "treeview": {
+    "choose": "Use TreeView for nested data and FileTree for a compact file hierarchy.",
+    "compose": "Give nodes stable IDs and distinguish branch expansion, navigation, row selection and branch checking. Mark nodes with pending children before fetching.",
+    "check": "Test arrow keys, Home and End and the checked or selected state after expanding, collapsing and finishing a lazy load."
+  },
+  "calendar": {
+    "choose": "Use Calendar for visible single, multiple or interval date selection. Use EventCalendar to browse scheduled records.",
+    "compose": "Choose mode before wiring selected and onSelect. Use the matching callback value and localize names with a DayPicker locale.",
+    "check": "Check range edges, disabled dates and keyboard selection. Test a localized month and week start where applicable."
+  },
+  "carousel": {
+    "choose": "Use Carousel when readers should move through a bounded sequence of slides at their own pace.",
+    "compose": "Use CarouselContent and CarouselItem for the track and slides. Keep visible navigation adjacent to the scrolling viewport.",
+    "check": "Check keyboard, pointer and touch navigation at each edge, including the correct direction in right-to-left layouts."
+  },
+  "imagegallery": {
+    "choose": "Use ImageGallery for a thumbnail collection that opens a full-screen viewer. Use ImagePreview when there is one image.",
+    "compose": "Supply meaningful image alternatives and small thumbnail URLs when available. Choose responsive columns and keep original proportions in the viewer.",
+    "check": "Open by keyboard, navigate and close with Escape. Check gestures and focus in the full-screen viewer."
+  },
+  "copybutton": {
+    "choose": "Use CopyButton for a named clipboard action and CopyField when users should also be able to select a read-only value.",
+    "compose": "Keep the copy action next to its value. Name it with the copied content's purpose and report success and failure after the clipboard result.",
+    "check": "Test a denied clipboard write. Users should get visible or announced feedback and retain a way to access the value."
+  },
+  "copytext": {
+    "choose": "Use CopyText for a short value embedded in a sentence. Use CopyButton when copying needs its own nearby action.",
+    "compose": "Supply the exact clipboard text separately from an abbreviated visible label and give the control a descriptive accessible name.",
+    "check": "Verify keyboard activation copies the complete value and reports the result without reading a second, nested control."
+  },
+  "countdown": {
+    "choose": "Use Countdown for a fixed deadline, Timer for a user-controlled duration and PomodoroTimer for recurring work and breaks.",
+    "compose": "Keep the target Date stable across renders. Use a localized format and add a completion message when the deadline affects the task.",
+    "check": "Check expiration and reset. Ensure a visual tick does not turn into a live announcement every second."
+  },
+  "descriptions": {
+    "choose": "Use Descriptions to show labeled facts about one record and Table to compare several records by column.",
+    "compose": "Choose a layout based on label length and use spans for details like a long address. Use DescriptionList for a short inline or stacked group.",
+    "check": "Check that each value remains associated with its label when rows wrap or collapse to one column."
+  },
+  "timeago": {
+    "choose": "Use TimeAgo for relative activity or scheduling timestamps.",
+    "compose": "Pass the original event timestamp with an explicit zone where applicable. Show the absolute date alongside relative text when precision matters.",
+    "check": "Test past and future inputs, locale formatting and the boundary where a relative unit changes."
+  },
+  "virtuallist": {
+    "choose": "Use VirtualList when many records make rendering every row costly and the viewport height is known.",
+    "compose": "Provide a viewport height, stable record IDs and accurate row heights. Gate additional paging by whether data remains and whether a request is already in flight.",
+    "check": "Focus a row and scroll it out of view. Check keyboard navigation, scroll restoration and duplicate network requests."
+  },
+  "sortablelist": {
+    "choose": "Use SortableList when rearranging records is itself a product action.",
+    "compose": "Keep the order in application state and save the order from onReorder. Use stable IDs and provide a click or tap alternative when appropriate.",
+    "check": "Reorder the same row with keyboard and touch, then verify the saved order and focus are correct."
+  },
+  "bubble": {
+    "choose": "Use Bubble to style a conversation payload. Use Message for the entire row, including avatar, metadata and actions.",
+    "compose": "Use BubbleGroup for consecutive payloads and keep reactions attached to their own message. Present delivery failure in words as well as color.",
+    "check": "Verify reaction controls have accessible names and do not obscure the payload at narrow widths."
+  },
+  "message": {
+    "choose": "Use Message for a conversation entry whose layout includes identity, payload, status or actions.",
+    "compose": "Compose MessageAvatar and MessageContent, then use Bubble or Attachment for the payload and MessageHeader or MessageFooter for supporting details.",
+    "check": "Check reading order, visible delivery failure and keyboard access to retry or feedback actions."
+  },
+  "chatbox": {
+    "choose": "Use ChatBox for a ready-made conversation with a composer. Use MessageScroller and Message when the transcript requires custom behavior or markup.",
+    "compose": "Keep ChatMessage records and sending in application state. Update delivery and typing from the transport and provide onAttach only when attachments can open.",
+    "check": "Exercise failed sending and retry. Confirm Enter sends, Shift+Enter inserts a line and pending state avoids accidental duplicate submission."
+  },
+  "videoplayer": {
+    "choose": "Use VideoPlayer for inline video that needs captions, seeking or full-screen controls.",
+    "compose": "Supply a meaningful poster, a player name, WebVTT tracks and a transcript when applicable. Configure cross-origin media and its tracks together.",
+    "check": "Play, seek and toggle captions with the keyboard. Verify captions and essential controls stay available regardless of pointer visibility."
+  },
+  "audioplayer": {
+    "choose": "Use AudioPlayer for a labeled recording and choose variant=\"compact\" for an inline clip.",
+    "compose": "Provide the application audio source, optional artwork with meaningful alternative text, and a transcript when speech needs a text alternative.",
+    "check": "Test playback and volume controls with touch and keyboard at both compact and wide container sizes."
+  },
+  "watermark": {
+    "choose": "Use Watermark to add a visible ownership, draft or review mark across usable content.",
+    "compose": "Wrap only the intended surface. Place it inside a portaled dialog body when that body is the intended surface, and write critical status in text.",
+    "check": "Check content remains legible in both themes and controls can still be clicked or selected."
+  },
+  "highlight": {
+    "choose": "Use Highlight for literal matches in original plain text.",
+    "compose": "Pass the displayed string and the search term or terms. Enable accent-insensitive matching only when it matches the product search behavior.",
+    "check": "Try punctuation, overlapping terms and an empty query. Verify the original spelling, punctuation and casing remain visible."
+  },
+  "texttruncate": {
+    "choose": "Use TextTruncate for an excerpt with an explicit expand action. Use the truncate prop on Text when the full value is already available in context.",
+    "compose": "Choose line or character limits suited to the content and provide localized expand and collapse labels.",
+    "check": "Resize and try a short value, an overflowing value and keyboard activation. Show the action only when it can reveal more text."
+  }
+}

@@ -1,0 +1,42 @@
+[data-slot="tooltip-positioner"], [data-slot="tooltip-content"] { z-index: var(--forge-z-tooltip, 1500); }
+[data-slot="tooltip-content"] {
+  display: inline-flex; align-items: center; gap: .375rem; width: max-content; max-width: min(22rem, calc(100vw - 1rem)); box-sizing: border-box;
+  padding: .5rem .75rem; border: 1px solid var(--border-color); border-radius: min(var(--radius-sm), 12px);
+  background: var(--bg-tertiary); color: var(--text-primary); box-shadow: var(--shadow-popover);
+  font-size: .75rem; line-height: 1rem; overflow-wrap: anywhere;
+}
+[data-slot="tooltip-content"] p { margin: 0; }
+[data-slot="tooltip-radix-arrow"] { fill: var(--bg-tertiary); }
+[data-slot="tooltip-base-arrow"], [data-slot="tooltip-aria-arrow"] > span { width: 6px; height: 6px; background: var(--bg-tertiary); transform: rotate(45deg); }
+[data-slot="tooltip-base-arrow"][data-side="top"] { bottom: -3px; }
+[data-slot="tooltip-base-arrow"][data-side="bottom"] { top: -3px; }
+[data-slot="tooltip-base-arrow"][data-side="left"] { right: -3px; }
+[data-slot="tooltip-base-arrow"][data-side="right"] { left: -3px; }
+[data-position-dir="ltr"] > [data-slot="tooltip-base-arrow"][data-side="inline-start"],
+[data-position-dir="rtl"] > [data-slot="tooltip-base-arrow"][data-side="inline-end"] { right: -3px; }
+[data-position-dir="rtl"] > [data-slot="tooltip-base-arrow"][data-side="inline-start"],
+[data-position-dir="ltr"] > [data-slot="tooltip-base-arrow"][data-side="inline-end"] { left: -3px; }
+[data-slot="tooltip-aria-arrow"] > span { display: block; }
+
+[data-slot="tooltip-content"][hidden] { display: none; }
+
+/* Use the resolved placement and leave each engine's positioning transform intact. */
+[data-slot="tooltip-content"]:is([data-side="top"], [data-placement="top"]) { --tooltip-dy: 4px; }
+[data-slot="tooltip-content"]:is([data-side="bottom"], [data-placement="bottom"]) { --tooltip-dy: -4px; }
+[data-slot="tooltip-content"]:is([data-side="left"], [data-placement="left"]) { --tooltip-dx: 4px; }
+[data-slot="tooltip-content"]:is([data-side="right"], [data-placement="right"]) { --tooltip-dx: -4px; }
+
+[data-slot="tooltip-content"][data-side="inline-start"][data-position-dir="ltr"],
+[data-slot="tooltip-content"][data-side="inline-end"][data-position-dir="rtl"] { --tooltip-dx: 4px; }
+[data-slot="tooltip-content"][data-side="inline-start"][data-position-dir="rtl"],
+[data-slot="tooltip-content"][data-side="inline-end"][data-position-dir="ltr"] { --tooltip-dx: -4px; }
+
+@keyframes forge-tooltip-slide {
+  from { opacity: 0; translate: var(--tooltip-dx, 0px) var(--tooltip-dy, 0px); }
+  to { opacity: 1; translate: 0 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot="tooltip-content"][data-motion="slide"]:is([data-side], [data-placement]):not([hidden], [data-state="closed"], [data-closed], [data-exiting]) {
+    animation: var(--forge-motion-animation, forge-tooltip-slide 140ms cubic-bezier(.2, .75, .25, 1));
+  }
+}

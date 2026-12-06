@@ -1,0 +1,1 @@
+{"calendar-locales":{"MatchFnResult":{"declaration":"export interface MatchFnResult<Result> {\n    value: Result;\n    rest: string;\n}","variants":[],"signatures":[]}}}

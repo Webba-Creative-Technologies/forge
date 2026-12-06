@@ -57,38 +57,32 @@ You are on a pre-1.0.19 version for that component. Most Forge components have b
 
 ## `Button onChange` types wrong
 
-Buttons do not have `onChange`. You are confusing with `Input`. For inputs, `onChange` signature is `(value: string) => void`, not the synthetic event.
+Buttons do not have a value-change callback. Root `Input` uses `onValueChange(value)`. The lower-level `InputControl` uses the native change event.
 
 ```tsx
 // Wrong
-<Input value={email} onChange={(e) => setEmail(e.target.value)} />
+<Input value={email} onValueChange={(e) => setEmail(e.target.value)} />
 
 // Right
-<Input value={email} onChange={setEmail} />
+<Input value={email} onValueChange={setEmail} />
 ```
 
-## Modal does not close on Escape
+## Dialog does not close on Escape
 
-Check `closable` is not set to `false`. Default is `true`. Also make sure you handle `onClose`:
-
-```tsx
-<Modal open={open} onClose={() => setOpen(false)} title="...">
-  ...
-</Modal>
-```
+Check that `closeOnEscape` is enabled on `DialogContent` or on the explicit `DialogPortal`. It defaults to true. For a controlled dialog, update `open` from `onOpenChange`.
 
 ## Sidebar hamburger does nothing on mobile
 
-You wrapped `AppSidebar` in a `Sheet`. Do not. `AppSidebar` has a native drawer mode:
+You wrapped `Sidebar` in a `Sheet`. Do not. `Sidebar` has a native drawer mode:
 
 ```tsx
 // Wrong
-<Sheet open={navOpen} onClose={...}>
-  <AppSidebar sections={sections} forceDesktop />
+<Sheet open={navOpen} onOpenChange={setNavOpen}>
+  <Sidebar sections={sections} forceDesktop />
 </Sheet>
 
 // Right
-<AppSidebar
+<Sidebar
   mode="drawer"
   open={navOpen}
   onClose={() => setNavOpen(false)}
@@ -120,15 +114,17 @@ Table has built-in search, filters, sort, selection, pagination, and row actions
 />
 ```
 
-## `useToast()` throws "must be used within ToastProvider"
+## Toast does not appear
 
-You forgot the provider. Wrap your app:
+Mount the documented Sonner host inside ForgeProvider and call `toast` from the same entry:
 
 ```tsx
+import { ForgeProvider } from 'wss3-forge'
+import { Toaster, toast } from 'wss3-forge/sonner'
+
 <ForgeProvider>
-  <ToastProvider position="bottom-right">
-    <App />
-  </ToastProvider>
+  <Toaster position="bottom-right" />
+  <App />
 </ForgeProvider>
 ```
 
@@ -180,29 +176,29 @@ Badge's close behavior is triggered by `onClose`, not `dismissed`. The `dismisse
 <Badge variant="error" onClose={handleRemove}>Tag</Badge>
 ```
 
-## `Tabs` count does not show
+## How do I show a count in a tab?
 
-The tab object needs a `count` field:
+Place the count in the corresponding trigger. Give each trigger a stable value and pair it with a content panel:
 
 ```tsx
-<Tabs
-  tabs={[
-    { id: 'inbox', label: 'Inbox', count: 3 },
-    { id: 'sent', label: 'Sent' }
-  ]}
-  value={active}
-  onChange={setActive}
-/>
+<Tabs defaultValue="inbox">
+  <TabsList>
+    <TabsTrigger value="inbox">Inbox (3)</TabsTrigger>
+    <TabsTrigger value="sent">Sent</TabsTrigger>
+  </TabsList>
+  <TabsContent value="inbox">Inbox messages</TabsContent>
+  <TabsContent value="sent">Sent messages</TabsContent>
+</Tabs>
 ```
 
 `count === 0` hides the badge. For "zero but shown", pass `count` as `null` or omit it.
 
-## AppSidebar active item has no highlight
+## Sidebar active item has no highlight
 
 You forgot to pass `value`. The sidebar compares `value` against each item's `id`:
 
 ```tsx
-<AppSidebar
+<Sidebar
   sections={sections}
   value={active}          // this drives the active highlight
   onNavigate={setActive}

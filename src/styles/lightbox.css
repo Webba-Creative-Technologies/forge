@@ -1,0 +1,114 @@
+.forge-lightbox {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #111214;
+  color: #f5f5f5;
+  font-family: var(--font-family, system-ui, sans-serif);
+  color-scheme: dark;
+  --text-primary: #f5f5f5;
+  --text-secondary: #dedee0;
+  --text-muted: #b7b7ba;
+  --bg-subtle: rgb(255 255 255 / 12%);
+  --bg-tertiary: #303134;
+  --image-tile-selection: var(--text-primary);
+  --lightbox-thumbnail-size: 46px;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  animation: var(--forge-motion-animation, fadeIn .15s ease);
+}
+.forge-lightbox-toolbar, .forge-lightbox-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+}
+.forge-lightbox[data-backdrop="translucent"] { background: rgb(17 18 20 / 78%); }
+.forge-lightbox[data-backdrop="translucent"] :is(.forge-lightbox-toolbar, .forge-lightbox-caption, .forge-lightbox-thumbnails) {
+  background-color: rgb(17 18 20 / 78%);
+}
+.forge-lightbox-stage > img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.forge-lightbox-stage > img[data-lightbox-pending] { visibility: hidden; }
+.forge-lightbox-stage > img:is([data-lightbox-morph], [data-lightbox-exit]), [data-lightbox-opening-preview] {
+  position: fixed;
+  z-index: 1;
+  margin: 0;
+  pointer-events: none;
+  object-fit: cover;
+}
+.forge-lightbox-stage > img:is([data-lightbox-morph], [data-lightbox-exit]) { max-width: none; max-height: none; }
+.forge-lightbox[data-lightbox-closing] { pointer-events: none; }
+.forge-lightbox[data-lightbox-closing] :is(.forge-lightbox-toolbar, .forge-lightbox-caption, .forge-lightbox-thumbnails, .forge-lightbox-nav) {
+  opacity: 0;
+  transition: opacity .16s ease-out;
+}
+.forge-lightbox-toolbar {
+  flex: none;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 6px clamp(8px, 2vw, 24px);
+  --size-sm: 40px;
+}
+.forge-lightbox-count, .forge-lightbox-zoom {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.forge-lightbox-count { font-size: .8125rem; color: var(--text-secondary); }
+.forge-lightbox-tools { gap: 2px; }
+.forge-lightbox-stage {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 clamp(4px, 1vw, 16px);
+  overflow: hidden;
+  user-select: none;
+}
+.forge-lightbox-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  --size-md: 44px;
+  --button-ghost-bg: rgb(20 20 22 / 78%);
+  --bg-subtle: rgb(20 20 22 / 94%);
+}
+.forge-lightbox-nav[data-side="left"] { left: clamp(4px, 1vw, 16px); }
+.forge-lightbox-nav[data-side="right"] { right: clamp(4px, 1vw, 16px); }
+.forge-lightbox-caption {
+  box-sizing: border-box;
+  width: min(100%, 54rem);
+  max-height: min(7rem, 16dvh);
+  flex: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  align-self: center;
+  overflow-wrap: anywhere;
+  text-align: center;
+  padding: 8px 16px;
+  font-size: .875rem;
+  line-height: 1.4;
+}
+.forge-lightbox-caption p { margin: 0; color: var(--text-secondary); }
+.forge-lightbox-caption strong + p { margin-top: 4px; }
+.forge-lightbox-thumbnails {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: safe center;
+  gap: 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding: 6px 12px 10px;
+}
+@media (pointer: coarse) {
+  .forge-lightbox-toolbar { --size-sm: 44px; }
+}
+@media (max-height: 440px) {
+  .forge-lightbox { --lightbox-thumbnail-size: 36px; }
+  .forge-lightbox-toolbar { padding-block: 0; }
+  .forge-lightbox-caption { max-height: 14dvh; padding-block: 3px; }
+  .forge-lightbox-thumbnails { padding-block: 3px; }
+}

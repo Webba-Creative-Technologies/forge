@@ -6,6 +6,7 @@ export interface NavItem {
   icon?: ReactNode
   label: string
   badge?: number | string
+  href?: string
   onClick?: () => void
   children?: NavItem[]
 }

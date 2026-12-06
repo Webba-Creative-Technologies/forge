@@ -1,0 +1,6 @@
+[data-slot="label"] { display: block; color: var(--text-primary); font-size: .8125rem; font-weight: 500; margin-block-end: .375rem; }
+/* Horizontal switch rows get their label spacing from the row gap. */
+:is([data-forge-hstack], [data-slot="field"][data-orientation="horizontal"]):has(> [data-slot="switch"], > [data-slot="switch-label"], > * > [data-switch-control]) > [data-slot="label"] { margin-block-end: 0; }
+[data-slot="label"][data-size="sm"] { font-size: .75rem; }
+[data-slot="label"] [data-forge-required-marker] { color: var(--error-text); margin-inline-start: .25rem; }
+[data-slot="label"][data-disabled="true"], [data-disabled="true"] > [data-slot="label"] { opacity: .55; }

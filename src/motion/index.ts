@@ -1,4 +1,4 @@
-// Forge Motion — public entry point
+// Forge Motion; public entry point
 // Everything re-exported here is available via both the main `wss3-forge`
 // import and (later, once subpath exports are wired) `wss3-forge/motion`.
 

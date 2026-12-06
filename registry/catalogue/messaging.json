@@ -1,0 +1,8 @@
+[
+  { "name": "attachment-composer", "title": "Attachment composer", "description": "Draft a message, choose attachments and submit them through a callback.", "categories": ["messaging"], "dependencies": { "@fluentui/react-icons": "^2.0.270" } },
+  { "name": "model-selector", "title": "Model selector", "description": "Choose an available model and read the active model description.", "categories": ["messaging"] },
+  { "name": "message-actions", "title": "Message actions", "description": "Copy a message, retry its request or record feedback.", "categories": ["messaging"], "dependencies": { "@fluentui/react-icons": "^2.0.270" } },
+  { "name": "clickable-suggestions", "title": "Clickable suggestions", "description": "Choose a prompt suggestion to fill an editable draft.", "categories": ["messaging"] },
+  { "name": "source-panel", "title": "Source panel", "description": "Review source excerpts and open their references.", "categories": ["messaging"], "dependencies": { "@fluentui/react-icons": "^2.0.270" } },
+  { "name": "run-trace", "title": "Run trace", "description": "Show recorded workflow events with their status and details.", "categories": ["messaging"], "dependencies": { "@fluentui/react-icons": "^2.0.270" } }
+]

@@ -1,187 +1,117 @@
-import React, { useState, useRef, useEffect, ReactNode } from 'react'
+import { ComposableTooltip, type ComposableTooltipProps } from './TooltipParts'
+import { forwardRef, useId, type HTMLAttributes, type ReactNode, type ReactElement, type RefAttributes } from 'react'
 import { Z_INDEX } from '../constants'
+import { useHoverOverlay } from '../hooks/useHoverOverlay'
+import { useBrowserLayoutEffect, useOverlayPosition } from '../hooks/useOverlayPosition'
 
-// ============================================
-// TOOLTIP
-// ============================================
-interface TooltipProps {
+export interface TooltipProps extends Pick<HTMLAttributes<HTMLDivElement>, 'id' | 'className' | 'style'> {
   content: ReactNode
   children: ReactNode
   position?: 'top' | 'bottom' | 'left' | 'right'
   delay?: number
   disabled?: boolean
   maxWidth?: number
+  motion?: 'slide' | 'none'
 }
 
-export function Tooltip({
-  content,
-  children,
-  position = 'top',
-  delay = 200,
-  disabled = false,
-  maxWidth
-}: TooltipProps) {
-  const [visible, setVisible] = useState(false)
-  const [coords, setCoords] = useState({ x: 0, y: 0 })
-  const triggerRef = useRef<HTMLDivElement>(null)
-  const tooltipRef = useRef<HTMLDivElement>(null)
-  const timeoutRef = useRef<NodeJS.Timeout>()
+const CompactTooltip = forwardRef<HTMLDivElement, TooltipProps>(function CompactTooltip({
+  content, children, position = 'top', delay = 200, disabled = false, maxWidth, motion = 'slide', id: customId, className, style
+}, ref) {
+  const generatedId = useId()
+  const id = customId ?? generatedId
+  const { visible, triggerRef, panelRef, attachPanel, bind } = useHoverOverlay(delay, disabled, ref)
+  const placement = useOverlayPosition(visible, triggerRef, panelRef, position, 'center', 9)
 
-  const showTooltip = () => {
-    if (disabled) return
-    timeoutRef.current = setTimeout(() => {
-      if (triggerRef.current) {
-        const rect = triggerRef.current.getBoundingClientRect()
-        let x = 0, y = 0
+  useBrowserLayoutEffect(() => {
+    const wrapper = triggerRef.current
+    if (disabled || !wrapper) return
+    const described = new Set<Element>()
 
-        switch (position) {
-          case 'top':
-            x = rect.left + rect.width / 2
-            y = rect.top - 8
-            break
-          case 'bottom':
-            x = rect.left + rect.width / 2
-            y = rect.bottom + 8
-            break
-          case 'left':
-            x = rect.left - 8
-            y = rect.top + rect.height / 2
-            break
-          case 'right':
-            x = rect.right + 8
-            y = rect.top + rect.height / 2
-            break
-        }
+    function addDescription(element: Element) {
+      const ids = (element.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean)
+      if (!ids.includes(id)) element.setAttribute('aria-describedby', [...ids, id].join(' '))
+      described.add(element)
+    }
+    function describeTriggers() {
+      if (!wrapper) return
+      const triggers = wrapper.querySelectorAll('button, input, select, textarea, a[href], [tabindex], [contenteditable], [role="button"]')
+      for (const trigger of triggers) addDescription(trigger)
+    }
+    function describeFocused(event: FocusEvent) {
+      if (event.target instanceof Element) addDescription(event.target)
+    }
 
-        setCoords({ x, y })
-        setVisible(true)
-      }
-    }, delay)
-  }
-
-  const hideTooltip = () => {
-    if (timeoutRef.current) clearTimeout(timeoutRef.current)
-    setVisible(false)
-  }
-
-  useEffect(() => {
+    describeTriggers()
+    wrapper.addEventListener('focusin', describeFocused)
+    const observer = new MutationObserver(describeTriggers)
+    observer.observe(wrapper, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-describedby'] })
     return () => {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current)
-    }
-  }, [])
-
-  // Only close on document/window scroll, not inner container scroll
-  useEffect(() => {
-    if (!visible) return
-    const handleScroll = (e: Event) => {
-      const target = e.target
-      if (target === document || target === document.documentElement || target === document.body) {
-        setVisible(false)
+      observer.disconnect()
+      wrapper.removeEventListener('focusin', describeFocused)
+      for (const element of described) {
+        const ids = (element.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(value => value && value !== id)
+        if (ids.length) element.setAttribute('aria-describedby', ids.join(' '))
+        else element.removeAttribute('aria-describedby')
       }
     }
-    window.addEventListener('scroll', handleScroll, true)
-    return () => window.removeEventListener('scroll', handleScroll, true)
-  }, [visible])
+  }, [disabled, id, triggerRef])
 
-  const getTransform = () => {
-    switch (position) {
-      case 'top': return 'translate(-50%, -100%)'
-      case 'bottom': return 'translate(-50%, 0)'
-      case 'left': return 'translate(-100%, -50%)'
-      case 'right': return 'translate(0, -50%)'
-    }
-  }
-
-  const getArrowStyle = (): React.CSSProperties => {
-    const base: React.CSSProperties = {
-      position: 'absolute',
-      width: 8,
-      height: 8,
-      backgroundColor: 'var(--bg-tertiary)',
-      transform: 'rotate(45deg)'
-    }
-
-    switch (position) {
-      case 'top':
-        return { ...base, bottom: -4, left: '50%', marginLeft: -4 }
-      case 'bottom':
-        return { ...base, top: -4, left: '50%', marginLeft: -4 }
-      case 'left':
-        return { ...base, right: -4, top: '50%', marginTop: -4 }
-      case 'right':
-        return { ...base, left: -4, top: '50%', marginTop: -4 }
-    }
-  }
+  const horizontal = placement.side === 'left' || placement.side === 'right'
+  const arrowEdge = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' }[placement.side]
 
   return (
     <>
-      <div
-        ref={triggerRef}
-        onMouseEnter={showTooltip}
-        onMouseLeave={hideTooltip}
-        onFocus={showTooltip}
-        onBlur={hideTooltip}
-        style={{ display: 'flex' }}
-      >
-        {children}
-      </div>
-      {visible && (
+      <div ref={triggerRef} {...bind} style={{ display: 'flex' }}>{children}</div>
+      {!disabled && (
         <div
-          ref={tooltipRef}
+          ref={attachPanel}
+          id={id}
+          className={className}
           role="tooltip"
+          hidden={!visible}
+          data-slot={visible ? 'tooltip-content' : undefined}
+          data-motion={motion}
+          data-side={placement.ready ? placement.side : undefined}
+          {...bind}
           style={{
-            position: 'fixed',
-            left: coords.x,
-            top: coords.y,
-            transform: getTransform(),
+            position: 'fixed', top: placement.top, left: placement.left,
+            visibility: placement.ready ? undefined : 'hidden',
             zIndex: Z_INDEX.max,
-            padding: '0.5rem 0.75rem',
-            backgroundColor: 'var(--bg-tertiary)',
-            border: '1px solid var(--border-color)',
-            borderRadius: 'min(var(--radius-sm), 12px)',
-            fontSize: '0.75rem',
-            color: 'var(--text-primary)',
-            boxShadow: 'var(--shadow-popover)',
-            whiteSpace: maxWidth ? 'normal' : 'nowrap',
-            maxWidth: maxWidth || undefined,
-            pointerEvents: 'none',
-            animation: 'fadeIn 0.15s ease-out'
+            maxWidth: maxWidth ? `min(${maxWidth}px, calc(100vw - 16px))` : 'calc(100vw - 16px)',
+            ...style
           }}
         >
           {content}
-          <div style={getArrowStyle()} />
+          <span aria-hidden="true" style={{ position: 'absolute', inset: -6, zIndex: -1 }} />
+          <span aria-hidden="true" data-slot="tooltip-compact-arrow" style={{
+            position: 'absolute', width: 8, height: 8,
+            [arrowEdge]: -4, [horizontal ? 'top' : 'left']: placement.arrow - 4,
+            backgroundColor: 'var(--bg-tertiary)', transform: 'rotate(45deg)', pointerEvents: 'none'
+          }} />
         </div>
       )}
     </>
   )
+})
+
+export const Tooltip = forwardRef<HTMLDivElement, TooltipProps | ComposableTooltipProps>(function Tooltip(props, ref) {
+  return 'content' in props ? <CompactTooltip {...props} ref={ref} /> : <ComposableTooltip {...props} />
+}) as {
+  (props: TooltipProps & RefAttributes<HTMLDivElement>): ReactElement
+  (props: ComposableTooltipProps): ReactElement
 }
 
-// ============================================
-// INFO TOOLTIP (with icon)
-// ============================================
-interface InfoTooltipProps {
-  content: ReactNode
-  position?: 'top' | 'bottom' | 'left' | 'right'
-}
+type InfoTooltipProps = Pick<TooltipProps, 'content' | 'position' | 'motion'>
 
-export function InfoTooltip({ content, position = 'top' }: InfoTooltipProps) {
+export function InfoTooltip({ content, position = 'top', motion }: InfoTooltipProps) {
   return (
-    <Tooltip content={content} position={position}>
-      <span style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: 16,
-        height: 16,
-        borderRadius: 'var(--radius-full)',
-        backgroundColor: 'var(--bg-tertiary)',
-        color: 'var(--text-muted)',
-        fontSize: '0.6875rem',
-        fontWeight: 600,
-        cursor: 'help'
-      }}>
-        ?
-      </span>
+    <Tooltip content={content} position={position} motion={motion}>
+      <span tabIndex={0} role="img" aria-label="More information" style={{
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+        width: 16, height: 16,
+        borderRadius: 'var(--radius-full)', backgroundColor: 'var(--bg-tertiary)',
+        color: 'var(--text-muted)', fontSize: '0.6875rem', fontWeight: 600, cursor: 'help'
+      }}>?</span>
     </Tooltip>
   )
 }

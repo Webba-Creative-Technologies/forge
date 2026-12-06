@@ -1,0 +1,1 @@
+{"calendar-locales":{"FormatRelativeToken":{"declaration":"export type FormatRelativeToken = \"lastWeek\" | \"yesterday\" | \"today\" | \"tomorrow\" | \"nextWeek\" | \"other\";","variants":[],"signatures":[]}}}

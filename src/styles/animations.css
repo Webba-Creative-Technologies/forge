@@ -1,13 +1,25 @@
+@import "./skeleton-motion.css";
+@import "./motion-preference.css";
 /* ================================
    Forge Design System - Animations
    ================================ */
 
 /* === Smooth Scroll (opt-in) ===
-   NOT applied globally on <html> — it interferes with programmatic scrollTo
+   NOT applied globally on <html>; it interferes with programmatic scrollTo
    (scroll-jacking, RAF-driven scroll animations). Add this class to any
    ancestor you want to enable anchor-link smooth behavior on. */
 .forge-smooth-scroll {
-  scroll-behavior: smooth;
+  scroll-behavior: var(--forge-motion-scroll, smooth);
+}
+
+@media (forced-colors: active) {
+  .forge-pills-track-option[aria-checked="true"],
+  .forge-tabs-solid [role="tab"][aria-selected="true"] {
+    --forge-pills-track-selected-fill: Highlight;
+    --forge-pills-track-selected-text: HighlightText;
+    --forge-pills-track-focus: CanvasText;
+    forced-color-adjust: none;
+  }
 }
 
 /* === Input Number Spinners (hide native) === */
@@ -20,6 +32,227 @@ input[type="number"]::-webkit-inner-spin-button {
 input[type="number"] {
   -moz-appearance: textfield;
   appearance: textfield;
+}
+
+/* Inline alert slots */
+[data-forge-part="avatar-image"],
+[data-forge-part="avatar-fallback"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-full);
+}
+[data-forge-part="avatar-image"] { object-fit: cover; }
+[data-forge-part="avatar-fallback"],
+[data-forge-part="avatar-group-count"] {
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+}
+[data-forge-part="avatar-image"][aria-hidden="true"] { visibility: hidden; }
+[data-forge-part="avatar"]:has(> [data-forge-part="avatar-image"]:not([hidden], [aria-hidden="true"])) > [data-forge-part="avatar-fallback"] { display: none; }
+[data-forge-part="avatar-badge"] {
+  position: absolute;
+  inset-inline-end: -1px;
+  inset-block-end: -1px;
+  display: grid;
+  place-items: center;
+  min-width: 0.75rem;
+  min-height: 0.75rem;
+  border-radius: var(--radius-full);
+  color: var(--text-primary);
+  background: var(--bg-tertiary);
+  box-shadow: 0 0 0 2px var(--bg-primary);
+}
+[data-forge-part="avatar-group-count"] {
+  position: relative;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: var(--forge-avatar-count-size, 2rem);
+  height: var(--forge-avatar-count-size, 2rem);
+  border-radius: var(--radius-full);
+  font-size: 0.75rem;
+}
+[data-forge-part="avatar-group"] > [data-forge-part="avatar"][data-size="xs"] + [data-forge-part="avatar-group-count"] { --forge-avatar-count-size: var(--forge-avatar-xs); }
+[data-forge-part="avatar-group"] > [data-forge-part="avatar"][data-size="sm"] + [data-forge-part="avatar-group-count"] { --forge-avatar-count-size: var(--forge-avatar-sm); }
+[data-forge-part="avatar-group"] > [data-forge-part="avatar"]:is([data-size="md"], [data-size="default"]) + [data-forge-part="avatar-group-count"] { --forge-avatar-count-size: var(--forge-avatar-md); }
+[data-forge-part="avatar-group"] > [data-forge-part="avatar"][data-size="lg"] + [data-forge-part="avatar-group-count"] { --forge-avatar-count-size: var(--forge-avatar-lg); }
+[data-forge-part="avatar-group"] > [data-forge-part="avatar"][data-size="xl"] + [data-forge-part="avatar-group-count"] { --forge-avatar-count-size: var(--forge-avatar-xl); }
+[data-forge-part="avatar-group"] > [data-forge-part="avatar"],
+[data-forge-part="avatar-group"] > [data-forge-part="avatar-group-count"] {
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 2px var(--bg-primary);
+}
+[data-forge-part="avatar-group"] > [data-forge-part="avatar"] ~ :is([data-forge-part="avatar"], [data-forge-part="avatar-group-count"]) {
+  margin-inline-start: -0.5rem;
+}
+[data-forge-part="avatar-group"] > * + [data-forge-part="avatar-group-label"] {
+  margin-inline-start: max(.75rem, var(--spacing-md));
+}
+
+.forge-alert {
+  --alert-surface: var(--bg-secondary);
+  --alert-border: var(--border-color);
+  --alert-icon: currentColor;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) fit-content(45%) auto;
+  align-items: start;
+  row-gap: 0.25rem;
+  inline-size: 100%;
+  padding: 0.875rem 1rem;
+  background: var(--alert-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--alert-border);
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.forge-alert > svg {
+  color: var(--alert-icon);
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-block-start: 0.125rem;
+  margin-inline-end: 0.625rem;
+}
+.forge-alert > [data-slot="alert-title"],
+.forge-alert > [data-slot="alert-description"],
+.forge-alert > [data-slot="alert-html"] { grid-column: 2; }
+.forge-alert > [data-slot="alert-title"] { font-weight: 600; }
+.forge-alert > [data-slot="alert-description"] { color: var(--text-secondary); }
+.forge-alert > [data-slot="alert-action"] {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--spacing-sm);
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  margin-inline-start: 0.75rem;
+}
+.forge-alert[data-action-position="center-right"] > [data-slot="alert-action"] { align-self: center; }
+.forge-alert[data-action-position="bottom-right"] > [data-slot="alert-action"] { align-self: end; }
+.forge-alert > [data-slot="alert-dismiss"] { grid-column: 4; grid-row: 1; align-self: start; margin-inline-start: .5rem; }
+.forge-alert:has(> [data-slot="alert-title"]):not(:has(> [data-slot="alert-description"])) > :is(svg, [data-slot="alert-title"]) {
+  grid-row: 1;
+  align-self: center;
+  margin-block-start: 0;
+}
+.forge-alert:not(:has(> [data-slot="alert-description"])) > [data-slot="alert-action"] { grid-row: 1; }
+.forge-alert[data-action-position="below-text"] > [data-slot="alert-action"] {
+  grid-column: 2 / -1;
+  grid-row: 2;
+  justify-content: flex-start;
+  margin-inline-start: 0;
+  margin-block-start: var(--spacing-sm);
+}
+.forge-alert[data-action-position="below-text"]:has(> [data-slot="alert-title"]):has(> [data-slot="alert-description"]) > [data-slot="alert-action"] { grid-row: 3; }
+.forge-alert:has(> [data-slot="alert-action"]) { container-type: inline-size; }
+.forge-alert:not([data-action-position="below-text"]) > [data-slot="alert-action"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+/* Copy controls render a separate live region alongside their visible button. */
+.forge-alert:not([data-action-position="below-text"]) > [data-slot="alert-action"] > :not(.forge-copy-status) {
+  min-inline-size: 100%;
+  max-inline-size: 100%;
+  box-sizing: border-box;
+}
+@container (width > 22rem) {
+  .forge-alert:not([data-action-position="below-text"]) > [data-slot="alert-action"]:has(> :nth-child(2 of :not(.forge-copy-status)):nth-last-child(1 of :not(.forge-copy-status))) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.forge-alert[data-variant="destructive"] { color: var(--error-text); }
+.forge-alert[data-variant="destructive"] > [data-slot="alert-description"] { color: inherit; }
+
+.forge-alert[data-variant="success"] { --alert-tone: var(--success); --alert-icon: var(--success-text); }
+.forge-alert[data-variant="info"] { --alert-tone: color-mix(in srgb, var(--info) 76%, white); --alert-icon: var(--info-text); }
+.forge-alert[data-variant="warning"] { --alert-tone: var(--warning); --alert-icon: var(--warning-text); }
+.forge-alert:is([data-variant="error"], [data-variant="destructive"]) { --alert-tone: var(--error); --alert-icon: var(--error-text); }
+.forge-alert:is([data-variant="success"], [data-variant="info"], [data-variant="warning"], [data-variant="error"], [data-variant="destructive"]) {
+  --alert-surface: color-mix(in srgb, var(--alert-tone) 22%, var(--bg-secondary));
+  --alert-border: color-mix(in srgb, var(--alert-tone) 58%, var(--border-color));
+}
+.forge-alert[data-variant="error"] { color: var(--error-text); }
+.forge-alert[data-variant="error"] > [data-slot="alert-description"] { color: inherit; }
+.forge-alert:is([data-variant="info"], [data-variant="success"], [data-variant="warning"]) > [data-slot="alert-description"] {
+  color: color-mix(in srgb, var(--text-primary) 65%, var(--text-secondary));
+}
+.forge-alert:has(> svg:not([data-alert-fallback-icon])) > [data-alert-fallback-icon] { display: none; }
+.forge-alert[data-appearance="neutral"] {
+  --alert-surface: var(--bg-secondary);
+  --alert-border: var(--border-color);
+  color: var(--alert-icon);
+}
+.forge-alert[data-appearance="neutral"] > [data-slot="alert-description"] { color: inherit; }
+
+/* Reserve the final grid footprint. Only its painted surface and contents move. */
+.forge-alert[data-entrance] {
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  --alert-time: 260ms;
+  animation: var(--forge-motion-animation, forge-alert-stage var(--alert-time) linear);
+}
+.forge-alert[data-entrance="expressive"] {
+  --alert-time: 1050ms;
+  --alert-icon-hold-x: calc(100cqi - 1.25rem);
+}
+.forge-alert[data-entrance="expressive"]:dir(rtl) { --alert-icon-hold-x: -.125rem; }
+.forge-alert[data-entrance]::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  pointer-events: none;
+  visibility: hidden;
+  background: var(--alert-surface);
+  border: 1px solid var(--alert-border);
+  border-radius: inherit;
+}
+.forge-alert[data-entrance="slide"]::before,
+.forge-alert[data-entrance="slide"] > * {
+  animation: var(--forge-motion-animation, forge-alert-slide var(--alert-time) cubic-bezier(.2,.72,.22,1));
+}
+.forge-alert[data-entrance="expressive"]::before {
+  animation: var(--forge-motion-animation, forge-alert-grow var(--alert-time) ease-in-out);
+}
+.forge-alert[data-entrance="expressive"] > svg {
+  animation: var(--forge-motion-animation, forge-alert-icon var(--alert-time) ease-in-out);
+}
+.forge-alert[data-entrance="expressive"] > :not(svg) {
+  animation: var(--forge-motion-animation, forge-alert-copy var(--alert-time) ease-out);
+}
+.forge-alert[data-entrance="expressive"]:is([data-variant="default"], :not([data-variant])) { --alert-icon: var(--info-text); }
+
+@keyframes forge-alert-stage {
+  from, to { background-color: transparent; border-color: transparent; overflow: clip; }
+}
+@keyframes forge-alert-slide {
+  from { visibility: visible; transform: translateX(calc(100cqi + 2rem)); }
+  to { visibility: visible; transform: translateX(0); }
+}
+@keyframes forge-alert-icon {
+  0% { opacity: 0; transform: translateX(calc(var(--alert-icon-hold-x) + 3rem)) scale(2.2); }
+  18%, 56% { opacity: 1; transform: translateX(var(--alert-icon-hold-x)) scale(1.85); }
+  92%, 100% { transform: none; }
+}
+@keyframes forge-alert-grow {
+  0%, 56% { visibility: visible; opacity: 0; inset: .375rem .5rem auto auto; inline-size: 2.5rem; block-size: 2.5rem; border-radius: 1.25rem; }
+  65% { opacity: 1; }
+  92%, 100% { visibility: visible; opacity: 1; inset: -1px -1px auto auto; inline-size: calc(100% + 2px); block-size: calc(100% + 2px); border-radius: var(--radius-md); }
+}
+@keyframes forge-alert-copy {
+  0%, 76% { opacity: 0; transform: translateY(3px); }
+  97%, 100% { opacity: 1; transform: none; }
 }
 
 /* === HR Reset === */
@@ -86,7 +319,7 @@ hr {
   }
 }
 
-@keyframes slideInLeft {
+@keyframes forgeAnimateFromLeft {
   from {
     opacity: 0;
     transform: translateX(-10px);
@@ -97,7 +330,7 @@ hr {
   }
 }
 
-@keyframes slideInRight {
+@keyframes forgeAnimateFromRight {
   from {
     opacity: 0;
     transform: translateX(10px);
@@ -126,7 +359,7 @@ hr {
 }
 
 .gradient-btn-halo {
-  animation: gradientBorderRotate 2s linear infinite;
+  animation: var(--forge-motion-animation, gradientBorderRotate 2s linear infinite);
   background:
     linear-gradient(135deg, var(--brand-primary) 0%, var(--brand-secondary) 100%) padding-box,
     conic-gradient(from var(--angle), var(--brand-primary), var(--brand-secondary), #10b981, #06b6d4, var(--brand-primary)) border-box !important;
@@ -262,17 +495,6 @@ hr {
   75% { transform: translateX(5px); }
 }
 
-/* === Skeleton Animations === */
-@keyframes skeletonPulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.4; }
-}
-
-@keyframes skeletonWave {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
-}
-
 /* === Drawer/Sheet Animations === */
 @keyframes slideInLeft {
   from { transform: translateX(-100%); }
@@ -319,24 +541,26 @@ hr {
    ================================ */
 
 /* Animations */
-.animate-fadeIn { animation: fadeIn 0.15s ease-out; }
-.animate-fadeOut { animation: fadeOut 0.15s ease-out; }
-.animate-scaleIn { animation: scaleIn 0.2s ease-out; }
-.animate-scaleOut { animation: scaleOut 0.2s ease-out; }
-.animate-slideInUp { animation: slideInUp 0.2s ease-out; }
-.animate-slideInDown { animation: slideInDown 0.2s ease-out; }
-.animate-spin { animation: spin 1s linear infinite; }
-.animate-pulse { animation: pulse 2s ease-in-out infinite; }
-.animate-pulseScale { animation: pulseScale 2s ease-in-out infinite; }
-.animate-glowPulse { animation: glowPulse 2s ease-in-out infinite; }
-.animate-float { animation: float 3s ease-in-out infinite; }
-.animate-wiggle { animation: wiggle 0.5s ease-in-out; }
-.animate-bounce { animation: bounce 0.5s ease-in-out; }
-.animate-shake { animation: shake 0.3s ease-in-out; }
+.animate-fadeIn { animation: var(--forge-motion-animation, fadeIn 0.15s ease-out); }
+.animate-fadeOut { animation: var(--forge-motion-animation, fadeOut 0.15s ease-out); }
+.animate-scaleIn { animation: var(--forge-motion-animation, scaleIn 0.2s ease-out); }
+.animate-scaleOut { animation: var(--forge-motion-animation, scaleOut 0.2s ease-out); }
+.animate-slideInUp { animation: var(--forge-motion-animation, slideInUp 0.2s ease-out); }
+.animate-slideInDown { animation: var(--forge-motion-animation, slideInDown 0.2s ease-out); }
+.animate-slideInLeft { animation: var(--forge-motion-animation, forgeAnimateFromLeft 0.2s ease-out); }
+.animate-slideInRight { animation: var(--forge-motion-animation, forgeAnimateFromRight 0.2s ease-out); }
+.animate-spin { animation: var(--forge-motion-animation, spin 1s linear infinite); }
+.animate-pulse { animation: var(--forge-motion-animation, pulse 2s ease-in-out infinite); }
+.animate-pulseScale { animation: var(--forge-motion-animation, pulseScale 2s ease-in-out infinite); }
+.animate-glowPulse { animation: var(--forge-motion-animation, glowPulse 2s ease-in-out infinite); }
+.animate-float { animation: var(--forge-motion-animation, float 3s ease-in-out infinite); }
+.animate-wiggle { animation: var(--forge-motion-animation, wiggle 0.5s ease-in-out); }
+.animate-bounce { animation: var(--forge-motion-animation, bounce 0.5s ease-in-out); }
+.animate-shake { animation: var(--forge-motion-animation, shake 0.3s ease-in-out); }
 
 /* Border sweep */
 .border-sweep-active {
-  animation: borderSweepIn 0.2s ease-out forwards;
+  animation: var(--forge-motion-animation, borderSweepIn 0.2s ease-out forwards);
 }
 
 .border-sweep-inactive {
@@ -360,28 +584,13 @@ hr {
     rgba(255, 255, 255, 0.05) 50%,
     transparent 100%
   );
-  animation: shimmer 1.5s infinite;
-}
-
-.skeleton-pulse {
-  animation: skeletonPulse 1.5s ease-in-out infinite;
-}
-
-.skeleton-wave {
-  background: linear-gradient(
-    90deg,
-    var(--bg-tertiary) 0%,
-    rgba(255, 255, 255, 0.1) 50%,
-    var(--bg-tertiary) 100%
-  );
-  background-size: 200% 100%;
-  animation: skeletonWave 1.5s ease-in-out infinite;
+  animation: var(--forge-motion-animation, shimmer 1.5s infinite);
 }
 
 /* Progress bar */
 .progress-bar-animated {
   transform-origin: left center;
-  animation: progressBarFill 0.7s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: var(--forge-motion-animation, progressBarFill 0.7s cubic-bezier(0.4, 0, 0.2, 1) forwards);
 }
 
 /* Interactive states */
@@ -700,4 +909,3 @@ hr {
 ::-webkit-scrollbar-corner {
   background: transparent;
 }
-

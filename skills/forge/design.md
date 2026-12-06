@@ -4,6 +4,12 @@ Design rules for Forge. Every rule has a reason. This file answers "why is the c
 
 ## Visual system
 
+### One Forge appearance across primitive libraries
+
+Use the existing Forge component as the visual reference for each primitive adapter. Preserve its silhouette, size scale, corner radii, state colors, thumb or icon proportions and motion. Compare the same variant under the same theme in its resting, active, disabled and keyboard-focused states.
+
+External design systems inform component anatomy, props, variants and how a guide presents them. For example, a Switch guide can demonstrate a compact control and a default control side by side. Both use the corresponding Forge track and thumb dimensions.
+
 ### Monochrome icons, no decorative fills
 
 Icons render at their natural stroke weight with `currentColor`. They sit next to text, they do not sit inside a tinted square or circle.
@@ -27,15 +33,15 @@ Reason: emojis render inconsistently across OS versions, they do not inherit `cu
 
 ### No em-dashes
 
-No `—` anywhere. Use a period, a comma, a colon, parentheses, or a line break.
+No em dash anywhere. Use a period, a comma, a colon, parentheses, or a line break.
 
 Reason: the project owner does not use them and wants UI copy that reads like a human wrote it, not like it came from an AI. This rule applies to code comments, commit messages, docs, and UI strings.
 
 ### Dark by default
 
-`ForgeProvider` defaults to `mode="dark"`. Surfaces ramp `bgPrimary` → `bgSecondary` → `bgTertiary` → `bgDropdown` → `bgElevated`, with about 8 to 11 points of luminance per step. Interactive states (`bgHover`, `bgActive`) are brand-tinted, not neutral gray.
+`ForgeProvider` defaults to `mode="dark"`. Surface tokens distinguish page, card, nested and floating content. Hover and selection use low-opacity text tints to stay in the same palette.
 
-Reason: a visible surface ramp makes layering easy to scan. Brand-tinted hover states make the app feel "on brand" instead of "flat gray".
+Reason: distinct surfaces communicate hierarchy. Neutral states keep the brand accent available for the main action.
 
 ### Elevation = surface ladder, not borders
 
@@ -49,19 +55,7 @@ Forge is a filled-first design system. Different elevation levels are expressed 
 --bg-elevated   modals, sheets, very prominent floating panels (four steps up)
 ```
 
-`Card` exposes this directly via `variant`:
-
-| Use this | When |
-|---|---|
-| `<Card>` (default) | Most cards. Top-level surfaces sitting on the page. |
-| `<Card variant="raised">` | Cards nested inside another card or block. Lighter than the parent so it reads as one tier up. |
-| `<Card variant="subtle">` | Very faint blocks for non-essential content. |
-| `<Card variant="elevated">` | Floating panels with a heavy shadow (auth modals, lifted CTAs). |
-| `<Card variant="outlined">` | Exception only. Use when the card sits over a colored or gradient backdrop and any fill would clash. |
-
-`outlined` is NOT the default and should be a deliberate choice.
-
-Reason: borders are visually heavier than fill differences. They fight surrounding type and feel "designed in Figma" rather than "built". A surface ladder with consistent steps reads as a calm, layered system at any zoom level.
+Use `<Card>` for a standard card and `<Card size="sm">` for a denser layout. The card chooses its fill from the surrounding Forge surface. Verify the fill in both themes when placing a card over a custom background. Existing appearance variants remain supported.
 
 ### Brand primary is one color
 
@@ -73,7 +67,7 @@ Reason: a two-color brand system is harder to enforce consistently than one plus
 
 ### Prefer primitives, then compose
 
-Every UI concern has a primitive: `Card`, `Modal`, `Dropdown`, `Tooltip`, `Table`, and so on. Compose by nesting existing components. Never fork a primitive to add a prop.
+Every UI concern has a primitive: `Card`, `Dialog`, `DropdownMenu`, `Tooltip`, `Table`, and so on. Compose by nesting existing components. Never fork a primitive to add a prop.
 
 If a primitive is missing a feature you need, three options in order:
 1. Compose: wrap the primitive in your own component, layer your addition outside
@@ -120,47 +114,11 @@ const getActiveId = () => {
 
 This applies anywhere a navbar / sidebar / tab bar drives selection from the URL: if the current URL has no logical place in that menu, the menu must look neutral. The active indicator carries meaning. Lighting it up wrong is not just cosmetic, it lies to the user about where they are.
 
-### Button variants encode importance, not decoration
+### Button hierarchy
 
-The `Button` variants (`primary | secondary | ghost | outline | danger | link`) form an importance hierarchy:
+Choose at most one primary action for each task. Use secondary for other visible actions, including groups of peers. In a publishing flow, Publish is primary and Save draft and Preview are secondary. In a multi-step form, Continue is primary and Back is secondary.
 
-| Variant | Meaning |
-|---|---|
-| `primary` | THE main action of the screen / form / card. There is at most one per group. |
-| `secondary` | Important supporting action (cancel a modal, sign out, edit, manage). |
-| `ghost` | Tertiary, low-importance, dismissive (close, skip, "more"). |
-| `outline` | Secondary alternative when extra emphasis is needed without going primary. |
-| `danger` | Destructive action (delete, revoke, remove). Same importance level as the destructive cousin it replaces. |
-| `link` | Inline forward CTA, flows with type. |
-
-The rule: **siblings of equal importance must share the same variant.** Mixing `secondary` + `ghost` for two actions that mean the same thing creates a fake hierarchy: the user reads "the secondary one is more important than the ghost one", but in reality they are both just management actions.
-
-```
-WRONG (Edit profile and Log out are both "manage your account" with equal importance,
-       so giving them different variants invents a hierarchy that doesn't exist):
-<HStack gap="xs">
-  <Button variant="secondary">Edit profile</Button>
-  <Button variant="ghost">Log out</Button>
-</HStack>
-
-RIGHT (same importance => same variant):
-<HStack gap="xs">
-  <Button variant="secondary">Edit profile</Button>
-  <Button variant="secondary">Log out</Button>
-</HStack>
-```
-
-Pick the variant by asking "how important is this action on this screen?" not "which variant gives me the visual variety I want?". Variation comes from layout (spacing, grouping, size), never from arbitrary variant mixing.
-
-Common asymmetric pairs that ARE correct (because the actions truly have different importance):
-- Modal footer: `primary` (Save) + `secondary` or `ghost` (Cancel)
-- Page CTA + back link: `primary` (Continue) + `ghost` (Back)
-- Pricing card: `primary` (Buy now) + `secondary` (Live preview)
-
-Common symmetric groups that should share the same variant:
-- Toolbar with Edit, Duplicate, Delete: all `ghost` (or all `secondary`); mark Delete as `danger` only because it is destructive, not because it is more important.
-- Profile management (Edit + Log out): both `secondary`.
-- Settings rows with multiple "Change", "Reset", "Disconnect" buttons: all the same.
+Use danger for the destructive confirmation and secondary for Cancel. Reserve ghost for a quiet contextual control such as a row's overflow menu. Use outline when a transparent control needs a visible boundary. Use link for an inline text action. [Button variant guide](components.md#button)
 
 ### "Hero moment" vs "page header" calibrate the outer gap differently
 
@@ -171,47 +129,27 @@ Not every page is a hero moment. Calibrate the outer-level gap to the visual den
 
 Heuristic: **if your first block has its own decorative element (icon, illustration, gradient orb), use `3xl`. If it is just type, use `2xl` or `xl`.** Stepping the outer gap to fit the page is part of the rhythm; using `3xl` everywhere flattens the system in the other direction.
 
-### Inline links and breadcrumbs are real Buttons, not styled HStacks
+### Inline navigation and text actions
 
-A "Read more →" or "See all (12)" or "All templates ←" affordance is a Button. Use `<Button variant="link">` for both forward CTAs and back/breadcrumb links: link is the only Forge variant with zero horizontal padding, so it sits flush with the surrounding type instead of looking 16px misaligned (the trap with `variant="ghost"` whose size-driven padding pushes the label to the right when the button is not hovered).
+Use `Link href` for a destination so the browser can open it in a new tab, copy its address, and identify it as a link. Use `variant="muted"` for supporting navigation such as a return link. Use `Button variant="link"` when text runs an in-place action, such as retrying a request. Let inline controls align with the surrounding type and label the destination or result.
 
+Use underlines for links in prose when the surrounding text needs a clear link affordance. Use the whole card as the link for resource tiles and page pagination. Standalone actions and navigation can use a secondary control or a navigation item with a visible keyboard focus state.
+
+Use a pointer cursor across the full clickable card surface. Give the card link or action a visible keyboard focus state.
+
+Stack a conversation's messages and composer vertically, with the composer below the messages. Use horizontal rows for content and controls that belong together at the same level.
+
+```tsx
+<Link href="/templates" variant="muted" size="sm">
+  <ChevronLeft20Regular aria-hidden="true" /> All templates
+</Link>
+
+<Button variant="link" onClick={retry}>Retry loading templates</Button>
 ```
-WRONG (reinvents Button, missing focus/keyboard/hover):
-<HStack gap="xs" style={{ cursor: 'pointer', color: 'var(--brand-primary)' }} onClick={...}>
-  <Text weight="semibold" style={{ color: 'var(--brand-primary)' }}>See all</Text>
-  <ArrowRight16Regular />
-</HStack>
-
-RIGHT (real Button, inline-feeling thanks to variant="link"):
-<Button variant="link" size="sm" rightIcon={<ArrowRight16Regular />} onClick={...}>
-  See all
-</Button>
-```
-
-Color is the only difference between forward and back. Forward CTAs keep the default brand color (they invite forward motion). Back / breadcrumb links override the color to muted (they should not compete with the page's primary CTAs):
-
-```
-Forward CTA (brand color, default):
-<Button variant="link" size="sm" rightIcon={<ArrowRight16Regular />}>See all</Button>
-
-Back / breadcrumb (muted, subordinate):
-<Button
-  variant="link"
-  size="sm"
-  icon={<ChevronLeft20Regular />}
-  style={{ color: 'var(--text-muted)' }}
->
-  All templates
-</Button>
-```
-
-Do **not** use `variant="ghost"` for back links: ghost has horizontal padding from the size scale, so the label is misaligned with the surrounding content until the user hovers (and the hover background appears to fix it). Link is the only variant that aligns flush at rest.
-
-Heuristic: any clickable text styled in `var(--brand-primary)` is a forward link Button (default link). Any back arrow + label is a muted link Button (`style={{ color: 'var(--text-muted)' }}`). If you find yourself writing `cursor: 'pointer'` on a `Text` or `HStack`, you missed a Button.
 
 ### Use semantic variants to convey state
 
-`variant="success" | "warning" | "error" | "info"` on `Banner`, `Badge`, and `AlertDialog` is how the system communicates state. The variant picks the color and the icon. Do not replace a semantic variant with hardcoded color styling.
+`variant="success" | "warning" | "error" | "info"` on `Alert` and `Badge` is how the system communicates state. The variant picks the color and the icon. Do not replace a semantic variant with hardcoded color styling.
 
 Reason: semantic variants can be themed, translated, and made accessible once in the primitive. Hand-rolled state colors cannot.
 
@@ -485,17 +423,13 @@ Reason: consistency within a screen. A subtle fade on one card and a dramatic sl
 
 ## Forms
 
-### `FormGroup` owns label, hint, error, and required marker
+### Field labels and validation
 
-Every form input sits inside `FormGroup` in composed forms. Label text, hint text, error text, and the required marker come from `FormGroup` props. The input itself stays pure.
+Use `FormField` inside a managed Forge `Form`. It connects the label, description, required marker and validation message to the control. Use `Field` for standalone controls and externally managed form libraries. Keep each label and error in one place. See the [Forms development guide](https://forge.webba-creative.com/docs/forms) for examples and the public API.
 
-Reason: consistent spacing between label and input, consistent error position, consistent required marker. Change it once, every form updates.
+### Use the documented callback for each field
 
-### `onChange` gives the value, not the event
-
-Every Forge input exposes `onChange: (value) => void`. You never receive a synthetic event, you never call `e.target.value`. Boolean inputs (`Checkbox`, `Switch`) receive the boolean directly.
-
-Reason: removes the most common React boilerplate (`e.target.value`) and makes state handlers symmetrical.
+Value fields such as `Input`, `PasswordInput` and `PhoneInput` report their value through `onValueChange`. `Switch` reports a boolean through `onCheckedChange`. These callbacks receive the value directly. Lower-level native controls such as `InputControl` use the browser's change event; read `event.currentTarget.value` there.
 
 ## Performance
 
@@ -515,9 +449,9 @@ Do not wrap `Table` in your own filter bar or pagination. Pass `searchable`, `fi
 
 Reason: parallel implementations drift. Table already handles keyboard navigation, selection state, and a11y. Re-implementing that is how bugs appear.
 
-### Dropdown for forms: use `SelectDropdown`
+### Select for form values
 
-`Dropdown` is a generic trigger-plus-menu. `SelectDropdown` is the form-shaped variant with a label, value, and onChange. Use `SelectDropdown` in forms, `Dropdown` elsewhere.
+Use `Select` for a stored choice such as a form field or filter. Use `DropdownMenu` for commands and links.
 
 ## Accessibility
 
@@ -527,11 +461,11 @@ Forge components ship keyboard support (Escape closes modals, arrows navigate me
 
 ### Every icon-only button has a `tooltip`
 
-`IconButton` accepts a `tooltip` prop that doubles as the aria-label. Always set it. Icon-only buttons without tooltips are invisible to screen readers.
+Use `Button size="icon"` with an accessible name such as `aria-label="Edit document"`. Wrap it in `Tooltip` to explain the action on hover and keyboard focus.
 
-### Modals must have a title or an `ariaLabel`
+### Name every dialog
 
-`Modal` uses `title` or `ariaLabel` as the dialog label. If neither is set, screen readers announce an unlabeled dialog.
+Use `DialogTitle` or an explicit `aria-label` to name a dialog.
 
 ## Building blocks (the "blocks" system)
 
@@ -555,7 +489,6 @@ Block rules:
 
 ## File and commit style
 
-- No "Generated with Claude Code" in commit messages
-- No "Co-Authored-By: Claude" in commit messages
+- Do not add agent attribution or assistant signatures to commit messages
 - Commit messages are lowercase, imperative: `feat: add Tour with useTour hook`
 - `CHANGELOG.md` entries reference user-visible changes, not refactor internals

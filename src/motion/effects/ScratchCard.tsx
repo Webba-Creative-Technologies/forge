@@ -1,16 +1,14 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 
-// ============================================
 // SCRATCH CARD
-// ============================================
 // Canvas overlay that the user can "scratch" (erase) by dragging
 // their pointer to reveal content underneath.
 
 export interface ScratchCardProps {
   /** Content revealed underneath the scratch layer. */
   children: ReactNode
-  /** Color of the scratch overlay. @default '#c0c0c0' */
+  /** Color of the scratch overlay. @default '#d0ccc6' */
   overlayColor?: string
   /** Text shown on the overlay before scratching. */
   overlayText?: string
@@ -42,7 +40,7 @@ export interface ScratchCardProps {
  */
 export function ScratchCard({
   children,
-  overlayColor = '#c0c0c0',
+  overlayColor = '#d0ccc6',
   overlayText,
   brushSize = 24,
   revealThreshold = 60,
@@ -59,10 +57,10 @@ export function ScratchCard({
   const scratchingRef = useRef(false)
   const completedRef = useRef(false)
   const reduced = useReducedMotion()
-  const [revealed, setRevealed] = useState(reduced)
+  const [revealed, setRevealed] = useState(false)
 
   useEffect(() => {
-    if (reduced || revealed) return
+    if (revealed) return
     const canvas = canvasRef.current
     const wrapper = wrapperRef.current
     if (!canvas || !wrapper) return
@@ -75,12 +73,11 @@ export function ScratchCard({
     const h = rect.height
     canvas.width = w * dpr
     canvas.height = h * dpr
-    canvas.style.width = `${w}px`
-    canvas.style.height = `${h}px`
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
-    // Base: warm silver, lighter than concrete
+    // Keep a warm silver fallback for invalid canvas color strings.
     ctx.fillStyle = '#d0ccc6'
+    ctx.fillStyle = overlayColor
     ctx.fillRect(0, 0, w, h)
 
     // Uneven coating: horizontal radial gradients for soft tonal variation
@@ -124,10 +121,20 @@ export function ScratchCard({
       ctx.fillText(overlayText, w / 2, h / 2)
     }
 
-    const scratch = (x: number, y: number) => {
+    const scratch = (event: PointerEvent) => {
+      const bounds = canvas.getBoundingClientRect()
+      if (!bounds.width || !bounds.height) return
+      // Keep the scratched bitmap when CSS resizes the surface and map strokes
+      // back to its original coordinates.
+      const scaleX = w / bounds.width
+      const scaleY = h / bounds.height
       ctx.globalCompositeOperation = 'destination-out'
       ctx.beginPath()
-      ctx.arc(x, y, brushSize, 0, Math.PI * 2)
+      ctx.ellipse(
+        (event.clientX - bounds.left) * scaleX,
+        (event.clientY - bounds.top) * scaleY,
+        brushSize * scaleX, brushSize * scaleY, 0, 0, Math.PI * 2
+      )
       ctx.fill()
       ctx.globalCompositeOperation = 'source-over'
     }
@@ -141,21 +148,14 @@ export function ScratchCard({
       return (transparent / (imageData.data.length / 4)) * 100
     }
 
-    const getPos = (e: PointerEvent) => {
-      const r = canvas.getBoundingClientRect()
-      return { x: e.clientX - r.left, y: e.clientY - r.top }
-    }
-
     const onDown = (e: PointerEvent) => {
       scratchingRef.current = true
-      const { x, y } = getPos(e)
-      scratch(x, y)
+      scratch(e)
     }
 
     const onMove = (e: PointerEvent) => {
       if (!scratchingRef.current) return
-      const { x, y } = getPos(e)
-      scratch(x, y)
+      scratch(e)
       const pct = getPercent()
       onReveal?.(pct)
       if (!completedRef.current && pct >= revealThreshold) {
@@ -172,13 +172,15 @@ export function ScratchCard({
     canvas.addEventListener('pointerdown', onDown)
     canvas.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
 
     return () => {
       canvas.removeEventListener('pointerdown', onDown)
       canvas.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
     }
-  }, [overlayColor, overlayText, brushSize, revealThreshold, onReveal, onComplete, reduced, revealed])
+  }, [overlayColor, overlayText, brushSize, revealThreshold, onReveal, onComplete, revealed])
 
   const wrapperStyle: CSSProperties = {
     position: 'relative',
@@ -199,9 +201,13 @@ export function ScratchCard({
       {!revealed && (
         <canvas
           ref={canvasRef}
+          aria-hidden="true"
           style={{
             position: 'absolute',
             inset: 0,
+            width: '100%',
+            height: '100%',
+            visibility: reduced ? 'hidden' : undefined,
             cursor: 'crosshair',
             touchAction: 'none'
           }}

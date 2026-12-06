@@ -1,28 +1,30 @@
-import { ReactNode, useState } from 'react'
+import { forwardRef, type CSSProperties, type HTMLAttributes, type ImgHTMLAttributes, type ReactNode, useState } from 'react'
 import { Person20Regular } from '@fluentui/react-icons'
 import { STATUS_COLORS, AVATAR_COLORS, Z_INDEX } from '../constants'
-import { useInteractionState } from '../hooks/useInteractionState'
+import { composeInteractionBindings, useInteractionState } from '../hooks/useInteractionState'
 
-// ============================================
 // AVATAR
-// ============================================
-interface AvatarProps {
+export interface AvatarProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onClick'> {
   name?: string
   src?: string
-  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'
+  size?: 'xs' | 'sm' | 'md' | 'default' | 'lg' | 'xl'
   color?: string
   icon?: ReactNode
   status?: 'online' | 'offline' | 'away' | 'busy'
   onClick?: () => void
+  showTooltip?: boolean
 }
 
-const sizeStyles = {
+export const avatarSizes = {
   xs: { width: 24, height: 24, fontSize: '0.625rem', statusSize: 8 },
   sm: { width: 32, height: 32, fontSize: '0.75rem', statusSize: 10 },
   md: { width: 40, height: 40, fontSize: '0.875rem', statusSize: 12 },
   lg: { width: 48, height: 48, fontSize: '1rem', statusSize: 14 },
   xl: { width: 64, height: 64, fontSize: '1.25rem', statusSize: 16 }
 }
+
+const groupDiameters = Object.fromEntries(Object.entries(avatarSizes).map(([size, { width }]) =>
+  [`--forge-avatar-${size}`, width + 'px'])) as CSSProperties
 
 const statusLabels = {
   online: 'Online',
@@ -33,7 +35,7 @@ const statusLabels = {
 
 function getInitials(name: string): string {
   return name
-    .split(' ')
+    .trim().split(/\s+/)
     .map(part => part[0])
     .slice(0, 2)
     .join('')
@@ -48,7 +50,7 @@ function stringToColor(str: string): string {
   return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length]
 }
 
-export function Avatar({
+export const Avatar = forwardRef<HTMLDivElement, AvatarProps>(function Avatar({
   name,
   src,
   size = 'md',
@@ -56,50 +58,64 @@ export function Avatar({
   icon,
   status,
   onClick,
-  showTooltip = true
-}: AvatarProps & { showTooltip?: boolean }) {
-  const { hovered, pressed, bind } = useInteractionState()
-  const { width, height, fontSize, statusSize } = sizeStyles[size]
+  showTooltip = true, children, style, onKeyDown, ...dom
+}, ref) {
+  const { hovered, focused, bind } = useInteractionState()
+  const [failedSrc, setFailedSrc] = useState<string>()
+  const showImage = !!src && src !== failedSrc
+  const { width, height, fontSize, statusSize } = avatarSizes[size === 'default' ? 'md' : size]
   const bgColor = color || (name ? stringToColor(name) : 'var(--bg-tertiary)')
 
   const hasTooltipContent = showTooltip && (name || status)
 
   return (
     <div
+      ref={ref}
+      {...dom}
       onClick={onClick}
-      {...bind}
-      role={onClick ? 'button' : undefined}
-      tabIndex={onClick ? 0 : undefined}
-      aria-label={name ? `${name}${status ? `, ${status}` : ''}` : undefined}
-      onKeyDown={onClick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick() } } : undefined}
+      {...composeInteractionBindings(bind, dom)}
+      data-forge-part="avatar"
+      data-size={size}
+      role={dom.role ?? (onClick ? 'button' : undefined)}
+      tabIndex={dom.tabIndex ?? (onClick ? 0 : undefined)}
+      aria-label={dom['aria-label'] ?? (name ? `${name}${status ? `, ${status}` : ''}` : undefined)}
+      onKeyDown={event => {
+        onKeyDown?.(event)
+        if (!event.defaultPrevented && onClick && (event.key === 'Enter' || event.key === ' ')) {
+          event.preventDefault()
+          onClick()
+        }
+      }}
       style={{
         position: 'relative',
         width,
         height,
         cursor: onClick ? 'pointer' : 'default',
-        flexShrink: 0
+        flexShrink: 0,
+        fontSize,
+        ...style
       }}
     >
       {/* Avatar circle with overflow hidden for image */}
-      <div
+      {children ?? <div
         style={{
           width,
           height,
           borderRadius: 'var(--radius-full)',
-          backgroundColor: src ? 'transparent' : bgColor,
+          backgroundColor: showImage ? 'transparent' : bgColor,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          overflow: 'hidden',
-          transition: 'all 0.15s ease',
-          transform: pressed && onClick ? 'scale(0.95)' : hovered ? 'scale(1.05)' : 'scale(1)',
-          boxShadow: hovered && onClick ? '0 0 0 3px rgba(163, 91, 255, 0.2)' : 'none'
+          overflow: 'hidden'
         }}
       >
-        {src ? (
+        {showImage ? (
           <img
+            key={src}
             src={src}
             alt={name || 'Avatar'}
+            onLoad={() => setFailedSrc(undefined)}
+            onError={() => setFailedSrc(src)}
             style={{
               width: '100%',
               height: '100%',
@@ -120,14 +136,14 @@ export function Avatar({
         ) : (
           <Person20Regular style={{ color: 'var(--text-muted)', fontSize }} />
         )}
-      </div>
+      </div>}
 
       {/* Status indicator - outside overflow hidden */}
       {status && (
         <div style={{
           position: 'absolute',
           bottom: -1,
-          right: -1,
+          insetInlineEnd: -1,
           width: statusSize,
           height: statusSize,
           borderRadius: 'var(--radius-full)',
@@ -138,16 +154,17 @@ export function Avatar({
       )}
 
       {/* Tooltip on hover */}
-      {hovered && hasTooltipContent && (
-        <div
+      {(hovered || focused) && hasTooltipContent && (
+        <div role="tooltip"
           style={{
             position: 'absolute',
             bottom: '100%',
-            left: '50%',
+            left: 'var(--avatar-tooltip-left, 50%)',
+            right: 'var(--avatar-tooltip-right, auto)',
             marginBottom: 8,
             zIndex: Z_INDEX.dropdown,
             pointerEvents: 'none',
-            transform: 'translateX(-50%)'
+            transform: 'translateX(var(--avatar-tooltip-shift, -50%))'
           }}
         >
           <div
@@ -158,15 +175,16 @@ export function Avatar({
               boxShadow: 'var(--shadow-popover)',
               padding: '0.5rem 0.75rem',
               whiteSpace: 'nowrap',
-              animation: 'fadeIn 0.15s ease-out'
+              animation: 'var(--forge-motion-animation, fadeIn 0.15s ease-out)'
             }}
           >
             {/* Arrow */}
             <div style={{
               position: 'absolute',
               bottom: -6,
-              left: '50%',
-              transform: 'translateX(-50%)',
+              left: 'var(--avatar-tooltip-arrow-left, 50%)',
+              right: 'var(--avatar-tooltip-arrow-right, auto)',
+              transform: 'translateX(var(--avatar-tooltip-arrow-shift, -50%))',
               width: 0,
               height: 0,
               borderLeft: '6px solid transparent',
@@ -210,11 +228,32 @@ export function Avatar({
       )}
     </div>
   )
-}
+})
 
-// ============================================
+export const AvatarImage = forwardRef<HTMLImageElement, ImgHTMLAttributes<HTMLImageElement>>(function AvatarImage(
+  { onLoad, onError, src, srcSet, ...props }, ref
+) {
+  const [loaded, setLoaded] = useState<string>()
+  const source = JSON.stringify([src, srcSet])
+  return <img {...props} key={source} ref={ref} src={src} srcSet={srcSet} data-forge-part="avatar-image"
+    hidden={!src && !srcSet || loaded !== source}
+    onLoad={event => { setLoaded(source); onLoad?.(event) }}
+    onError={event => { setLoaded(undefined); onError?.(event) }} />
+})
+
+export const AvatarFallback = forwardRef<HTMLSpanElement, HTMLAttributes<HTMLSpanElement>>(function AvatarFallback(props, ref) {
+  return <span {...props} ref={ref} data-forge-part="avatar-fallback" />
+})
+
+export const AvatarBadge = forwardRef<HTMLSpanElement, HTMLAttributes<HTMLSpanElement>>(function AvatarBadge(props, ref) {
+  return <span {...props} ref={ref} data-forge-part="avatar-badge" />
+})
+
+export const AvatarGroupCount = forwardRef<HTMLSpanElement, HTMLAttributes<HTMLSpanElement>>(function AvatarGroupCount(props, ref) {
+  return <span {...props} ref={ref} data-forge-part="avatar-group-count" />
+})
+
 // AVATAR STACK
-// ============================================
 interface AvatarStackProps {
   users: Array<{ name?: string; src?: string; status?: 'online' | 'offline' | 'away' | 'busy' }>
   max?: number
@@ -229,14 +268,16 @@ export function AvatarStack({
   onClick
 }: AvatarStackProps) {
   const [showTooltip, setShowTooltip] = useState(false)
-  const visibleUsers = users.slice(0, max)
-  const hiddenUsers = users.slice(max)
-  const remaining = users.length - max
-  const { width, height } = sizeStyles[size]
+  const limit = Math.max(0, Math.trunc(max))
+  const visibleUsers = users.slice(0, limit)
+  const hiddenUsers = users.slice(limit)
+  const remaining = hiddenUsers.length
+  const { width, height } = avatarSizes[size]
   const overlap = width * 0.3
 
   return (
     <div
+      data-forge-part="avatar-stack"
       onClick={onClick}
       style={{
         display: 'flex',
@@ -249,9 +290,9 @@ export function AvatarStack({
         <div
           key={idx}
           style={{
-            marginLeft: idx === 0 ? 0 : -overlap,
-            zIndex: visibleUsers.length - idx,
-            border: '2px solid var(--bg-primary)',
+            marginInlineStart: idx === 0 ? 0 : -overlap,
+            position: 'relative',
+            boxShadow: '0 0 0 2px var(--bg-primary)',
             borderRadius: 'var(--radius-full)'
           }}
         >
@@ -265,25 +306,24 @@ export function AvatarStack({
       ))}
       {remaining > 0 && (
         <div
-          style={{ position: 'relative' }}
+          data-forge-part="avatar-stack-count"
+          style={{ position: 'relative', marginInlineStart: visibleUsers.length ? -overlap : 0 }}
           onMouseEnter={() => setShowTooltip(true)}
           onMouseLeave={() => setShowTooltip(false)}
         >
           <div
             style={{
-              marginLeft: -overlap,
               width,
               height,
               borderRadius: 'var(--radius-full)',
               backgroundColor: 'var(--bg-tertiary)',
-              border: '2px solid var(--bg-primary)',
+              boxShadow: '0 0 0 2px var(--bg-primary)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              fontSize: sizeStyles[size].fontSize,
+              fontSize: avatarSizes[size].fontSize,
               fontWeight: 600,
               color: 'var(--text-secondary)',
-              zIndex: 0,
               cursor: 'pointer',
               transition: 'all 0.15s ease'
             }}
@@ -312,7 +352,7 @@ export function AvatarStack({
                   boxShadow: 'var(--shadow-popover)',
                   padding: '0.5rem',
                   minWidth: 160,
-                  animation: 'fadeIn 0.15s ease-out'
+                  animation: 'var(--forge-motion-animation, fadeIn 0.15s ease-out)'
                 }}
               >
                 {/* Arrow */}
@@ -359,31 +399,28 @@ export function AvatarStack({
   )
 }
 
-// ============================================
 // AVATAR GROUP (with label)
-// ============================================
-interface AvatarGroupProps {
-  users: Array<{ name?: string; src?: string }>
+export interface AvatarGroupProps extends HTMLAttributes<HTMLDivElement> {
+  users?: Array<{ name?: string; src?: string }>
   label?: string
   max?: number
 }
 
-export function AvatarGroup({ users, label, max = 3 }: AvatarGroupProps) {
+export const AvatarGroup = forwardRef<HTMLDivElement, AvatarGroupProps>(function AvatarGroup({ users, label, max = 3, children, style, ...props }, ref) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-      <AvatarStack users={users} max={max} size="xs" />
+    <div role="group" aria-label={label} {...props} ref={ref} data-forge-part="avatar-group"
+      style={{ ...groupDiameters, display: 'flex', alignItems: 'center', ...style }}>
+      {children ?? (users && <AvatarStack users={users} max={max} size="xs" />)}
       {label && (
-        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+        <span data-forge-part="avatar-group-label" style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
           {label}
         </span>
       )}
     </div>
   )
-}
+})
 
-// ============================================
 // AVATAR CARD (Full avatar with name and details)
-// ============================================
 interface AvatarCardProps {
   name: string
   src?: string
@@ -503,9 +540,7 @@ export function AvatarCard({
   )
 }
 
-// ============================================
 // AVATAR LIST (List of avatar cards)
-// ============================================
 interface AvatarListProps {
   users: Array<{
     name: string

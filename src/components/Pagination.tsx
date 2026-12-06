@@ -1,10 +1,10 @@
-import { useState } from 'react'
-import { ChevronLeft20Regular, ChevronRight20Regular, MoreHorizontal20Regular } from '@fluentui/react-icons'
-import { useInteractionState } from '../hooks/useInteractionState'
+import { PaginationContent, PaginationEllipsis, PaginationItem, PaginationRoot } from './PaginationParts'
+import { forwardRef, useId, type ComponentPropsWithoutRef } from 'react'
+import { ChevronLeft20Regular, ChevronRight20Regular } from '@fluentui/react-icons'
+import { Button, type ButtonSize } from './Button'
+import { Select } from './Input'
 
-// ============================================
 // PAGINATION
-// ============================================
 interface PaginationProps {
   currentPage: number
   totalPages: number
@@ -14,245 +14,74 @@ interface PaginationProps {
   size?: 'sm' | 'md' | 'lg'
 }
 
-export function Pagination({
+function PageButton({ page, isActive, size, onClick }: {
+  page: number
+  isActive: boolean
+  size: ButtonSize
+  onClick: () => void
+}) {
+  return <Button type="button" variant={isActive ? 'secondary' : 'ghost'} size={size}
+    aria-label={`Page ${page}`} aria-current={isActive ? 'page' : undefined} onClick={onClick}>{page}</Button>
+}
+
+function NavButton({ direction, disabled, size, onClick }: {
+  direction: 'prev' | 'next'
+  disabled: boolean
+  size: ButtonSize
+  onClick: () => void
+}) {
+  return <Button type="button" variant="ghost" size={size}
+    aria-label={direction === 'prev' ? 'Previous page' : 'Next page'}
+    onClick={onClick} disabled={disabled}>
+    {direction === 'prev' ? <ChevronLeft20Regular aria-hidden="true" /> : <ChevronRight20Regular aria-hidden="true" />}
+  </Button>
+}
+
+export const Pagination = forwardRef<HTMLElement, PaginationProps | ComponentPropsWithoutRef<'nav'>>(function Pagination(props, ref) {
+  if ('currentPage' in props) return <NumberedPagination {...props} navRef={ref} />
+  return <PaginationRoot {...props} ref={ref} />
+})
+
+function NumberedPagination({
+  navRef,
   currentPage,
   totalPages,
   onPageChange,
   siblingCount = 1,
   showFirstLast = true,
   size = 'md'
-}: PaginationProps) {
-  const buttonSize = size === 'sm' ? 32 : size === 'lg' ? 44 : 36
-  const fontSize = size === 'sm' ? '0.75rem' : size === 'lg' ? '0.9375rem' : '0.8125rem'
+}: PaginationProps & { navRef: React.Ref<HTMLElement> }) {
+  const buttonSize: ButtonSize = size === 'sm' ? 'icon-sm' : size === 'lg' ? 'icon-lg' : 'icon'
 
-  // Generate page numbers to display
-  const getPageNumbers = (): (number | 'ellipsis')[] => {
-    const pages: (number | 'ellipsis')[] = []
-
-    // Always show first page
-    if (showFirstLast) pages.push(1)
-
-    // Calculate range around current page
-    const leftSibling = Math.max(2, currentPage - siblingCount)
-    const rightSibling = Math.min(totalPages - 1, currentPage + siblingCount)
-
-    // Add ellipsis after first page if needed
-    if (leftSibling > 2) {
-      pages.push('ellipsis')
-    } else if (!showFirstLast) {
-      pages.push(1)
-    }
-
-    // Add pages around current
-    for (let i = leftSibling; i <= rightSibling; i++) {
-      if (i !== 1 && i !== totalPages) {
-        pages.push(i)
-      }
-    }
-
-    // Add ellipsis before last page if needed
-    if (rightSibling < totalPages - 1) {
-      pages.push('ellipsis')
-    }
-
-    // Always show last page
-    if (showFirstLast && totalPages > 1) {
-      pages.push(totalPages)
-    } else if (!showFirstLast && totalPages > 1 && rightSibling < totalPages) {
-      pages.push(totalPages)
-    }
-
-    return pages
-  }
-
-  const pageNumbers = getPageNumbers()
-
-  const PageButton = ({ page, isActive }: { page: number; isActive: boolean }) => {
-    const { hovered, pressed, bind } = useInteractionState()
-
-    return (
-      <button
-        onClick={() => onPageChange(page)}
-        {...bind}
-        style={{
-          width: buttonSize,
-          height: buttonSize,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: isActive ? 'var(--brand-primary)' : (hovered ? 'var(--bg-tertiary)' : 'transparent'),
-          color: isActive ? 'white' : 'var(--text-secondary)',
-          border: 'none',
-          borderRadius: 'var(--radius-sm)',
-          fontSize,
-          fontWeight: isActive ? 600 : 400,
-          cursor: 'pointer',
-          transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
-          transform: pressed ? 'scale(0.97)' : 'scale(1)'
-        }}
-      >
-        {page}
-      </button>
-    )
-  }
-
-  const NavButton = ({ direction, disabled }: { direction: 'prev' | 'next'; disabled: boolean }) => {
-    const { hovered, pressed, bind } = useInteractionState({ enabled: !disabled })
-
-    return (
-      <button
-        onClick={() => onPageChange(direction === 'prev' ? currentPage - 1 : currentPage + 1)}
-        disabled={disabled}
-        {...bind}
-        style={{
-          width: buttonSize,
-          height: buttonSize,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: hovered && !disabled ? 'var(--bg-tertiary)' : 'transparent',
-          color: disabled ? 'var(--text-muted)' : 'var(--text-secondary)',
-          border: 'none',
-          borderRadius: 'var(--radius-sm)',
-          cursor: disabled ? 'not-allowed' : 'pointer',
-          opacity: disabled ? 0.5 : 1,
-          transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
-          transform: pressed && !disabled ? 'scale(0.97)' : 'scale(1)'
-        }}
-      >
-        {direction === 'prev' ? <ChevronLeft20Regular /> : <ChevronRight20Regular />}
-      </button>
-    )
-  }
+  const left = Math.max(1, currentPage - siblingCount)
+  const right = Math.min(totalPages, currentPage + siblingCount)
+  const pageNumbers: (number | 'ellipsis')[] = []
+  if (showFirstLast && left > 1) pageNumbers.push(1)
+  if (left > (showFirstLast ? 2 : 1)) pageNumbers.push('ellipsis')
+  for (let page = left; page <= right; page++) pageNumbers.push(page)
+  if (right < totalPages - (showFirstLast ? 1 : 0)) pageNumbers.push('ellipsis')
+  if (showFirstLast && right < totalPages) pageNumbers.push(totalPages)
 
   if (totalPages <= 1) return null
 
   return (
-    <nav
-      aria-label="Pagination"
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: '0.25rem'
-      }}
-    >
-      <NavButton direction="prev" disabled={currentPage === 1} />
+    <PaginationRoot ref={navRef} aria-label="Pagination"><PaginationContent>
+      <PaginationItem><NavButton direction="prev" disabled={currentPage <= 1} size={buttonSize} onClick={() => onPageChange(currentPage - 1)} /></PaginationItem>
 
       {pageNumbers.map((page, index) =>
         page === 'ellipsis' ? (
-          <span
-            key={`ellipsis-${index}`}
-            style={{
-              width: buttonSize,
-              height: buttonSize,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--text-muted)'
-            }}
-          >
-            <MoreHorizontal20Regular />
-          </span>
+          <PaginationItem key={`ellipsis-${index}`}><PaginationEllipsis /></PaginationItem>
         ) : (
-          <PageButton key={page} page={page} isActive={page === currentPage} />
+          <PaginationItem key={page}><PageButton page={page} isActive={page === currentPage} size={buttonSize} onClick={() => onPageChange(page)} /></PaginationItem>
         )
       )}
 
-      <NavButton direction="next" disabled={currentPage === totalPages} />
-    </nav>
+      <PaginationItem><NavButton direction="next" disabled={currentPage >= totalPages} size={buttonSize} onClick={() => onPageChange(currentPage + 1)} /></PaginationItem>
+    </PaginationContent></PaginationRoot>
   )
 }
 
-// ============================================
-// SIMPLE PAGINATION
-// ============================================
-interface SimplePaginationProps {
-  currentPage: number
-  totalPages: number
-  onPageChange: (page: number) => void
-  showPageInfo?: boolean
-}
-
-export function SimplePagination({
-  currentPage,
-  totalPages,
-  onPageChange,
-  showPageInfo = true
-}: SimplePaginationProps) {
-  const [hoveredPrev, setHoveredPrev] = useState(false)
-  const [pressedPrev, setPressedPrev] = useState(false)
-  const [hoveredNext, setHoveredNext] = useState(false)
-  const [pressedNext, setPressedNext] = useState(false)
-
-  if (totalPages <= 1) return null
-
-  return (
-    <div style={{
-      display: 'flex',
-      alignItems: 'center',
-      gap: '1rem'
-    }}>
-      <button
-        onClick={() => onPageChange(currentPage - 1)}
-        disabled={currentPage === 1}
-        onMouseEnter={() => setHoveredPrev(true)}
-        onMouseLeave={() => { setHoveredPrev(false); setPressedPrev(false) }}
-        onMouseDown={() => setPressedPrev(true)}
-        onMouseUp={() => setPressedPrev(false)}
-        style={{
-          padding: '0.5rem 1rem',
-          backgroundColor: hoveredPrev && currentPage !== 1 ? 'var(--bg-tertiary)' : 'transparent',
-          color: currentPage === 1 ? 'var(--text-muted)' : 'var(--text-secondary)',
-          border: '1px solid var(--border-color)',
-          borderRadius: 'var(--radius-sm)',
-          fontSize: '0.8125rem',
-          cursor: currentPage === 1 ? 'not-allowed' : 'pointer',
-          opacity: currentPage === 1 ? 0.5 : 1,
-          transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
-          transform: pressedPrev && currentPage !== 1 ? 'scale(0.97)' : 'scale(1)'
-        }}
-      >
-        Previous
-      </button>
-
-      {showPageInfo && (
-        <span style={{
-          fontSize: '0.8125rem',
-          color: 'var(--text-muted)'
-        }}>
-          Page {currentPage} of {totalPages}
-        </span>
-      )}
-
-      <button
-        onClick={() => onPageChange(currentPage + 1)}
-        disabled={currentPage === totalPages}
-        onMouseEnter={() => setHoveredNext(true)}
-        onMouseLeave={() => { setHoveredNext(false); setPressedNext(false) }}
-        onMouseDown={() => setPressedNext(true)}
-        onMouseUp={() => setPressedNext(false)}
-        style={{
-          padding: '0.5rem 1rem',
-          backgroundColor: hoveredNext && currentPage !== totalPages ? 'var(--bg-tertiary)' : 'transparent',
-          color: currentPage === totalPages ? 'var(--text-muted)' : 'var(--text-secondary)',
-          border: '1px solid var(--border-color)',
-          borderRadius: 'var(--radius-sm)',
-          fontSize: '0.8125rem',
-          cursor: currentPage === totalPages ? 'not-allowed' : 'pointer',
-          opacity: currentPage === totalPages ? 0.5 : 1,
-          transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
-          transform: pressedNext && currentPage !== totalPages ? 'scale(0.97)' : 'scale(1)'
-        }}
-      >
-        Next
-      </button>
-    </div>
-  )
-}
-
-// ============================================
 // TABLE PAGINATION
-// ============================================
 interface TablePaginationProps {
   currentPage: number
   totalPages: number
@@ -272,7 +101,8 @@ export function TablePagination({
   onItemsPerPageChange,
   itemsPerPageOptions = [10, 25, 50, 100]
 }: TablePaginationProps) {
-  const startItem = (currentPage - 1) * itemsPerPage + 1
+  const pageSizeId = useId()
+  const startItem = totalItems > 0 ? Math.min((currentPage - 1) * itemsPerPage + 1, totalItems) : 0
   const endItem = Math.min(currentPage * itemsPerPage, totalItems)
 
   return (
@@ -287,34 +117,20 @@ export function TablePagination({
       <div style={{
         display: 'flex',
         alignItems: 'center',
+        flexWrap: 'wrap',
         gap: '0.75rem'
       }}>
         {onItemsPerPageChange && (
           <>
-            <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-              Afficher
-            </span>
-            <select
-              value={itemsPerPage}
-              onChange={e => onItemsPerPageChange(Number(e.target.value))}
-              style={{
-                padding: '0.375rem 0.75rem',
-                backgroundColor: 'var(--bg-secondary)',
-                border: '1px solid var(--border-color)',
-                borderRadius: 'var(--radius-sm)',
-                color: 'var(--text-primary)',
-                fontSize: '0.8125rem',
-                cursor: 'pointer'
-              }}
-            >
-              {itemsPerPageOptions.map(opt => (
-                <option key={opt} value={opt}>{opt}</option>
-              ))}
-            </select>
+            <label htmlFor={pageSizeId} style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
+              Items per page
+            </label>
+            <Select id={pageSizeId} size="xs" value={String(itemsPerPage)} style={{ width: 'auto', minWidth: '3.5rem' }}
+              options={itemsPerPageOptions.map(String)} onValueChange={value => onItemsPerPageChange(Number(value))} />
           </>
         )}
-        <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-          {startItem}-{endItem} sur {totalItems}
+        <span role="status" style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
+          {startItem}-{endItem} of {totalItems}
         </span>
       </div>
 

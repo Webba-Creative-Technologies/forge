@@ -1,0 +1,1 @@
+{"calendar-locales":{"Match":{"declaration":"export interface Match {\n    ordinalNumber: MatchFn<number, {\n        unit: LocaleUnit;\n    }>;\n    era: MatchFn<Era>;\n    quarter: MatchFn<Quarter>;\n    month: MatchFn<Month>;\n    day: MatchFn<Day>;\n    dayPeriod: MatchFn<LocaleDayPeriod>;\n}","variants":[],"signatures":[]}}}

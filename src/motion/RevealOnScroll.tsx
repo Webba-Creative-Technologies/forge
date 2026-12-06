@@ -5,9 +5,7 @@ import { DURATIONS, EASINGS, MOTION_SCALES } from './tokens'
 import type { DurationKey, EasingKey } from './tokens'
 import { useForge } from '../components/ForgeProvider'
 
-// ============================================
 // REVEAL ON SCROLL
-// ============================================
 // Reveals children with a fade + translate when they enter the viewport.
 // Uses IntersectionObserver via useScrollReveal. Respects useReducedMotion
 // (instant reveal) and ForgeProvider's motionScale.

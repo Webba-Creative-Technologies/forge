@@ -1,0 +1,1079 @@
+{
+  "schemaVersion": 1,
+  "items": [
+    {
+      "name": "account-menu",
+      "title": "Account menu",
+      "description": "Show account details, switch to preferences, or sign out from a compact profile menu.",
+      "categories": [
+        "navigation"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "account-menu.tsx",
+          "target": "components/forge/account-menu.tsx"
+        }
+      ]
+    },
+    {
+      "name": "activity-row",
+      "title": "Activity row",
+      "description": "Display an event with its timestamp and an optional action.",
+      "categories": [
+        "files"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "activity-row.tsx",
+          "target": "components/forge/activity-row.tsx"
+        }
+      ]
+    },
+    {
+      "name": "attachment-composer",
+      "title": "Attachment composer",
+      "description": "Draft a message, choose attachments and submit them through a callback.",
+      "categories": [
+        "messaging"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "attachment-composer.tsx",
+          "target": "components/forge/attachment-composer.tsx"
+        }
+      ]
+    },
+    {
+      "name": "attachment-preview",
+      "title": "Attachment preview",
+      "description": "Show attachment content and download the source file.",
+      "categories": [
+        "files"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "attachment-preview.tsx",
+          "target": "components/forge/attachment-preview.tsx"
+        }
+      ]
+    },
+    {
+      "name": "bulk-actions",
+      "title": "Bulk actions",
+      "description": "Apply one operation to a selected set, with a count and a clear-selection action.",
+      "categories": [
+        "actions"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "bulk-actions.tsx",
+          "target": "components/forge/bulk-actions.tsx"
+        }
+      ]
+    },
+    {
+      "name": "calendar-filters",
+      "title": "Calendar filters",
+      "description": "Show or hide named calendars using a labelled selection group.",
+      "categories": [
+        "data"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "calendar-filters.tsx",
+          "target": "components/forge/calendar-filters.tsx"
+        }
+      ]
+    },
+    {
+      "name": "clickable-suggestions",
+      "title": "Clickable suggestions",
+      "description": "Choose a prompt suggestion to fill an editable draft.",
+      "categories": [
+        "messaging"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "clickable-suggestions.tsx",
+          "target": "components/forge/clickable-suggestions.tsx"
+        }
+      ]
+    },
+    {
+      "name": "collapsible-navigation",
+      "title": "Collapsible navigation",
+      "description": "Group navigation links in independent sections and mark the current destination.",
+      "categories": [
+        "navigation"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "collapsible-navigation.tsx",
+          "target": "components/forge/collapsible-navigation.tsx"
+        }
+      ]
+    },
+    {
+      "name": "column-visibility",
+      "title": "Column visibility",
+      "description": "Choose visible table columns from a compact popover.",
+      "categories": [
+        "data"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "column-visibility.tsx",
+          "target": "components/forge/column-visibility.tsx"
+        }
+      ]
+    },
+    {
+      "name": "context-header",
+      "title": "Context header",
+      "description": "Place breadcrumbs, a contextual title, and an optional action above an existing view.",
+      "categories": [
+        "navigation"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "context-header.tsx",
+          "target": "components/forge/context-header.tsx"
+        }
+      ]
+    },
+    {
+      "name": "copy-link-field",
+      "title": "Copy link field",
+      "description": "Display a selectable link with a clipboard action.",
+      "categories": [
+        "collaboration"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "copy-link-field.tsx",
+          "target": "components/forge/copy-link-field.tsx"
+        }
+      ]
+    },
+    {
+      "name": "currency-amount",
+      "title": "Amount with currency",
+      "description": "Edit an amount alongside a selectable currency.",
+      "categories": [
+        "forms"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "currency-amount.tsx",
+          "target": "components/forge/currency-amount.tsx"
+        }
+      ]
+    },
+    {
+      "name": "date-range-presets",
+      "title": "Date range with shortcuts",
+      "description": "Choose a custom date range or apply a named reporting period.",
+      "categories": [
+        "data"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "date-range-presets.tsx",
+          "target": "components/forge/date-range-presets.tsx"
+        }
+      ]
+    },
+    {
+      "name": "delete-confirmation",
+      "title": "Delete confirmation",
+      "description": "Ask before removing an item and keep failed operations recoverable.",
+      "categories": [
+        "actions"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "delete-confirmation.tsx",
+          "target": "components/forge/delete-confirmation.tsx"
+        }
+      ]
+    },
+    {
+      "name": "document-menu-row",
+      "title": "Document menu row",
+      "description": "Display document metadata beside a menu of contextual actions.",
+      "categories": [
+        "files"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "document-menu-row.tsx",
+          "target": "components/forge/document-menu-row.tsx"
+        }
+      ]
+    },
+    {
+      "name": "email-opt-in",
+      "title": "Email subscription",
+      "description": "Subscribe to updates with a validated email and confirmation.",
+      "categories": [
+        "forms"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "email-opt-in.tsx",
+          "target": "components/forge/email-opt-in.tsx"
+        }
+      ]
+    },
+    {
+      "name": "empty-state-create",
+      "title": "Empty state with create",
+      "description": "Explain an empty collection and offer a create action.",
+      "categories": [
+        "feedback"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "empty-state-create.tsx",
+          "target": "components/forge/empty-state-create.tsx"
+        }
+      ]
+    },
+    {
+      "name": "favorites-list",
+      "title": "Favorites list",
+      "description": "Open or remove favorite destinations from a short navigation list.",
+      "categories": [
+        "navigation"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "favorites-list.tsx",
+          "target": "components/forge/favorites-list.tsx"
+        }
+      ]
+    },
+    {
+      "name": "file-dropzone",
+      "title": "File dropzone",
+      "description": "Choose or drop attachments with type, size and quantity limits.",
+      "categories": [
+        "files"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "file-dropzone.tsx",
+          "target": "components/forge/file-dropzone.tsx"
+        }
+      ]
+    },
+    {
+      "name": "file-list-delete",
+      "title": "File list with deletion",
+      "description": "List files and confirm removal before sending a delete request.",
+      "categories": [
+        "files"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "file-list-delete.tsx",
+          "target": "components/forge/file-list-delete.tsx"
+        }
+      ]
+    },
+    {
+      "name": "file-tree-actions",
+      "title": "File tree actions",
+      "description": "Browse a project tree and open the selected file.",
+      "categories": [
+        "files"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "file-tree-actions.tsx",
+          "target": "components/forge/file-tree-actions.tsx"
+        }
+      ]
+    },
+    {
+      "name": "global-search",
+      "title": "Global search",
+      "description": "Search workspace destinations from a command palette with a keyboard shortcut.",
+      "categories": [
+        "navigation"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "global-search.tsx",
+          "target": "components/forge/global-search.tsx"
+        }
+      ]
+    },
+    {
+      "name": "inline-edit",
+      "title": "Inline edit",
+      "description": "Edit one value in place with save, cancel, and recoverable validation.",
+      "categories": [
+        "actions"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "inline-edit.tsx",
+          "target": "components/forge/inline-edit.tsx"
+        }
+      ]
+    },
+    {
+      "name": "invite-by-email",
+      "title": "Invite by email",
+      "description": "Collect an email and permission level for an invitation service.",
+      "categories": [
+        "collaboration"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "invite-by-email.tsx",
+          "target": "components/forge/invite-by-email.tsx"
+        }
+      ]
+    },
+    {
+      "name": "kpi-trend",
+      "title": "KPI trend",
+      "description": "Compare a metric against its previous value with an optional sparkline.",
+      "categories": [
+        "data"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "kpi-trend.tsx",
+          "target": "components/forge/kpi-trend.tsx"
+        }
+      ]
+    },
+    {
+      "name": "login-form",
+      "title": "Login form",
+      "description": "Sign in by password or email with validation and submission feedback.",
+      "categories": [
+        "forms"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "login-form.tsx",
+          "target": "components/forge/login-form.tsx"
+        }
+      ]
+    },
+    {
+      "name": "manage-permissions",
+      "title": "Manage permissions",
+      "description": "Change workspace access for members and show the result of each request.",
+      "categories": [
+        "collaboration"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "manage-permissions.tsx",
+          "target": "components/forge/manage-permissions.tsx"
+        }
+      ]
+    },
+    {
+      "name": "member-role-list",
+      "title": "Member role list",
+      "description": "Display people with workspace roles and a profile action.",
+      "categories": [
+        "files"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "member-role-list.tsx",
+          "target": "components/forge/member-role-list.tsx"
+        }
+      ]
+    },
+    {
+      "name": "message-actions",
+      "title": "Message actions",
+      "description": "Copy a message, retry its request or record feedback.",
+      "categories": [
+        "messaging"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "message-actions.tsx",
+          "target": "components/forge/message-actions.tsx"
+        }
+      ]
+    },
+    {
+      "name": "model-selector",
+      "title": "Model selector",
+      "description": "Choose an available model and read the active model description.",
+      "categories": [
+        "messaging"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "model-selector.tsx",
+          "target": "components/forge/model-selector.tsx"
+        }
+      ]
+    },
+    {
+      "name": "no-search-results",
+      "title": "No search results",
+      "description": "Explain which search returned no matches and reset its filters.",
+      "categories": [
+        "feedback"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "no-search-results.tsx",
+          "target": "components/forge/no-search-results.tsx"
+        }
+      ]
+    },
+    {
+      "name": "notification-preferences",
+      "title": "Notification preferences",
+      "description": "Edit notification channels with labelled switches and explicit save feedback.",
+      "categories": [
+        "forms"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "notification-preferences.tsx",
+          "target": "components/forge/notification-preferences.tsx"
+        }
+      ]
+    },
+    {
+      "name": "otp-resend",
+      "title": "Code verification",
+      "description": "Verify a one-time code and resend it after a configurable cooldown.",
+      "categories": [
+        "forms"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "otp-resend.tsx",
+          "target": "components/forge/otp-resend.tsx"
+        }
+      ]
+    },
+    {
+      "name": "password-requirements",
+      "title": "Password requirements",
+      "description": "Show and validate password rules as the user types.",
+      "categories": [
+        "forms"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "password-requirements.tsx",
+          "target": "components/forge/password-requirements.tsx"
+        }
+      ]
+    },
+    {
+      "name": "pending-submit",
+      "title": "Pending submit",
+      "description": "Prevent duplicate submissions and show feedback after completion.",
+      "categories": [
+        "feedback"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "pending-submit.tsx",
+          "target": "components/forge/pending-submit.tsx"
+        }
+      ]
+    },
+    {
+      "name": "period-chart",
+      "title": "Chart by period",
+      "description": "Compare reporting periods in an accessible chart with a source data table.",
+      "categories": [
+        "data"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "period-chart.tsx",
+          "target": "components/forge/period-chart.tsx"
+        }
+      ]
+    },
+    {
+      "name": "project-actions",
+      "title": "Project actions",
+      "description": "Open, rename, archive, and restore projects from a contextual list.",
+      "categories": [
+        "navigation"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "project-actions.tsx",
+          "target": "components/forge/project-actions.tsx"
+        }
+      ]
+    },
+    {
+      "name": "provider-sign-in",
+      "title": "Provider sign-in",
+      "description": "Launch sign-in with a configured provider and report the outcome.",
+      "categories": [
+        "forms"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "provider-sign-in.tsx",
+          "target": "components/forge/provider-sign-in.tsx"
+        }
+      ]
+    },
+    {
+      "name": "qr-code",
+      "title": "QR code",
+      "description": "Encode a URL as a scannable image with download and copy actions.",
+      "categories": [
+        "collaboration"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270",
+        "qrcode-generator": "^2.0.4"
+      },
+      "files": [
+        {
+          "path": "qr-code.tsx",
+          "target": "components/forge/qr-code.tsx"
+        }
+      ]
+    },
+    {
+      "name": "rename-dialog",
+      "title": "Rename dialog",
+      "description": "Open a focused rename form with validation, cancel, and retry.",
+      "categories": [
+        "actions"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "rename-dialog.tsx",
+          "target": "components/forge/rename-dialog.tsx"
+        }
+      ]
+    },
+    {
+      "name": "retry-error",
+      "title": "Error with retry",
+      "description": "Display a request error and retry it with pending feedback.",
+      "categories": [
+        "feedback"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "retry-error.tsx",
+          "target": "components/forge/retry-error.tsx"
+        }
+      ]
+    },
+    {
+      "name": "row-actions",
+      "title": "Row actions",
+      "description": "Bind menu actions to a specific record without embedding table markup.",
+      "categories": [
+        "actions"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "row-actions.tsx",
+          "target": "components/forge/row-actions.tsx"
+        }
+      ]
+    },
+    {
+      "name": "run-trace",
+      "title": "Run trace",
+      "description": "Show recorded workflow events with their status and details.",
+      "categories": [
+        "messaging"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "run-trace.tsx",
+          "target": "components/forge/run-trace.tsx"
+        }
+      ]
+    },
+    {
+      "name": "save-favorite",
+      "title": "Save to favorites",
+      "description": "Save or remove a favorite through a controlled action.",
+      "categories": [
+        "collaboration"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "save-favorite.tsx",
+          "target": "components/forge/save-favorite.tsx"
+        }
+      ]
+    },
+    {
+      "name": "search-filter-bar",
+      "title": "Search and filters",
+      "description": "Search records and change a filter with a single reset action.",
+      "categories": [
+        "data"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "search-filter-bar.tsx",
+          "target": "components/forge/search-filter-bar.tsx"
+        }
+      ]
+    },
+    {
+      "name": "selection-counter",
+      "title": "Selected rows",
+      "description": "Announce how many rows are selected and offer selection actions.",
+      "categories": [
+        "data"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "selection-counter.tsx",
+          "target": "components/forge/selection-counter.tsx"
+        }
+      ]
+    },
+    {
+      "name": "settings-navigation",
+      "title": "Settings navigation",
+      "description": "Switch content between settings sections and mark the active destination.",
+      "categories": [
+        "navigation"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "settings-navigation.tsx",
+          "target": "components/forge/settings-navigation.tsx"
+        }
+      ]
+    },
+    {
+      "name": "share-link",
+      "title": "Share link",
+      "description": "Use the device share sheet or copy a link with a manual fallback.",
+      "categories": [
+        "collaboration"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "share-link.tsx",
+          "target": "components/forge/share-link.tsx"
+        }
+      ]
+    },
+    {
+      "name": "signup-form",
+      "title": "Signup form",
+      "description": "Create an account with native validation and optional sign-in navigation.",
+      "categories": [
+        "forms"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "signup-form.tsx",
+          "target": "components/forge/signup-form.tsx"
+        }
+      ]
+    },
+    {
+      "name": "skeleton-list",
+      "title": "Skeleton list",
+      "description": "Reserve list space during loading and announce progress to assistive technology.",
+      "categories": [
+        "feedback"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "skeleton-list.tsx",
+          "target": "components/forge/skeleton-list.tsx"
+        }
+      ]
+    },
+    {
+      "name": "sortable-column",
+      "title": "Sortable column header",
+      "description": "Offer sort directions and a reset from a table header menu.",
+      "categories": [
+        "data"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "sortable-column.tsx",
+          "target": "components/forge/sortable-column.tsx"
+        }
+      ]
+    },
+    {
+      "name": "source-panel",
+      "title": "Source panel",
+      "description": "Review source excerpts and open their references.",
+      "categories": [
+        "messaging"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "source-panel.tsx",
+          "target": "components/forge/source-panel.tsx"
+        }
+      ]
+    },
+    {
+      "name": "split-button",
+      "title": "Split button",
+      "description": "Pair a primary operation with a neighboring menu of alternate actions.",
+      "categories": [
+        "actions"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "split-button.tsx",
+          "target": "components/forge/split-button.tsx"
+        }
+      ]
+    },
+    {
+      "name": "status-summary",
+      "title": "Status summary",
+      "description": "Summarize service health with a status badge and an optional refresh action.",
+      "categories": [
+        "feedback",
+        "dashboard"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "status-summary.tsx",
+          "target": "components/forge/status-summary.tsx"
+        }
+      ]
+    },
+    {
+      "name": "table-pagination",
+      "title": "Table pagination",
+      "description": "Navigate table pages and choose the number of rows shown.",
+      "categories": [
+        "data"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "table-pagination.tsx",
+          "target": "components/forge/table-pagination.tsx"
+        }
+      ]
+    },
+    {
+      "name": "tag-multiselect",
+      "title": "Tag multiselect",
+      "description": "Search and select multiple values with removable tags and an optional limit.",
+      "categories": [
+        "forms"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "tag-multiselect.tsx",
+          "target": "components/forge/tag-multiselect.tsx"
+        }
+      ]
+    },
+    {
+      "name": "team-switcher",
+      "title": "Team switcher",
+      "description": "Select a team from a compact menu and offer a separate team-creation action.",
+      "categories": [
+        "navigation"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "team-switcher.tsx",
+          "target": "components/forge/team-switcher.tsx"
+        }
+      ]
+    },
+    {
+      "name": "theme-switcher",
+      "title": "Theme switcher",
+      "description": "Choose a light, dark, or system appearance preference with a neutral segmented control.",
+      "categories": [
+        "navigation"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {
+        "@fluentui/react-icons": "^2.0.270"
+      },
+      "files": [
+        {
+          "path": "theme-switcher.tsx",
+          "target": "components/forge/theme-switcher.tsx"
+        }
+      ]
+    },
+    {
+      "name": "undo-notification",
+      "title": "Notification with undo",
+      "description": "Offer a recoverable undo action after a change.",
+      "categories": [
+        "feedback"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "undo-notification.tsx",
+          "target": "components/forge/undo-notification.tsx"
+        }
+      ]
+    },
+    {
+      "name": "unsaved-changes-dialog",
+      "title": "Unsaved changes dialog",
+      "description": "Confirm discarding changes and restore focus when the dialog closes.",
+      "categories": [
+        "feedback"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "unsaved-changes-dialog.tsx",
+          "target": "components/forge/unsaved-changes-dialog.tsx"
+        }
+      ]
+    },
+    {
+      "name": "upload-queue",
+      "title": "Upload queue",
+      "description": "Upload several files with per-file progress, cancellation and retry.",
+      "categories": [
+        "files"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "upload-queue.tsx",
+          "target": "components/forge/upload-queue.tsx"
+        }
+      ]
+    },
+    {
+      "name": "version-switcher",
+      "title": "Version switcher",
+      "description": "Switch documentation versions and indicate the release channel of the selected version.",
+      "categories": [
+        "navigation"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "version-switcher.tsx",
+          "target": "components/forge/version-switcher.tsx"
+        }
+      ]
+    },
+    {
+      "name": "workspace-switcher",
+      "title": "Workspace switcher",
+      "description": "Find and switch workspaces with a searchable picker and contextual descriptions.",
+      "categories": [
+        "navigation"
+      ],
+      "forgeVersion": "~3.2.0",
+      "dependencies": {},
+      "files": [
+        {
+          "path": "workspace-switcher.tsx",
+          "target": "components/forge/workspace-switcher.tsx"
+        }
+      ]
+    }
+  ]
+}

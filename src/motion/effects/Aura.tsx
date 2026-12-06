@@ -1,8 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 
-// ============================================
 // AURA
-// ============================================
 // A pulsing halo that emanates from a focused/highlighted element. Great
 // replacement for the default outline:focus on primary CTAs.
 

@@ -1,9 +1,8 @@
 import { useEffect, useRef, type CSSProperties } from 'react'
+import { visibleCanvasFrames } from './visibleCanvasFrames'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 
-// ============================================
 // CONSTELLATION GRID
-// ============================================
 // A generative constellation drawn on canvas: random points scattered
 // across the area are connected by lines when they are closer than a
 // configurable threshold. Line alpha pulses on a sine wave and fades near
@@ -109,7 +108,6 @@ export function ConstellationGrid({
     wrapper.addEventListener('pointermove', onMove, { passive: true })
     wrapper.addEventListener('pointerleave', onLeave)
 
-    let raf = 0
     const tick = (time: number) => {
       ctx.clearRect(0, 0, width, height)
 
@@ -166,15 +164,14 @@ export function ConstellationGrid({
         ctx.fill()
       }
 
-      raf = requestAnimationFrame(tick)
     }
-    raf = requestAnimationFrame(tick)
+    const stop = visibleCanvasFrames(wrapper, tick)
 
     return () => {
       ro.disconnect()
       wrapper.removeEventListener('pointermove', onMove)
       wrapper.removeEventListener('pointerleave', onLeave)
-      cancelAnimationFrame(raf)
+      stop()
     }
   }, [count, linkDistance, color, nodeRadius, driftSpeed, cursorRadius, reduced])
 

@@ -1,0 +1,6 @@
+[data-slot="dropdown-anchor"] {
+  position: relative;
+  display: inline-block;
+}
+[data-slot="dropdown-anchor"][data-full-width] { display: block; width: 100%; }
+[data-slot="dropdown-anchor"][data-full-width] > div { width: 100%; }

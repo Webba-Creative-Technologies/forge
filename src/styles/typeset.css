@@ -1,0 +1,86 @@
+/* Low-specificity selectors allow a single element to override the surrounding typeset. */
+:where(.forge-typeset):not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) {
+  --typeset-size: 1em;
+  --typeset-leading: 1.7;
+  --typeset-flow: 1em;
+  --typeset-font-body: inherit;
+  --typeset-font-heading: inherit;
+  --typeset-font-mono: var(--font-mono, ui-monospace, monospace);
+  box-sizing: border-box; min-inline-size: 0; color: var(--text-primary);
+  font-family: var(--typeset-font-body); font-size: var(--typeset-size); line-height: var(--typeset-leading);
+  overflow-wrap: break-word;
+}
+:where(.forge-typeset[data-preset="reading"]) { --typeset-size: 1.125em; --typeset-leading: 1.85; --typeset-flow: 1.3em; }
+:where(.forge-typeset[data-preset="compact"]) { --typeset-size: .9375em; --typeset-leading: 1.5; --typeset-flow: .65em; }
+:where(.forge-typeset > *):not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) { margin: 0; }
+:where(.forge-typeset > * + *):not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) { margin-block-start: var(--typeset-flow); }
+:where(.forge-typeset :where(h1, h2, h3, h4, h5, h6)):not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) {
+  font-family: var(--typeset-font-heading, inherit);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+:where(.forge-typeset :where(h1)):not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) { font-size: 1.75em; line-height: 1.3; }
+:where(.forge-typeset :where(h2)):not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) { font-size: 1.25em; line-height: 1.4; }
+:where(.forge-typeset :where(h3)):not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) { font-size: 1.125em; line-height: 1.45; }
+:where(.forge-typeset > :where(h2, h3):not(:first-child)):not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) { margin-block-start: calc(var(--typeset-flow) * 1.4); }
+:where(.forge-typeset > :where(h1, h2, h3) + *):not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) { margin-block-start: calc(var(--typeset-flow) * 0.8); }
+
+:where(.forge-typeset :where(p)):not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) { margin-block-end: 0; }
+/* Keep native markers in the article gutter, even with a later universal padding reset. */
+:where(.forge-typeset) :is(ol, ul):not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) { padding-inline-start: 2em; }
+:where(.forge-typeset :where(li + li)):not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) { margin-block-start: 0.4em; }
+:where(.forge-typeset :where(li > ul, li > ol)):not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) { margin-block-start: 0.3em; }
+:where(.forge-typeset) .typeset-task-list:not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) { list-style: none; padding-inline-start: 0; }
+:where(.forge-typeset :where(input[type='checkbox'])):not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) { accent-color: var(--brand-primary, currentColor); }
+
+:where(.forge-typeset :where(blockquote)):not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) {
+  border-inline-start: 2px solid var(--border-color, GrayText);
+  color: var(--text-secondary, inherit);
+  padding-inline-start: 1em;
+}
+:where(.forge-typeset :where(blockquote) > :first-child):not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) { margin-block-start: 0; }
+:where(.forge-typeset :where(strong, th)):not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) { font-weight: 600; }
+:where(.forge-typeset :where(time, figcaption)):not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) { color: var(--text-secondary, inherit); font-size: 0.875em; }
+:where(.forge-typeset :where(hr)):not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) { border: 0; border-block-start: 1px solid var(--border-color, GrayText); }
+:where(.forge-typeset :where(a)):not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) { color: inherit; text-decoration: underline; text-underline-offset: 0.18em; }
+:where(.forge-typeset :where(a:focus-visible)):not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) { outline: 2px solid var(--focus-ring, currentColor); outline-offset: 2px; }
+
+:where(.forge-typeset :where(pre, code)):not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) { font-family: var(--typeset-font-mono, monospace); }
+:where(.forge-typeset :where(:not(pre) > code)):not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) {
+  font-size: 0.9em;
+  border-radius: var(--radius-xs, 0.25em);
+  padding: 0.12em 0.3em;
+  background: var(--bg-tertiary, color-mix(in srgb, currentColor 8%, transparent));
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+:where(.forge-typeset :where(pre)):not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) {
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 0.85em 1em;
+  border-radius: var(--radius-md, 0.5em);
+  background: var(--bg-secondary, color-mix(in srgb, currentColor 6%, transparent));
+  border: 1px solid var(--border-color, GrayText);
+  font-size: 0.875em;
+  line-height: 1.65;
+  white-space: pre;
+}
+:where(.forge-typeset :where(pre code)):not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) { white-space: inherit; overflow-wrap: normal; }
+
+:where(.forge-typeset :where(table)):not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) { width: 100%; border-collapse: collapse; }
+:where(.forge-typeset :where(th, td)):not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) {
+  padding: 0.45em 0.6em;
+  text-align: start;
+  vertical-align: top;
+  border-block-end: 1px solid var(--border-color, GrayText);
+}
+:where(.forge-typeset img):not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) { max-inline-size: 100%; height: auto; }
+:where(.forge-typeset :where(figure img)):not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-md, 0.5em);
+}
+:where(.forge-typeset :where(figcaption)):not(:where(.not-typeset, .not-typeset *, [data-not-typeset], [data-not-typeset] *)) { margin-block-start: 0.45em; }

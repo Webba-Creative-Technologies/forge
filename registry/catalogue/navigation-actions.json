@@ -1,0 +1,171 @@
+[
+  {
+    "name": "account-menu",
+    "title": "Account menu",
+    "description": "Show account details, switch to preferences, or sign out from a compact profile menu.",
+    "categories": [
+      "navigation"
+    ],
+    "dependencies": {
+      "@fluentui/react-icons": "^2.0.270"
+    }
+  },
+  {
+    "name": "team-switcher",
+    "title": "Team switcher",
+    "description": "Select a team from a compact menu and offer a separate team-creation action.",
+    "categories": [
+      "navigation"
+    ],
+    "dependencies": {
+      "@fluentui/react-icons": "^2.0.270"
+    }
+  },
+  {
+    "name": "project-actions",
+    "title": "Project actions",
+    "description": "Open, rename, archive, and restore projects from a contextual list.",
+    "categories": [
+      "navigation"
+    ],
+    "dependencies": {
+      "@fluentui/react-icons": "^2.0.270"
+    }
+  },
+  {
+    "name": "favorites-list",
+    "title": "Favorites list",
+    "description": "Open or remove favorite destinations from a short navigation list.",
+    "categories": [
+      "navigation"
+    ],
+    "dependencies": {
+      "@fluentui/react-icons": "^2.0.270"
+    }
+  },
+  {
+    "name": "global-search",
+    "title": "Global search",
+    "description": "Search workspace destinations from a command palette with a keyboard shortcut.",
+    "categories": [
+      "navigation"
+    ],
+    "dependencies": {
+      "@fluentui/react-icons": "^2.0.270"
+    }
+  },
+  {
+    "name": "theme-switcher",
+    "title": "Theme switcher",
+    "description": "Choose a light, dark, or system appearance preference with a neutral segmented control.",
+    "categories": [
+      "navigation"
+    ],
+    "dependencies": {
+      "@fluentui/react-icons": "^2.0.270"
+    }
+  },
+  {
+    "name": "version-switcher",
+    "title": "Version switcher",
+    "description": "Switch documentation versions and indicate the release channel of the selected version.",
+    "categories": [
+      "navigation"
+    ]
+  },
+  {
+    "name": "workspace-switcher",
+    "title": "Workspace switcher",
+    "description": "Find and switch workspaces with a searchable picker and contextual descriptions.",
+    "categories": [
+      "navigation"
+    ]
+  },
+  {
+    "name": "collapsible-navigation",
+    "title": "Collapsible navigation",
+    "description": "Group navigation links in independent sections and mark the current destination.",
+    "categories": [
+      "navigation"
+    ]
+  },
+  {
+    "name": "settings-navigation",
+    "title": "Settings navigation",
+    "description": "Switch content between settings sections and mark the active destination.",
+    "categories": [
+      "navigation"
+    ]
+  },
+  {
+    "name": "context-header",
+    "title": "Context header",
+    "description": "Place breadcrumbs, a contextual title, and an optional action above an existing view.",
+    "categories": [
+      "navigation"
+    ]
+  },
+  {
+    "name": "split-button",
+    "title": "Split button",
+    "description": "Pair a primary operation with a neighboring menu of alternate actions.",
+    "categories": [
+      "actions"
+    ],
+    "dependencies": {
+      "@fluentui/react-icons": "^2.0.270"
+    }
+  },
+  {
+    "name": "inline-edit",
+    "title": "Inline edit",
+    "description": "Edit one value in place with save, cancel, and recoverable validation.",
+    "categories": [
+      "actions"
+    ],
+    "dependencies": {
+      "@fluentui/react-icons": "^2.0.270"
+    }
+  },
+  {
+    "name": "rename-dialog",
+    "title": "Rename dialog",
+    "description": "Open a focused rename form with validation, cancel, and retry.",
+    "categories": [
+      "actions"
+    ],
+    "dependencies": {
+      "@fluentui/react-icons": "^2.0.270"
+    }
+  },
+  {
+    "name": "delete-confirmation",
+    "title": "Delete confirmation",
+    "description": "Ask before removing an item and keep failed operations recoverable.",
+    "categories": [
+      "actions"
+    ],
+    "dependencies": {
+      "@fluentui/react-icons": "^2.0.270"
+    }
+  },
+  {
+    "name": "bulk-actions",
+    "title": "Bulk actions",
+    "description": "Apply one operation to a selected set, with a count and a clear-selection action.",
+    "categories": [
+      "actions"
+    ]
+  },
+  {
+    "name": "row-actions",
+    "title": "Row actions",
+    "description": "Bind menu actions to a specific record without embedding table markup.",
+    "categories": [
+      "actions"
+    ],
+    "dependencies": {
+      "@fluentui/react-icons": "^2.0.270"
+    }
+  }
+]

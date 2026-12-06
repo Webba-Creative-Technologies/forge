@@ -1,0 +1,63 @@
+.forge-date-calendar.rdp-root {
+  --cell-size: 1.75rem;
+  --rdp-day-height: var(--cell-size);
+  --rdp-day-width: var(--cell-size);
+  --rdp-day_button-height: var(--cell-size);
+  --rdp-day_button-width: var(--cell-size);
+  --rdp-nav-height: var(--cell-size);
+  --rdp-nav_button-width: var(--cell-size);
+  --rdp-nav_button-height: var(--cell-size);
+  --rdp-day_button-border-radius: var(--radius-sm);
+  --rdp-selected-border: 0 solid transparent;
+  --rdp-accent-color: var(--brand-primary);
+  --rdp-accent-background-color: var(--bg-tertiary);
+  --rdp-range_middle-color: var(--text-primary);
+  --rdp-today-color: var(--text-primary);
+  --rdp-weekday-opacity: 1;
+  --rdp-months-gap: 1rem;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 0.5rem;
+  color: var(--text-primary);
+  background-color: var(--bg-secondary);
+  font-family: inherit;
+  font-size: 0.875rem;
+}
+.forge-date-calendar .rdp-months { flex-wrap: nowrap; }
+.forge-date-calendar .rdp-month_caption {
+  justify-content: center;
+  align-items: center;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.forge-date-calendar .rdp-caption_label { align-items: center; gap: 0.25rem; }
+.forge-date-calendar .rdp-dropdown_root { padding-inline: 0.25rem; border-radius: var(--radius-sm); }
+.forge-date-calendar .rdp-dropdown_root:focus-within { outline: var(--forge-focus-outline, 2px solid var(--focus-ring)); }
+.forge-date-calendar .rdp-caption_label .rdp-chevron { width: 0.875rem; height: 0.875rem; }
+.forge-date-calendar .rdp-nav {
+  inset-inline: 0;
+  width: 100%;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.forge-date-calendar .rdp-nav button { pointer-events: auto; }
+.forge-date-calendar .rdp-weekday { color: var(--text-muted); padding-block: 0.5rem; }
+.forge-date-calendar .rdp-day_button { font: inherit; flex-direction: column; }
+.forge-date-calendar .rdp-day_button:enabled:hover { background: var(--bg-tertiary); }
+.forge-date-calendar .rdp-today:not(.rdp-outside) .rdp-day_button { font-weight: 700; }
+.forge-date-calendar .rdp-selected { font-size: inherit; font-weight: 600; }
+.forge-date-calendar .rdp-selected:not(.rdp-range_middle) .rdp-day_button {
+  background-color: var(--brand-primary);
+  color: var(--brand-on-primary);
+}
+.forge-date-calendar .rdp-range_middle .rdp-day_button { border-radius: 0; }
+.forge-date-calendar .rdp-day_button:focus-visible { outline: var(--forge-focus-outline, 2px solid var(--focus-ring)); outline-offset: -2px; }
+.forge-date-calendar .rdp-week_number { font-size: 0.75rem; color: var(--text-muted); }
+.forge-date-calendar .rdp-nav .rdp-chevron { transform: none; }
+@media (max-width: 767px) {
+  .forge-date-calendar .rdp-months { flex-direction: column; }
+}

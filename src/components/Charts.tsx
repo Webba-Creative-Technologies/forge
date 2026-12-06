@@ -1,18 +1,65 @@
-import { useState, useEffect, useRef, ReactNode } from 'react'
+import { useState, useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { Z_INDEX, SHADOWS } from '../constants'
+import { getSolidColorForeground, getWhiteVioletFill } from './themeContrast'
+import { useReducedMotion } from '../hooks/useReducedMotion'
+import { adaptChartData, chartColor, chartDomain, chartRatio, finiteChartValue, formatChartValue } from './chartData'
 
-// ============================================
+const CHART_PRIMARY = 'var(--chart-primary)'
+
+function chartNavigation(label: string, count: number, index: number | null, select: (index: number | null) => void) {
+  if (!count) return {}
+  return {
+    tabIndex: 0,
+    role: 'group',
+    'aria-label': `${label}. Use arrow keys to explore values.`,
+    onFocus: () => select(index ?? 0),
+    onBlur: () => select(null),
+    onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+      const current = index ?? 0
+      switch (event.key) {
+        case 'ArrowLeft':
+        case 'ArrowUp':
+          select(Math.max(0, current - 1))
+          break
+        case 'ArrowRight':
+        case 'ArrowDown':
+          select(Math.min(count - 1, current + 1))
+          break
+        case 'Home':
+          select(0)
+          break
+        case 'End':
+          select(count - 1)
+          break
+        case 'Escape':
+          if (index === null) return
+          select(null)
+          event.stopPropagation()
+          break
+        default:
+          return
+      }
+      event.preventDefault()
+    },
+  }
+}
+
+function ChartAnnouncement({ children }: { children: ReactNode }) {
+  return (
+    <span role="status" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }}>
+      {children}
+    </span>
+  )
+}
+
 // TYPES
-// ============================================
 export interface ChartDataPoint {
   label: string
   value: number
   color?: string
 }
 
-// ============================================
 // RICH TOOLTIP COMPONENT
-// ============================================
 interface ChartTooltipProps {
   visible: boolean
   children: ReactNode
@@ -56,9 +103,7 @@ function ChartTooltip({ visible, children }: ChartTooltipProps) {
   )
 }
 
-// ============================================
 // BAR CHART
-// ============================================
 interface BarChartProps {
   data: ChartDataPoint[]
   height?: number
@@ -77,13 +122,25 @@ export function BarChart({
   showValues = true,
   animated = true,
   horizontal = false,
-  color = 'var(--brand-primary)',
+  color = CHART_PRIMARY,
   barRadius = 6
 }: BarChartProps) {
   const [hasAnimated, setHasAnimated] = useState(!animated)
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
-  const maxValue = Math.max(...data.map(d => d.value))
-  const total = data.reduce((sum, d) => sum + d.value, 0)
+  const domain = chartDomain(data.map(item => item.value), true)
+  const baseline = chartRatio(0, domain) * 100
+  const total = data.reduce((sum, item) => sum + (finiteChartValue(item.value) ?? 0), 0)
+  const getShare = (value: number | null) => value !== null && Number.isFinite(total) && total !== 0
+    ? `${((value / total) * 100).toFixed(0)}% of total`
+    : null
+  const active = hoveredIndex === null ? undefined : data[hoveredIndex]
+  const navigation = chartNavigation('Bar chart', data.length, active ? hoveredIndex : null, setHoveredIndex)
+  const announcement = <ChartAnnouncement>{active && `${active.label}: ${formatChartValue(finiteChartValue(active.value))}`}</ChartAnnouncement>
+  const violetFill = getWhiteVioletFill(color)
+  const fill = color === 'var(--brand-primary)' ? 'var(--brand-fill)' : violetFill ?? color
+  const valueColor = color === CHART_PRIMARY
+    ? 'var(--chart-on-primary)'
+    : color === 'var(--brand-primary)' ? 'var(--brand-on-primary)' : violetFill ? '#fff' : getSolidColorForeground(color, '#fff')
 
   useEffect(() => {
     if (animated) {
@@ -94,19 +151,22 @@ export function BarChart({
 
   if (horizontal) {
     return (
-      <div className="animate-fadeIn" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', overflow: 'visible', position: 'relative' }}>
+      <div {...navigation} className="animate-fadeIn" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', overflow: 'visible', position: 'relative' }}>
+        {announcement}
         {data.map((item, index) => {
-          const percentage = (item.value / maxValue) * 100
+          const value = finiteChartValue(item.value)
+          const endpoint = chartRatio(value ?? 0, domain) * 100
+          const percentage = Math.abs(endpoint - baseline)
           const isHovered = hoveredIndex === index
-
-          const percentOfTotal = ((item.value / total) * 100).toFixed(0)
+          const share = getShare(value)
 
           return (
             <div
-              key={item.label}
+              key={index}
               style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', position: 'relative' }}
               onMouseEnter={() => setHoveredIndex(index)}
               onMouseLeave={() => setHoveredIndex(null)}
+              onPointerDown={event => { if (event.pointerType !== 'mouse') setHoveredIndex(index) }}
             >
               {showLabels && (
                 <span style={{
@@ -130,27 +190,30 @@ export function BarChart({
               }}>
                 <div style={{
                   width: hasAnimated ? `${percentage}%` : '0%',
+                  position: 'absolute',
+                  left: `${Math.min(endpoint, baseline)}%`,
+                  boxSizing: 'border-box',
                   height: '100%',
-                  backgroundColor: color,
+                  backgroundColor: fill,
                   borderRadius: barRadius,
                   transition: `width 0.6s cubic-bezier(0.4, 0, 0.2, 1) ${index * 60}ms, transform 0.2s ease`,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'flex-end',
-                  paddingRight: showValues ? '0.625rem' : 0,
+                  paddingRight: showValues && percentage > 20 ? '0.625rem' : 0,
                   transform: isHovered ? 'scaleY(1.08)' : 'scaleY(1)',
                   transformOrigin: 'left center',
-                  boxShadow: isHovered ? `0 0 16px ${color}50` : 'none'
+                  boxShadow: isHovered ? `0 0 16px color-mix(in srgb, ${color} 31%, transparent)` : 'none'
                 }}>
                   {showValues && percentage > 20 && (
                     <span style={{
                       fontSize: '0.75rem',
                       fontWeight: 600,
-                      color: 'white',
+                      color: valueColor,
                       opacity: hasAnimated ? 1 : 0,
                       transition: 'opacity 0.3s ease 0.4s'
                     }}>
-                      {item.value}
+                      {formatChartValue(value)}
                     </span>
                   )}
                 </div>
@@ -158,10 +221,10 @@ export function BarChart({
                 {/* Tooltip centré sur la barre */}
                 <ChartTooltip visible={isHovered}>
                   <div style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                    {item.value}
+                    {formatChartValue(value)}
                   </div>
                   <div style={{ fontSize: '0.6875rem', color: 'var(--text-muted)' }}>
-                    {percentOfTotal}% of total
+                    {share}
                   </div>
                 </ChartTooltip>
               </div>
@@ -173,7 +236,7 @@ export function BarChart({
                   minWidth: 36,
                   transition: 'all 0.2s ease'
                 }}>
-                  {item.value}
+                  {formatChartValue(value)}
                 </span>
               )}
             </div>
@@ -184,7 +247,8 @@ export function BarChart({
   }
 
   return (
-    <div className="animate-fadeIn" style={{ height, overflow: 'visible', position: 'relative' }}>
+    <div {...navigation} className="animate-fadeIn" style={{ height, overflow: 'visible', position: 'relative' }}>
+      {announcement}
       <div style={{
         display: 'flex',
         alignItems: 'flex-end',
@@ -194,13 +258,15 @@ export function BarChart({
         padding: '0 0.5rem'
       }}>
         {data.map((item, index) => {
-          const percentage = (item.value / maxValue) * 100
-          const percentOfTotal = ((item.value / total) * 100).toFixed(0)
+          const value = finiteChartValue(item.value)
+          const endpoint = chartRatio(value ?? 0, domain) * 100
+          const percentage = Math.abs(endpoint - baseline)
+          const share = getShare(value)
           const isHovered = hoveredIndex === index
 
           return (
             <div
-              key={item.label}
+              key={index}
               style={{
                 flex: 1,
                 maxWidth: 56,
@@ -211,6 +277,7 @@ export function BarChart({
               }}
               onMouseEnter={() => setHoveredIndex(index)}
               onMouseLeave={() => setHoveredIndex(null)}
+              onPointerDown={event => { if (event.pointerType !== 'mouse') setHoveredIndex(index) }}
             >
               <div style={{
                 width: '100%',
@@ -222,7 +289,7 @@ export function BarChart({
                 {isHovered && (
                   <div style={{
                     position: 'absolute',
-                    bottom: `${percentage}%`,
+                    bottom: `${Math.max(baseline, endpoint)}%`,
                     left: '50%',
                     transform: 'translateX(-50%)',
                     marginBottom: 8,
@@ -234,10 +301,10 @@ export function BarChart({
                     whiteSpace: 'nowrap'
                   }}>
                     <div style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                      {item.value}
+                      {formatChartValue(value)}
                     </div>
                     <div style={{ fontSize: '0.6875rem', color: 'var(--text-muted)' }}>
-                      {percentOfTotal}% of total
+                      {share}
                     </div>
                     <div style={{
                       position: 'absolute',
@@ -256,30 +323,36 @@ export function BarChart({
                 <div style={{
                   width: '100%',
                   height: hasAnimated ? `${percentage}%` : '0%',
-                  backgroundColor: color,
+                  backgroundColor: fill,
                   borderRadius: barRadius,
                   transition: `height 0.6s cubic-bezier(0.4, 0, 0.2, 1) ${index * 60}ms, transform 0.2s ease`,
                   position: 'absolute',
-                  bottom: 0,
+                  bottom: `${Math.min(baseline, endpoint)}%`,
+                  boxSizing: 'border-box',
                   transform: isHovered ? 'scaleX(1.1)' : 'scaleX(1)',
-                  boxShadow: isHovered ? `0 -4px 20px ${color}60` : 'none',
+                  boxShadow: isHovered ? `0 -4px 20px color-mix(in srgb, ${color} 38%, transparent)` : 'none',
                   display: 'flex',
                   alignItems: 'flex-start',
                   justifyContent: 'center',
-                  paddingTop: '0.375rem'
+                  paddingTop: percentage > 10 ? '0.375rem' : 0,
                 }}>
-                  {showValues && !isHovered && (
+                  {showValues && !isHovered && percentage > 10 && (
                     <span style={{
                       fontSize: '0.6875rem',
                       fontWeight: 600,
-                      color: 'white',
+                      color: valueColor,
                       opacity: hasAnimated ? 1 : 0,
                       transition: `opacity 0.3s ease ${index * 60 + 400}ms`
                     }}>
-                      {item.value}
+                      {formatChartValue(value)}
                     </span>
                   )}
                 </div>
+                {showValues && !isHovered && percentage <= 10 && (
+                  <span style={{ position: 'absolute', bottom: `${Math.max(baseline, endpoint)}%`, fontSize: '0.6875rem' }}>
+                    {formatChartValue(value)}
+                  </span>
+                )}
               </div>
             </div>
           )
@@ -293,7 +366,7 @@ export function BarChart({
           padding: '0 0.5rem'
         }}>
           {data.map((item, index) => (
-            <span key={item.label} style={{
+            <span key={index} style={{
               flex: 1,
               maxWidth: 56,
               fontSize: '0.6875rem',
@@ -314,9 +387,7 @@ export function BarChart({
   )
 }
 
-// ============================================
 // LINE CHART (Smooth monotone curves)
-// ============================================
 interface LineChartProps {
   data: number[]
   labels?: string[]
@@ -335,7 +406,9 @@ interface LineChartProps {
 }
 
 // Monotone cubic interpolation - prevents overshooting
-function monotonePath(points: { x: number; y: number }[]): string {
+type PlotPoint = { x: number; y: number }
+
+function monotonePath(points: PlotPoint[]): string {
   if (points.length < 2) return ''
   if (points.length === 2) {
     return `M ${points[0].x} ${points[0].y} L ${points[1].x} ${points[1].y}`
@@ -362,12 +435,49 @@ function monotonePath(points: { x: number; y: number }[]): string {
   return path
 }
 
+function plotPaths(points: (PlotPoint | null)[], smooth: boolean, baseline: number) {
+  const runs: PlotPoint[][] = []
+  let run: PlotPoint[] | undefined
+  for (const point of points) {
+    if (!point) {
+      run = undefined
+      continue
+    }
+    if (!run) {
+      run = []
+      runs.push(run)
+    }
+    run.push(point)
+  }
+  const lines = runs.map(points => smooth && points.length > 1
+    ? monotonePath(points)
+    : points.map(({ x, y }, index) => `${index ? 'L' : 'M'} ${x} ${y}`).join(' '))
+  return {
+    line: lines.join(' '),
+    area: lines.map((line, index) => {
+      const points = runs[index]
+      return `${line} L ${points[points.length - 1].x} ${baseline} L ${points[0].x} ${baseline} Z`
+    }).join(' '),
+  }
+}
+
+function indexRatio(index: number, count: number) {
+  return count > 1 ? index / (count - 1) : 0.5
+}
+
+function ChartCursor({ x }: { x: number }) {
+  return <div data-forge-part="chart-cursor" aria-hidden="true" style={{
+    position: 'absolute', top: 0, bottom: 0, left: `${x}%`, width: 1,
+    backgroundColor: 'var(--text-secondary)', opacity: 0.35, pointerEvents: 'none',
+  }} />
+}
+
 export function LineChart({
   data,
   labels = [],
   width = '100%',
   height = 140,
-  color = 'var(--brand-primary)',
+  color = CHART_PRIMARY,
   fillColor,
   showDots = true,
   animated = true,
@@ -380,9 +490,8 @@ export function LineChart({
 }: LineChartProps) {
   const [hasAnimated, setHasAnimated] = useState(!animated)
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
-  const maxValue = Math.max(...data)
-  const minValue = Math.min(...data)
-  const range = maxValue - minValue || 1
+  const domain = chartDomain(data)
+  const uniqueId = useId()
 
   useEffect(() => {
     if (animated) {
@@ -395,23 +504,21 @@ export function LineChart({
   const paddingX = 4
   const paddingY = 12
 
-  const points = data.map((value, index) => {
-    const xPercent = paddingX + (index / (data.length - 1)) * (100 - paddingX * 2)
-    const yPercent = paddingY + (1 - (value - minValue) / range) * (100 - paddingY * 2)
-    return { x: xPercent, y: yPercent, value }
+  const points = Array.from(data, (candidate, index) => {
+    const value = finiteChartValue(candidate)
+    if (value === null) return null
+    const x = paddingX + indexRatio(index, data.length) * (100 - paddingX * 2)
+    const y = paddingY + (1 - chartRatio(value, domain)) * (100 - paddingY * 2)
+    return { x, y }
   })
 
-  const pathData = smooth ? monotonePath(points) : points.map((p, i) =>
-    i === 0 ? `M ${p.x} ${p.y}` : `L ${p.x} ${p.y}`
-  ).join(' ')
-
-  const areaPath = `${pathData} L ${points[points.length - 1].x} ${100 - paddingY + 8} L ${points[0].x} ${100 - paddingY + 8} Z`
-
-  const uniqueId = `line-${Math.random().toString(36).substr(2, 9)}`
+  const { line: pathData, area: areaPath } = plotPaths(points, smooth, 100 - paddingY + 8)
+  const activeIndex = hoveredIndex !== null && hoveredIndex < data.length ? hoveredIndex : null
 
   // Generate Y axis values
   const yLabels = Array.from({ length: gridLines }).map((_, i) => {
-    const value = maxValue - (i / (gridLines - 1)) * range
+    const ratio = indexRatio(i, gridLines)
+    const value = domain[1] * (1 - ratio) + domain[0] * ratio
     return Math.round(value)
   })
 
@@ -444,7 +551,11 @@ export function LineChart({
         )}
 
         {/* Chart area */}
-        <div style={{ flex: 1, height, position: 'relative' }}>
+        <div {...(showTooltip && chartNavigation('Line chart', data.length, activeIndex, setHoveredIndex))}
+          style={{ flex: 1, height, position: 'relative' }}>
+          {showTooltip && <ChartAnnouncement>{activeIndex !== null &&
+            `${labels[activeIndex] ?? activeIndex + 1}: ${formatChartValue(finiteChartValue(data[activeIndex]))}`}
+          </ChartAnnouncement>}
           {/* Grid SVG (no animation) */}
           <svg
             viewBox="0 0 100 100"
@@ -461,7 +572,7 @@ export function LineChart({
             {showGrid && (
               <g>
                 {Array.from({ length: gridLines }).map((_, i) => {
-                  const yPercent = paddingY + (i / (gridLines - 1)) * (100 - paddingY * 2)
+                  const yPercent = paddingY + indexRatio(i, gridLines) * (100 - paddingY * 2)
                   return (
                     <line
                       key={`h-${i}`}
@@ -523,11 +634,13 @@ export function LineChart({
             />
           </svg>
 
+      {showTooltip && activeIndex !== null && points[activeIndex] && <ChartCursor x={points[activeIndex].x} />}
       {/* Hover hit-areas. Mounted when EITHER `showDots` or `showTooltip`
           is on, so a chart with no visible dots still receives hover and
           renders its tooltip. The hit area is a 28px square centred on
           each data point; the dot itself only renders when `showDots`. */}
       {(showDots || showTooltip) && points.map((point, index) => {
+        if (!point) return null
         const isActive = hoveredIndex === index
         return (
           <div
@@ -541,6 +654,7 @@ export function LineChart({
             }}
             onMouseEnter={() => setHoveredIndex(index)}
             onMouseLeave={() => setHoveredIndex(null)}
+            onPointerDown={event => { if (event.pointerType !== 'mouse') setHoveredIndex(index) }}
           >
             {/* Hit area, always wider than the visible dot so dotless
                 charts still get a usable hover target. */}
@@ -554,7 +668,7 @@ export function LineChart({
               cursor: showTooltip ? 'crosshair' : 'default'
             }} />
 
-            {/* Visible dot — only when showDots is on, OR when this point
+            {/* Visible dot; only when showDots is on, OR when this point
                 is the active hover target (so a dotless chart still pops
                 a marker at the cursor while the tooltip is open). */}
             {(showDots || isActive) && (
@@ -567,7 +681,7 @@ export function LineChart({
                 opacity: hasAnimated ? 1 : 0,
                 transform: `scale(${hasAnimated ? 1 : 0})`,
                 transition: showDots
-                  ? `all 0.2s ease, opacity 0.25s ease ${(index / (data.length - 1)) * 1000 + 200}ms, transform 0.3s ease ${(index / (data.length - 1)) * 1000 + 200}ms`
+                  ? `all 0.2s ease, opacity 0.25s ease ${indexRatio(index, data.length) * 1000 + 200}ms, transform 0.3s ease ${indexRatio(index, data.length) * 1000 + 200}ms`
                   : 'all 0.15s ease',
                 boxShadow: isActive ? `0 0 12px ${color}` : `0 2px 4px rgba(0,0,0,0.2)`
               }} />
@@ -616,313 +730,8 @@ export function LineChart({
   )
 }
 
-// ============================================
-// DONUT CHART
-// ============================================
-interface DonutChartProps {
-  data: ChartDataPoint[]
-  size?: number
-  thickness?: number
-  animated?: boolean
-  showLegend?: boolean
-  legendBelow?: boolean
-  centerContent?: ReactNode
-}
 
-export function DonutChart({
-  data,
-  size = 160,
-  thickness = 24,
-  animated = true,
-  showLegend = true,
-  legendBelow = false,
-  centerContent
-}: DonutChartProps) {
-  const [hasAnimated, setHasAnimated] = useState(!animated)
-  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
-  const [isCompact, setIsCompact] = useState(false)
-  const containerRef = useRef<HTMLDivElement>(null)
-  const total = data.reduce((sum, d) => sum + d.value, 0)
-  const radius = (size - thickness) / 2
-  const circumference = 2 * Math.PI * radius
-
-  useEffect(() => {
-    if (animated) {
-      const timer = setTimeout(() => setHasAnimated(true), 100)
-      return () => clearTimeout(timer)
-    }
-  }, [animated])
-
-  useEffect(() => {
-    const container = containerRef.current
-    if (!container) return
-
-    // Observe parent to avoid infinite loop (our own size changes shouldn't retrigger)
-    const parent = container.parentElement
-    if (!parent) return
-
-    const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        const width = entry.contentRect.width
-        const shouldBeCompact = width < 350
-        setIsCompact(prev => prev !== shouldBeCompact ? shouldBeCompact : prev)
-      }
-    })
-
-    observer.observe(parent)
-    return () => observer.disconnect()
-  }, [])
-
-  const defaultColors = [
-    'var(--brand-primary)',
-    '#10b981',
-    '#06b6d4',
-    '#f59e0b',
-    '#ef4444',
-    '#8b5cf6'
-  ]
-
-  let currentOffset = 0
-  const segments = data.map((item, index) => {
-    const percentage = item.value / total
-    const strokeLength = circumference * percentage
-    const offset = currentOffset
-    currentOffset += strokeLength
-    return { ...item, percentage, strokeLength, offset, index }
-  })
-
-  return (
-    <div
-      ref={containerRef}
-      className="animate-fadeIn"
-      style={{
-        display: 'flex',
-        flexDirection: legendBelow ? 'column' : 'row',
-        alignItems: 'center',
-        gap: '1.5rem',
-        overflow: 'visible',
-        flexWrap: 'wrap',
-        justifyContent: 'center'
-      }}
-    >
-      <div style={{ position: 'relative', width: size, height: size, overflow: 'visible' }}>
-
-        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ transform: 'rotate(-90deg)', overflow: 'visible', display: 'block' }}>
-          {/* Background circle */}
-          <circle
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            fill="none"
-            stroke="var(--bg-tertiary)"
-            strokeWidth={thickness}
-          />
-
-          {/* Data segments */}
-          {segments.map((segment) => {
-            const isHovered = hoveredIndex === segment.index
-            const segmentColor = segment.color || defaultColors[segment.index % defaultColors.length]
-
-            return (
-              <circle
-                key={segment.label}
-                cx={size / 2}
-                cy={size / 2}
-                r={radius}
-                fill="none"
-                stroke={segmentColor}
-                strokeWidth={isHovered ? thickness + 6 : thickness}
-                strokeDasharray={`${hasAnimated ? segment.strokeLength : 0} ${circumference}`}
-                strokeDashoffset={-segment.offset}
-                strokeLinecap="butt"
-                style={{
-                  transition: `stroke-dasharray 1s cubic-bezier(0.34, 1.56, 0.64, 1) ${segment.index * 120}ms, stroke-width 0.2s ease`,
-                  cursor: 'pointer',
-                  filter: isHovered ? `drop-shadow(0 0 8px ${segmentColor})` : 'none'
-                }}
-                onMouseEnter={() => setHoveredIndex(segment.index)}
-                onMouseLeave={() => setHoveredIndex(null)}
-              />
-            )
-          })}
-        </svg>
-
-        {/* Center content. inset:0 anchors to the donut SVG bounds (the
-            outer wrapper is exactly size x size), independent of any
-            legendBelow stacking — fixes a previous bug where the center
-            content was offset toward the bottom-right because the wrapper
-            was size + padding and the legend was inside the same parent. */}
-        <div style={{
-          position: 'absolute',
-          inset: 0,
-          pointerEvents: 'none',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          flexDirection: 'column'
-        }}>
-          {hoveredIndex !== null ? (
-            <div style={{ textAlign: 'center' }}>
-              <div style={{
-                fontSize: '1.5rem',
-                fontWeight: 700,
-                color: 'var(--text-primary)'
-              }}>
-                {(segments[hoveredIndex].percentage * 100).toFixed(0)}%
-              </div>
-              <div style={{
-                fontSize: '0.75rem',
-                color: 'var(--text-muted)',
-                marginTop: '0.125rem'
-              }}>
-                {segments[hoveredIndex].label}
-              </div>
-            </div>
-          ) : centerContent || (
-            <div style={{ textAlign: 'center' }}>
-              <div style={{
-                fontSize: '1.5rem',
-                fontWeight: 700,
-                color: 'var(--text-primary)'
-              }}>
-                {total}
-              </div>
-              <div style={{
-                fontSize: '0.75rem',
-                color: 'var(--text-muted)',
-                marginTop: '0.125rem'
-              }}>
-                Total
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Tooltip en bas quand pas de légende */}
-        {!showLegend && hoveredIndex !== null && (
-          <div
-            style={{
-              position: 'absolute',
-              left: '50%',
-              bottom: -12,
-              transform: 'translateX(-50%) translateY(100%)',
-              backgroundColor: 'var(--bg-dropdown)',
-              borderRadius: 'min(var(--radius-md), 12px)',
-              padding: '0.5rem 0.75rem',
-              boxShadow: 'var(--shadow-popover)',
-              zIndex: Z_INDEX.dropdown,
-              pointerEvents: 'none',
-              whiteSpace: 'nowrap',
-              textAlign: 'center'
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', justifyContent: 'center' }}>
-              <div style={{
-                width: 10,
-                height: 10,
-                borderRadius: 'var(--radius-xs)',
-                backgroundColor: segments[hoveredIndex].color || defaultColors[hoveredIndex % defaultColors.length]
-              }} />
-              <span style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
-                {segments[hoveredIndex].label}
-              </span>
-            </div>
-            <div style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)', marginTop: '0.25rem' }}>
-              {segments[hoveredIndex].value} ({(segments[hoveredIndex].percentage * 100).toFixed(0)}%)
-            </div>
-            <div style={{
-              position: 'absolute',
-              top: -6,
-              left: '50%',
-              transform: 'translateX(-50%)',
-              width: 0,
-              height: 0,
-              borderLeft: '6px solid transparent',
-              borderRight: '6px solid transparent',
-              borderBottom: '6px solid var(--bg-dropdown)'
-            }} />
-          </div>
-        )}
-      </div>
-
-      {/* Legend */}
-      {showLegend && (
-        <div style={{
-          display: 'flex',
-          flexDirection: (isCompact || legendBelow) ? 'row' : 'column',
-          flexWrap: (isCompact || legendBelow) ? 'wrap' : 'nowrap',
-          justifyContent: (isCompact || legendBelow) ? 'center' : 'flex-start',
-          gap: '0.5rem',
-          overflow: 'visible'
-        }}>
-          {segments.map((segment) => {
-            const segmentColor = segment.color || defaultColors[segment.index % defaultColors.length]
-            const isHovered = hoveredIndex === segment.index
-
-            return (
-              <div
-                key={segment.label}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.5rem',
-                  padding: '0.375rem 0.625rem',
-                  borderRadius: 'var(--radius-sm)',
-                  backgroundColor: isHovered ? 'var(--bg-tertiary)' : 'transparent',
-                  opacity: hasAnimated ? 1 : 0,
-                  transform: hasAnimated ? 'translateX(0)' : 'translateX(-12px)',
-                  transition: `all 0.4s ease ${segment.index * 80 + 500}ms`,
-                  cursor: 'pointer',
-                  position: 'relative'
-                }}
-                onMouseEnter={() => setHoveredIndex(segment.index)}
-                onMouseLeave={() => setHoveredIndex(null)}
-              >
-                {/* Tooltip */}
-                <ChartTooltip visible={isHovered}>
-                  <div style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                    {segment.value}
-                  </div>
-                  <div style={{ fontSize: '0.6875rem', color: 'var(--text-muted)' }}>
-                    {(segment.percentage * 100).toFixed(1)}% of total
-                  </div>
-                </ChartTooltip>
-
-                <div style={{
-                  width: 12,
-                  height: 12,
-                  borderRadius: 'var(--radius-xs)',
-                  backgroundColor: segmentColor,
-                  boxShadow: isHovered ? `0 0 8px ${segmentColor}` : 'none',
-                  transition: 'box-shadow 0.2s ease'
-                }} />
-                <span style={{
-                  fontSize: '0.8125rem',
-                  color: isHovered ? 'var(--text-primary)' : 'var(--text-secondary)',
-                  transition: 'color 0.2s ease'
-                }}>
-                  {segment.label}
-                </span>
-                <span style={{
-                  fontSize: '0.8125rem',
-                  fontWeight: 600,
-                  color: 'var(--text-primary)',
-                  marginLeft: 'auto'
-                }}>
-                  {segment.value}
-                </span>
-              </div>
-            )
-          })}
-        </div>
-      )}
-    </div>
-  )
-}
-
-// ============================================
 // SPARKLINE (Mini inline chart)
-// ============================================
 interface SparklineProps {
   data: number[]
   width?: number
@@ -948,12 +757,16 @@ export function Sparkline({
   valueFormatter
 }: SparklineProps) {
   const [hasAnimated, setHasAnimated] = useState(false)
-  const [uniqueId] = useState(() => `spark-${Math.random().toString(36).slice(2, 9)}`)
+  const uniqueId = useId()
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
 
-  // Handle empty or single data point
-  if (!data || data.length < 2) {
+  useEffect(() => {
+    const timer = setTimeout(() => setHasAnimated(true), 100)
+    return () => clearTimeout(timer)
+  }, [])
+
+  if (!data?.length) {
     return (
       <svg style={{ width, height }}>
         <line x1="0" y1="50%" x2="100%" y2="50%" stroke="var(--border-color)" strokeWidth="1" />
@@ -961,37 +774,30 @@ export function Sparkline({
     )
   }
 
-  const maxValue = Math.max(...data)
-  const minValue = Math.min(...data)
-  const range = maxValue - minValue || 1
-
-  useEffect(() => {
-    const timer = setTimeout(() => setHasAnimated(true), 100)
-    return () => clearTimeout(timer)
-  }, [])
+  const domain = chartDomain(data)
 
   // Use semantic colors from theme
   const trendColor = trend === 'up'
-    ? 'var(--success)'
+    ? 'var(--success-text)'
     : trend === 'down'
-      ? 'var(--error)'
-      : color || 'var(--brand-primary)'
+      ? 'var(--error-text)'
+      : color || CHART_PRIMARY
 
   const padding = 4
-  const points = data.map((value, index) => ({
-    x: padding + (index / (data.length - 1)) * (100 - padding * 2),
-    y: padding + (1 - (value - minValue) / range) * (100 - padding * 2)
+  const points = Array.from(data, (candidate, index) => ({
+    x: padding + indexRatio(index, data.length) * (100 - padding * 2),
+    value: finiteChartValue(candidate),
+    y: padding + (1 - chartRatio(finiteChartValue(candidate) ?? 0, domain)) * (100 - padding * 2)
   }))
 
-  const pathData = monotonePath(points)
-
+  const { line: pathData, area: areaPath } = plotPaths(points.map(point => point.value === null ? null : point), true, 100 - padding)
   const lastPoint = points[points.length - 1]
 
   // Hover handler: convert pointer X within the SVG to the nearest data
   // index. Bound the index to [0, data.length - 1] so end-edge moves still
   // resolve cleanly. Skipped entirely when showTooltip is off so passive
   // sparkline rendering stays free of hover work.
-  const onMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+  const onMouseMove = (e: React.MouseEvent<HTMLDivElement> | React.PointerEvent<HTMLDivElement>) => {
     if (!showTooltip) return
     const rect = e.currentTarget.getBoundingClientRect()
     const ratio = (e.clientX - rect.left) / rect.width
@@ -1001,16 +807,23 @@ export function Sparkline({
 
   const onMouseLeave = () => setHoveredIndex(null)
 
-  const hovered = hoveredIndex != null ? points[hoveredIndex] : null
+  const hovered = hoveredIndex !== null ? points[hoveredIndex] : undefined
   const fmt = valueFormatter ?? ((v: number) => v.toFixed(2))
+  const activeValue = hoveredIndex !== null && hovered && hovered.value !== null
+    ? fmt(hovered.value, hoveredIndex)
+    : formatChartValue(null)
 
   return (
     <div
       ref={containerRef}
+      {...(showTooltip && chartNavigation('Sparkline', data.length, hovered ? hoveredIndex : null, setHoveredIndex))}
       style={{ position: 'relative', width, height, cursor: showTooltip ? 'crosshair' : 'default' }}
       onMouseMove={onMouseMove}
       onMouseLeave={onMouseLeave}
+      onPointerDown={event => { if (event.pointerType !== 'mouse') onMouseMove(event) }}
     >
+      {showTooltip && <ChartAnnouncement>{hoveredIndex !== null && hovered &&
+        `${labels?.[hoveredIndex] ?? hoveredIndex + 1}: ${activeValue}`}</ChartAnnouncement>}
       <svg
         viewBox="0 0 100 100"
         preserveAspectRatio="none"
@@ -1031,7 +844,7 @@ export function Sparkline({
 
         {/* Area fill */}
         <path
-          d={`${pathData} L ${lastPoint.x} ${100 - padding} L ${points[0].x} ${100 - padding} Z`}
+          d={areaPath}
           fill={`url(#${uniqueId})`}
           style={{
             opacity: hasAnimated ? 1 : 0,
@@ -1052,7 +865,7 @@ export function Sparkline({
       </svg>
 
       {/* End dot - positioned outside SVG to avoid stretching */}
-      <div
+      {lastPoint.value !== null && <div
         style={{
           position: 'absolute',
           left: `${lastPoint.x}%`,
@@ -1065,10 +878,11 @@ export function Sparkline({
           opacity: hasAnimated ? 1 : 0,
           transition: 'opacity 0.2s ease 0.7s, transform 0.3s ease 0.7s'
         }}
-      />
+      />}
 
       {showTooltip && hovered && (
         <>
+          <ChartCursor x={hovered.x} />
           {/* Hover dot replaces the end dot at the cursor position. */}
           <div
             style={{
@@ -1079,7 +893,7 @@ export function Sparkline({
               height: 8,
               borderRadius: '50%',
               backgroundColor: trendColor,
-              boxShadow: `0 0 0 3px ${trendColor}33`,
+              boxShadow: `0 0 0 3px color-mix(in srgb, ${trendColor} 20%, transparent)`,
               transform: 'translate(-50%, -50%)',
               pointerEvents: 'none'
             }}
@@ -1108,7 +922,7 @@ export function Sparkline({
             {labels?.[hoveredIndex!] && (
               <span style={{ color: 'var(--text-muted)', marginRight: 6 }}>{labels[hoveredIndex!]}</span>
             )}
-            {fmt(data[hoveredIndex!], hoveredIndex!)}
+            {activeValue}
           </div>
         </>
       )}
@@ -1116,9 +930,7 @@ export function Sparkline({
   )
 }
 
-// ============================================
 // PROGRESS RING (Bigger default size)
-// ============================================
 interface ProgressRingProps {
   value: number // 0-100
   size?: number
@@ -1132,16 +944,19 @@ interface ProgressRingProps {
 }
 
 export function ProgressRing({
-  value,
+  value: requestedValue,
   size = 90,
   thickness = 10,
-  color = 'var(--brand-primary)',
+  color = CHART_PRIMARY,
   showLabel = true,
   animated = true,
   label,
   className,
   style
 }: ProgressRingProps) {
+  const value = Math.min(100, Math.max(0, finiteChartValue(requestedValue) ?? 0))
+  const reduced = useReducedMotion()
+  const shouldAnimate = animated && !reduced
   const [hasAnimated, setHasAnimated] = useState(!animated)
   const [displayValue, setDisplayValue] = useState(0)
   const radius = (size - thickness) / 2
@@ -1149,20 +964,25 @@ export function ProgressRing({
   const strokeDashoffset = circumference - (value / 100) * circumference
 
   useEffect(() => {
-    if (animated) {
+    if (shouldAnimate) {
       const timer = setTimeout(() => setHasAnimated(true), 100)
       return () => clearTimeout(timer)
     }
-  }, [animated])
+  }, [shouldAnimate])
 
   // Animate counter
   useEffect(() => {
+    if (!shouldAnimate) {
+      setDisplayValue(Math.round(value))
+      return
+    }
     if (!hasAnimated) return
 
     const duration = 800
     const startTime = Date.now()
     const startValue = displayValue
 
+    let frame = 0
     const animate = () => {
       const elapsed = Date.now() - startTime
       const progress = Math.min(elapsed / duration, 1)
@@ -1171,12 +991,13 @@ export function ProgressRing({
       setDisplayValue(Math.round(startValue + (value - startValue) * eased))
 
       if (progress < 1) {
-        requestAnimationFrame(animate)
+        frame = requestAnimationFrame(animate)
       }
     }
 
-    requestAnimationFrame(animate)
-  }, [hasAnimated, value])
+    frame = requestAnimationFrame(animate)
+    return () => cancelAnimationFrame(frame)
+  }, [hasAnimated, shouldAnimate, value])
 
   const innerSize = size - thickness * 2
   const glowPadding = 4
@@ -1221,10 +1042,10 @@ export function ProgressRing({
           stroke={color}
           strokeWidth={thickness}
           strokeDasharray={circumference}
-          strokeDashoffset={hasAnimated ? strokeDashoffset : circumference}
+          strokeDashoffset={!shouldAnimate || hasAnimated ? strokeDashoffset : circumference}
           strokeLinecap="round"
           style={{
-            transition: 'stroke-dashoffset 1s cubic-bezier(0.34, 1.56, 0.64, 1)',
+            transition: shouldAnimate ? 'stroke-dashoffset 1s cubic-bezier(0.34, 1.56, 0.64, 1)' : 'none',
             filter: `drop-shadow(0 0 2px ${color}40)`
           }}
         />
@@ -1253,7 +1074,7 @@ export function ProgressRing({
               fontVariantNumeric: 'tabular-nums',
               lineHeight: 1
             }}>
-              {displayValue}%
+              {shouldAnimate ? displayValue : Math.round(value)}%
             </span>
           )}
           {label && (
@@ -1272,9 +1093,7 @@ export function ProgressRing({
   )
 }
 
-// ============================================
 // GROUPED BAR CHART (Multiple series side by side)
-// ============================================
 export interface GroupedBarDataPoint {
   label: string
   values: number[]
@@ -1306,8 +1125,18 @@ export function GroupedBarChart({
   const [hasAnimated, setHasAnimated] = useState(!animated)
   const [hoveredBar, setHoveredBar] = useState<{ groupIndex: number; seriesIndex: number } | null>(null)
 
-  const allValues = data.flatMap(d => d.values)
-  const maxValue = Math.max(...allValues)
+  const domain = chartDomain(data.flatMap(group => group.values), true)
+  const baseline = chartRatio(0, domain) * 100
+  const positions = data.flatMap((group, groupIndex) => group.values.map((_, seriesIndex) => ({ groupIndex, seriesIndex })))
+  const current = positions.findIndex(point => point.groupIndex === hoveredBar?.groupIndex && point.seriesIndex === hoveredBar?.seriesIndex)
+  const active = positions[current]
+  const navigation = chartNavigation('Grouped bar chart', positions.length, active ? current : null,
+    index => setHoveredBar(index === null ? null : positions[index]))
+  const announcement = <ChartAnnouncement>{active && [
+    data[active.groupIndex].label,
+    series[active.seriesIndex]?.name ?? `Series ${active.seriesIndex + 1}`,
+    formatChartValue(finiteChartValue(data[active.groupIndex].values[active.seriesIndex])),
+  ].join('. ')}</ChartAnnouncement>
 
   useEffect(() => {
     if (animated) {
@@ -1318,7 +1147,8 @@ export function GroupedBarChart({
 
   if (horizontal) {
     return (
-      <div className="animate-fadeIn" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      <div {...navigation} className="animate-fadeIn" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        {announcement}
         {/* Legend */}
         {showLegend && (
           <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
@@ -1334,15 +1164,18 @@ export function GroupedBarChart({
         {/* Bars */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           {data.map((group, groupIndex) => (
-            <div key={group.label} style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+            <div key={groupIndex} style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
               {showLabels && (
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
                   {group.label}
                 </span>
               )}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                {group.values.map((value, seriesIndex) => {
-                  const percentage = (value / maxValue) * 100
+                {group.values.map((candidate, seriesIndex) => {
+                  const value = finiteChartValue(candidate)
+                  const endpoint = chartRatio(value ?? 0, domain) * 100
+                  const percentage = Math.abs(endpoint - baseline)
+                  const fill = series[seriesIndex]?.color || chartColor(seriesIndex)
                   const isHovered = hoveredBar?.groupIndex === groupIndex && hoveredBar?.seriesIndex === seriesIndex
 
                   return (
@@ -1351,15 +1184,18 @@ export function GroupedBarChart({
                       style={{ height: 20, backgroundColor: 'var(--bg-tertiary)', borderRadius: barRadius, position: 'relative', overflow: 'hidden' }}
                       onMouseEnter={() => setHoveredBar({ groupIndex, seriesIndex })}
                       onMouseLeave={() => setHoveredBar(null)}
+                      onPointerDown={event => { if (event.pointerType !== 'mouse') setHoveredBar({ groupIndex, seriesIndex }) }}
                     >
                       <div style={{
                         width: hasAnimated ? `${percentage}%` : '0%',
                         height: '100%',
-                        backgroundColor: series[seriesIndex]?.color || 'var(--brand-primary)',
+                        position: 'absolute',
+                        left: `${Math.min(baseline, endpoint)}%`,
+                        backgroundColor: fill,
                         borderRadius: barRadius,
                         transition: `width 0.6s cubic-bezier(0.4, 0, 0.2, 1) ${(groupIndex * series.length + seriesIndex) * 40}ms`,
                         transform: isHovered ? 'scaleY(1.1)' : 'scaleY(1)',
-                        boxShadow: isHovered ? `0 0 12px ${series[seriesIndex]?.color}50` : 'none'
+                        boxShadow: isHovered ? `0 0 12px color-mix(in srgb, ${fill} 31%, transparent)` : 'none'
                       }} />
 
                       {/* Tooltip */}
@@ -1367,7 +1203,7 @@ export function GroupedBarChart({
                         <div style={{
                           position: 'absolute',
                           top: '50%',
-                          left: Math.max(percentage, 20) + '%',
+                          left: Math.min(80, Math.max(endpoint, 20)) + '%',
                           transform: 'translate(-50%, -50%)',
                           backgroundColor: 'var(--bg-dropdown)',
                           padding: '0.25rem 0.5rem',
@@ -1379,7 +1215,7 @@ export function GroupedBarChart({
                           whiteSpace: 'nowrap',
                           zIndex: 10
                         }}>
-                          {series[seriesIndex]?.name}: {value}
+                          {series[seriesIndex]?.name ?? `Series ${seriesIndex + 1}`}: {formatChartValue(value)}
                         </div>
                       )}
                     </div>
@@ -1395,7 +1231,8 @@ export function GroupedBarChart({
 
   // Vertical grouped bars
   return (
-    <div className="animate-fadeIn" style={{ height, display: 'flex', flexDirection: 'column' }}>
+    <div {...navigation} className="animate-fadeIn" style={{ height, display: 'flex', flexDirection: 'column' }}>
+      {announcement}
       {/* Legend */}
       {showLegend && (
         <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
@@ -1420,7 +1257,7 @@ export function GroupedBarChart({
         }}>
           {data.map((group, groupIndex) => (
             <div
-              key={group.label}
+              key={groupIndex}
               style={{
                 flex: 1,
                 display: 'flex',
@@ -1430,15 +1267,18 @@ export function GroupedBarChart({
                 height: '100%'
               }}
             >
-              {group.values.map((value, seriesIndex) => {
-                const percentage = (value / maxValue) * 100
+              {group.values.map((candidate, seriesIndex) => {
+                const value = finiteChartValue(candidate)
+                const endpoint = chartRatio(value ?? 0, domain) * 100
+                const percentage = Math.abs(endpoint - baseline)
+                const fill = series[seriesIndex]?.color || chartColor(seriesIndex)
                 const isHovered = hoveredBar?.groupIndex === groupIndex && hoveredBar?.seriesIndex === seriesIndex
 
                 return (
                   <div
                     key={seriesIndex}
                     style={{
-                      width: `${100 / series.length - 4}%`,
+                      width: `${100 / Math.max(series.length, group.values.length, 1)}%`,
                       maxWidth: 32,
                       height: '100%',
                       display: 'flex',
@@ -1449,12 +1289,13 @@ export function GroupedBarChart({
                     }}
                     onMouseEnter={() => setHoveredBar({ groupIndex, seriesIndex })}
                     onMouseLeave={() => setHoveredBar(null)}
+                    onPointerDown={event => { if (event.pointerType !== 'mouse') setHoveredBar({ groupIndex, seriesIndex }) }}
                   >
                     {/* Tooltip */}
                     {isHovered && (
                       <div style={{
                         position: 'absolute',
-                        bottom: `${percentage + 5}%`,
+                        bottom: `${Math.max(baseline, endpoint) + 5}%`,
                         left: '50%',
                         transform: 'translateX(-50%)',
                         backgroundColor: 'var(--bg-dropdown)',
@@ -1465,7 +1306,7 @@ export function GroupedBarChart({
                         whiteSpace: 'nowrap',
                         zIndex: 10
                       }}>
-                        <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{value}</div>
+                        <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{formatChartValue(value)}</div>
                         <div style={{ fontSize: '0.6875rem', color: 'var(--text-muted)' }}>{series[seriesIndex]?.name}</div>
                       </div>
                     )}
@@ -1479,7 +1320,7 @@ export function GroupedBarChart({
                         opacity: hasAnimated ? 1 : 0,
                         transition: 'opacity 0.3s ease 0.5s'
                       }}>
-                        {value}
+                        {formatChartValue(value)}
                       </span>
                     )}
 
@@ -1492,13 +1333,13 @@ export function GroupedBarChart({
                       <div style={{
                         width: '100%',
                         height: hasAnimated ? `${percentage}%` : '0%',
-                        backgroundColor: series[seriesIndex]?.color || 'var(--brand-primary)',
+                        backgroundColor: fill,
                         borderRadius: barRadius,
                         transition: `height 0.6s cubic-bezier(0.4, 0, 0.2, 1) ${(groupIndex * series.length + seriesIndex) * 40}ms`,
                         position: 'absolute',
-                        bottom: 0,
+                        bottom: `${Math.min(baseline, endpoint)}%`,
                         transform: isHovered ? 'scaleX(1.15)' : 'scaleX(1)',
-                        boxShadow: isHovered ? `0 -4px 16px ${series[seriesIndex]?.color}60` : 'none'
+                        boxShadow: isHovered ? `0 -4px 16px color-mix(in srgb, ${fill} 38%, transparent)` : 'none'
                       }} />
                     </div>
                   </div>
@@ -1518,7 +1359,7 @@ export function GroupedBarChart({
             padding: '0 0.5rem'
           }}>
             {data.map((group, index) => (
-              <span key={group.label} style={{
+              <span key={index} style={{
                 flex: 1,
                 fontSize: '0.6875rem',
                 color: hoveredBar?.groupIndex === index ? 'var(--text-primary)' : 'var(--text-muted)',
@@ -1536,9 +1377,7 @@ export function GroupedBarChart({
   )
 }
 
-// ============================================
 // MULTI LINE CHART (Multiple series)
-// ============================================
 export interface LineSeriesData {
   name: string
   data: number[]
@@ -1577,14 +1416,12 @@ export function MultiLineChart({
   showXLabels = false
 }: MultiLineChartProps) {
   const [hasAnimated, setHasAnimated] = useState(!animated)
-  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
+  const [activeIndex, setHoveredIndex] = useState<number | null>(null)
   const chartRef = useRef<HTMLDivElement>(null)
-
-  const allValues = series.flatMap(s => s.data)
-  const maxValue = Math.max(...allValues)
-  const minValue = Math.min(...allValues)
-  const range = maxValue - minValue || 1
-  const dataLength = Math.max(...series.map(s => s.data.length))
+  const uniqueId = useId()
+  const domain = chartDomain(series.flatMap(item => item.data))
+  const dataLength = series.reduce((length, item) => Math.max(length, item.data.length), labels.length)
+  const hoveredIndex = activeIndex !== null && activeIndex < dataLength ? activeIndex : null
 
   useEffect(() => {
     if (animated) {
@@ -1596,24 +1433,17 @@ export function MultiLineChart({
   const paddingX = 2
   const paddingY = 10
 
-  const getPoints = (data: number[]) => data.map((value, index) => {
-    const xPercent = paddingX + (index / (dataLength - 1)) * (100 - paddingX * 2)
-    const yPercent = paddingY + (1 - (value - minValue) / range) * (100 - paddingY * 2)
-    return { x: xPercent, y: yPercent, value }
-  })
-
-  const getPath = (points: { x: number; y: number }[]) => {
-    if (smooth) {
-      return monotonePath(points)
-    }
-    return points.map((p, i) => i === 0 ? `M ${p.x} ${p.y}` : `L ${p.x} ${p.y}`).join(' ')
-  }
-
-  const uniqueId = `multiline-${Math.random().toString(36).substr(2, 9)}`
+  const getXPercent = (index: number) => paddingX + indexRatio(index, dataLength) * (100 - paddingX * 2)
+  const pointSets = series.map(item => Array.from(item.data, (candidate, index) => {
+    const value = finiteChartValue(candidate)
+    if (value === null) return null
+    return { x: getXPercent(index), y: paddingY + (1 - chartRatio(value, domain)) * (100 - paddingY * 2) }
+  }))
+  const paths = pointSets.map(points => plotPaths(points, smooth, 100 - paddingY + 8))
 
   // Handle mouse move to find nearest data point
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!chartRef.current) return
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement> | React.PointerEvent<HTMLDivElement>) => {
+    if (!chartRef.current || !dataLength) return
     const rect = chartRef.current.getBoundingClientRect()
     const x = e.clientX - rect.left
     const relativeX = x / rect.width
@@ -1628,12 +1458,10 @@ export function MultiLineChart({
     setHoveredIndex(clampedIndex)
   }
 
-  // Get X position for an index
-  const getXPercent = (index: number) => paddingX + (index / (dataLength - 1)) * (100 - paddingX * 2)
-
   // Generate Y axis values
   const yLabels = Array.from({ length: gridLines }).map((_, i) => {
-    const value = maxValue - (i / (gridLines - 1)) * range
+    const ratio = indexRatio(i, gridLines)
+    const value = domain[1] * (1 - ratio) + domain[0] * ratio
     return Math.round(value)
   })
 
@@ -1682,10 +1510,16 @@ export function MultiLineChart({
           {/* Chart area */}
           <div
             ref={chartRef}
+            {...chartNavigation('Multi-line chart', dataLength, hoveredIndex, setHoveredIndex)}
             style={{ flex: 1, height, position: 'relative', overflow: 'visible', cursor: 'crosshair' }}
             onMouseMove={handleMouseMove}
             onMouseLeave={() => setHoveredIndex(null)}
+            onPointerDown={event => { if (event.pointerType !== 'mouse') handleMouseMove(event) }}
           >
+            <ChartAnnouncement>{hoveredIndex !== null && [
+              labels[hoveredIndex] ?? hoveredIndex + 1,
+              ...series.map(item => `${item.name}: ${formatChartValue(finiteChartValue(item.data[hoveredIndex]))}`),
+            ].join('. ')}</ChartAnnouncement>
             {/* Grid SVG (no animation) */}
             <svg
               viewBox="0 0 100 100"
@@ -1696,7 +1530,7 @@ export function MultiLineChart({
               {showGrid && (
                 <g>
                   {Array.from({ length: gridLines }).map((_, i) => {
-                    const yPercent = paddingY + (i / (gridLines - 1)) * (100 - paddingY * 2)
+                    const yPercent = paddingY + indexRatio(i, gridLines) * (100 - paddingY * 2)
                     return (
                       <line
                         key={`h-${i}`}
@@ -1740,15 +1574,11 @@ export function MultiLineChart({
               </defs>
 
               {/* Areas (if enabled) */}
-              {showArea && series.map((s, seriesIndex) => {
-                const points = getPoints(s.data)
-                const pathData = getPath(points)
-                const areaPath = `${pathData} L ${points[points.length - 1].x} ${100 - paddingY + 8} L ${points[0].x} ${100 - paddingY + 8} Z`
-
+              {showArea && paths.map(({ area }, seriesIndex) => {
                 return (
                   <path
                     key={`area-${seriesIndex}`}
-                    d={areaPath}
+                    d={area}
                     fill={`url(#${uniqueId}-fill-${seriesIndex})`}
                     style={{
                       opacity: hasAnimated ? 1 : 0,
@@ -1760,13 +1590,10 @@ export function MultiLineChart({
 
               {/* Lines */}
               {series.map((s, seriesIndex) => {
-                const points = getPoints(s.data)
-                const pathData = getPath(points)
-
                 return (
                   <path
                     key={`line-${seriesIndex}`}
-                    d={pathData}
+                    d={paths[seriesIndex].line}
                     fill="none"
                     stroke={s.color}
                     strokeWidth="2.5"
@@ -1778,26 +1605,11 @@ export function MultiLineChart({
               })}
             </svg>
 
-        {/* Vertical indicator line */}
-        {hoveredIndex !== null && (
-          <div
-            style={{
-              position: 'absolute',
-              left: `${getXPercent(hoveredIndex)}%`,
-              top: 0,
-              bottom: 0,
-              width: 1,
-              backgroundColor: 'var(--text-muted)',
-              opacity: 0.4,
-              pointerEvents: 'none'
-            }}
-          />
-        )}
+        {hoveredIndex !== null && <ChartCursor x={getXPercent(hoveredIndex)} />}
 
         {/* Dots at hovered position */}
         {hoveredIndex !== null && series.map((s, seriesIndex) => {
-          const points = getPoints(s.data)
-          const point = points[hoveredIndex]
+          const point = pointSets[seriesIndex][hoveredIndex]
           if (!point) return null
 
           return (
@@ -1864,7 +1676,7 @@ export function MultiLineChart({
                     <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{s.name}</span>
                   </div>
                   <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                    {s.data[hoveredIndex]?.toLocaleString()}
+                    {formatChartValue(finiteChartValue(s.data[hoveredIndex]))}
                   </span>
                 </div>
               ))}
@@ -1876,8 +1688,7 @@ export function MultiLineChart({
         {showDots && hoveredIndex === null && (
           <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', pointerEvents: 'none', overflow: 'visible' }}>
             {series.map((s, seriesIndex) => {
-              const points = getPoints(s.data)
-              return points.map((point, pointIndex) => (
+              return pointSets[seriesIndex].map((point, pointIndex) => point && (
                 <div
                   key={`${seriesIndex}-${pointIndex}`}
                   style={{
@@ -1929,9 +1740,7 @@ export function MultiLineChart({
   )
 }
 
-// ============================================
 // STACKED AREA CHART
-// ============================================
 // Series of stacked filled areas. Optional normalize-to-100% mode for
 // allocation-over-time, cohort-share-of-total, or budget-by-segment.
 // API parallels MultiLineChart so swapping is mechanical.
@@ -1972,8 +1781,7 @@ export function StackedAreaChart({
   valueFormatter
 }: StackedAreaChartProps) {
   const [hasAnimated, setHasAnimated] = useState(!animated)
-  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
-  const chartRef = useRef<HTMLDivElement>(null)
+  const [activeIndex, setHoveredIndex] = useState<number | null>(null)
 
   useEffect(() => {
     if (animated) {
@@ -1982,41 +1790,51 @@ export function StackedAreaChart({
     }
   }, [animated])
 
-  if (series.length === 0 || series[0].data.length === 0) return null
+  const rows = adaptChartData(labels, series.map((item, index) => ({ key: String(index), data: item.data })))
+  const cols = rows.length
+  if (!series.length || !cols) return null
+  const hoveredIndex = activeIndex !== null && activeIndex < cols ? activeIndex : null
 
-  const cols = series[0].data.length
-  const totals: number[] = []
-  for (let c = 0; c < cols; c++) {
-    let s = 0
-    for (const ser of series) s += ser.data[c] ?? 0
-    totals.push(s)
-  }
-
-  const stacked: number[][] = series.map(() => new Array(cols).fill(0))
-  for (let col = 0; col < cols; col++) {
-    let acc = 0
-    for (let s = 0; s < series.length; s++) {
-      const raw = series[s].data[col] ?? 0
-      const v = normalize ? (totals[col] > 0 ? raw / totals[col] : 0) : raw
-      acc += v
-      stacked[s][col] = acc
+  const domainBounds: number[] = [0, 1]
+  const stackedRows = rows.map(({ values }) => {
+    const scale = Object.values(values).reduce<number>((max, value) => Math.max(max, Math.abs(value ?? 0)), 1)
+    let positiveTotal = 0
+    let negativeTotal = 0
+    for (const value of Object.values(values)) {
+      if (value !== null && value !== undefined) {
+        positiveTotal += Math.max(0, value / scale)
+        negativeTotal -= Math.min(0, value / scale)
+      }
     }
-  }
-
-  const maxStack = normalize ? 1 : Math.max(...totals, 1)
+    let positive = 0
+    let negative = 0
+    const segments = series.map((_, index) => {
+      const value = values[index]
+      if (value === null || value === undefined) return null
+      const denominator = value < 0 ? negativeTotal : positiveTotal
+      const display = normalize ? (denominator ? value / scale / denominator : 0) : value
+      const start = value < 0 ? negative : positive
+      const end = Math.min(Number.MAX_VALUE, Math.max(-Number.MAX_VALUE, start + display))
+      if (value < 0) negative = end
+      else positive = end
+      return { start, end, display }
+    })
+    domainBounds.push(negative, positive)
+    return segments
+  })
+  const domain = chartDomain(domainBounds, true)
   const padX = 2
   const padTop = 6
   const padBottom = 12
 
-  const xAt = (i: number) => padX + (i / Math.max(1, cols - 1)) * (100 - padX * 2)
+  const xAt = (i: number) => padX + indexRatio(i, cols) * (100 - padX * 2)
   const yAt = (v: number) => {
-    const ratio = maxStack > 0 ? v / maxStack : 0
-    return padTop + (1 - ratio) * (100 - padTop - padBottom)
+    return padTop + (1 - chartRatio(v, domain)) * (100 - padTop - padBottom)
   }
 
   const fmt = valueFormatter ?? ((v: number) => normalize ? `${(v * 100).toFixed(1)}%` : v.toFixed(2))
 
-  const onMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+  const onMouseMove = (e: React.MouseEvent<HTMLDivElement> | React.PointerEvent<HTMLDivElement>) => {
     if (!showTooltip) return
     const rect = e.currentTarget.getBoundingClientRect()
     const ratio = (e.clientX - rect.left) / rect.width
@@ -2026,10 +1844,19 @@ export function StackedAreaChart({
   const onMouseLeave = () => setHoveredIndex(null)
 
   return (
-    <div ref={chartRef} style={{ position: 'relative', width: '100%', height }}
+    <div {...(showTooltip && chartNavigation('Stacked area chart', cols, hoveredIndex, setHoveredIndex))}
+      style={{ position: 'relative', width: '100%', height }}
       onMouseMove={onMouseMove}
       onMouseLeave={onMouseLeave}
+      onPointerDown={event => { if (event.pointerType !== 'mouse') onMouseMove(event) }}
     >
+      {showTooltip && <ChartAnnouncement>{hoveredIndex !== null && [
+        rows[hoveredIndex].label,
+        ...series.map((item, index) => {
+          const value = stackedRows[hoveredIndex][index]?.display
+          return `${item.name}: ${value === undefined ? formatChartValue(null) : fmt(value)}`
+        }),
+      ].join('. ')}</ChartAnnouncement>}
       <svg
         viewBox="0 0 100 100"
         preserveAspectRatio="none"
@@ -2056,14 +1883,25 @@ export function StackedAreaChart({
         })}
 
         {series.map((s, idx) => {
-          const top = stacked[idx]
-          const bottom = idx === 0 ? new Array(cols).fill(0) : stacked[idx - 1]
-          const topPts = top.map((v, i) => `${xAt(i)},${yAt(v)}`)
-          const botPts = bottom.map((v, i) => `${xAt(i)},${yAt(v)}`).reverse()
+          const runs: { upper: string[]; lower: string[] }[] = []
+          let run: typeof runs[number] | undefined
+          stackedRows.forEach((row, index) => {
+            const segment = row[idx]
+            if (!segment) {
+              run = undefined
+              return
+            }
+            if (!run) {
+              run = { upper: [], lower: [] }
+              runs.push(run)
+            }
+            run.upper.push(`${xAt(index)},${yAt(segment.end)}`)
+            run.lower.push(`${xAt(index)},${yAt(segment.start)}`)
+          })
           return (
             <path
-              key={s.name}
-              d={`M ${topPts.join(' L ')} L ${botPts.join(' L ')} Z`}
+              key={idx}
+              d={runs.map(({ upper, lower }) => `M ${upper.join(' L ')} L ${lower.reverse().join(' L ')} Z`).join(' ')}
               fill={s.color}
               fillOpacity={hoveredIndex !== null ? 0.78 : 0.92}
               style={{ transition: 'fill-opacity 200ms ease' }}
@@ -2105,7 +1943,7 @@ export function StackedAreaChart({
         }}>
           {Array.from({ length: gridLines + 2 }).map((_, i) => {
             const ratio = 1 - i / (gridLines + 1)
-            const value = maxStack * ratio
+            const value = domain[1] * ratio + domain[0] * (1 - ratio)
             return (
               <span key={i} style={{
                 fontSize: 10,
@@ -2119,19 +1957,7 @@ export function StackedAreaChart({
         </div>
       )}
 
-      {showTooltip && hoveredIndex !== null && (
-        <div
-          style={{
-            position: 'absolute',
-            left: `${xAt(hoveredIndex)}%`,
-            top: 0,
-            bottom: 0,
-            width: 1,
-            backgroundColor: 'var(--border-color)',
-            pointerEvents: 'none'
-          }}
-        />
-      )}
+      {showTooltip && hoveredIndex !== null && <ChartCursor x={xAt(hoveredIndex)} />}
 
       {showTooltip && hoveredIndex !== null && (
         <div
@@ -2155,11 +1981,10 @@ export function StackedAreaChart({
               {labels[hoveredIndex]}
             </div>
           )}
-          {[...series].reverse().map(s => {
-            const raw = s.data[hoveredIndex] ?? 0
-            const display = normalize && totals[hoveredIndex] > 0 ? raw / totals[hoveredIndex] : raw
+          {series.map((s, index) => {
+            const display = stackedRows[hoveredIndex][index]?.display
             return (
-              <div key={s.name} style={{
+              <div key={index} style={{
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
@@ -2173,20 +1998,18 @@ export function StackedAreaChart({
                   {s.name}
                 </span>
                 <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 500 }}>
-                  {fmt(display)}
+                  {display === undefined ? formatChartValue(null) : fmt(display)}
                 </span>
               </div>
             )
-          })}
+          }).reverse()}
         </div>
       )}
     </div>
   )
 }
 
-// ============================================
 // STACKED BAR (horizontal segmented)
-// ============================================
 // One horizontal bar with multiple coloured segments. Distinct from the
 // vertical BarChart (one bar per category): use this to show a single
 // breakdown like asset mix, budget split, capacity by team, plan
@@ -2224,11 +2047,23 @@ export function StackedBar({
     }
   }, [animated])
 
-  const total = data.reduce((s, d) => s + d.value, 0)
-  const fmt = valueFormatter ?? ((v: number, t: number) => t > 0 ? `${((v / t) * 100).toFixed(1)}%` : '0%')
+  const total = data.reduce((sum, item) => sum + Math.max(0, finiteChartValue(item.value) ?? 0), 0)
+  const fmt = (value: number) => {
+    const finite = finiteChartValue(value)
+    if (finite === null) return formatChartValue(null)
+    if (valueFormatter) return valueFormatter(finite, total)
+    return total > 0 ? `${((Math.max(0, finite) / total) * 100).toFixed(1)}%` : '0%'
+  }
+  const active = hoveredIndex === null ? undefined : data[hoveredIndex]
+  const activeLabel = active ? `${active.label}: ${fmt(active.value)}` : undefined
 
   return (
-    <div style={{ width: '100%' }}>
+    <div {...(showTooltip && chartNavigation('Stacked bar', data.length, active ? hoveredIndex : null, setHoveredIndex))}
+      style={{ width: '100%', position: 'relative' }}>
+      {showTooltip && <>
+        <ChartAnnouncement>{activeLabel}</ChartAnnouncement>
+        <ChartTooltip visible={Boolean(activeLabel)}>{activeLabel}</ChartTooltip>
+      </>}
       <div
         role="img"
         aria-label={`Stacked bar with ${data.length} segments`}
@@ -2242,24 +2077,24 @@ export function StackedBar({
         }}
       >
         {data.map((segment, i) => {
-          const pct = total > 0 ? segment.value / total : 0
+          const pct = total > 0 ? Math.max(0, finiteChartValue(segment.value) ?? 0) / total : 0
           const isHovered = hoveredIndex === i
           return (
             <div
               key={i}
               onMouseEnter={() => showTooltip && setHoveredIndex(i)}
               onMouseLeave={() => showTooltip && setHoveredIndex(null)}
+              onPointerDown={event => { if (showTooltip && event.pointerType !== 'mouse') setHoveredIndex(i) }}
               style={{
                 width: hasAnimated ? `${pct * 100}%` : 0,
                 height: '100%',
-                backgroundColor: segment.color || 'var(--brand-primary)',
+                backgroundColor: segment.color || chartColor(i),
                 transition: animated
                   ? `width 0.9s cubic-bezier(0.16, 1, 0.3, 1) ${i * 80}ms, opacity 200ms ease`
                   : 'opacity 200ms ease',
                 opacity: hoveredIndex !== null && !isHovered ? 0.55 : 1,
                 cursor: showTooltip ? 'default' : 'auto'
               }}
-              title={showTooltip ? `${segment.label} ${fmt(segment.value, total)}` : undefined}
             />
           )
         })}
@@ -2283,7 +2118,7 @@ export function StackedBar({
                 width: 10,
                 height: 10,
                 borderRadius: 3,
-                backgroundColor: segment.color || 'var(--brand-primary)'
+                backgroundColor: segment.color || chartColor(i)
               }} />
               <span style={{ color: 'var(--text-secondary)' }}>{segment.label}</span>
               <span style={{
@@ -2292,7 +2127,7 @@ export function StackedBar({
                 fontFamily: "'IBM Plex Mono', ui-monospace, monospace",
                 fontVariantNumeric: 'tabular-nums lining-nums'
               }}>
-                {fmt(segment.value, total)}
+                {fmt(segment.value)}
               </span>
             </span>
           ))}

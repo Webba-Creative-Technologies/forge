@@ -1,37 +1,38 @@
 interface LayoutIdEntry {
   rect: DOMRect
   element: HTMLElement
-  opacity: number
+  retired: boolean
 }
 
 class LayoutIdRegistryClass {
   private entries = new Map<string, LayoutIdEntry>()
 
   register(id: string, element: HTMLElement) {
-    this.entries.set(id, {
+    const entry: LayoutIdEntry = {
       rect: element.getBoundingClientRect(),
       element,
-      opacity: 1
-    })
+      retired: false
+    }
+    this.entries.set(id, entry)
+    return entry
   }
 
   snapshot(id: string): LayoutIdEntry | undefined {
     const entry = this.entries.get(id)
-    if (entry) {
-      // Capture current rect before unmount
+    if (entry && !entry.retired && entry.element.isConnected) {
       return { ...entry, rect: entry.element.getBoundingClientRect() }
     }
-    return undefined
+    return entry
   }
 
-  unregister(id: string) {
-    this.entries.delete(id)
-  }
-
-  get(id: string) {
-    return this.entries.get(id)
+  release(id: string, entry: LayoutIdEntry) {
+    if (this.entries.get(id) !== entry) return
+    if (entry.element.isConnected) entry.rect = entry.element.getBoundingClientRect()
+    entry.retired = true
+    setTimeout(() => {
+      if (this.entries.get(id) === entry) this.entries.delete(id)
+    }, 100)
   }
 }
 
 export const layoutIdRegistry = new LayoutIdRegistryClass()
-export type { LayoutIdEntry }

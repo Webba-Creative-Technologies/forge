@@ -1,7 +1,9 @@
-import { useRef, useLayoutEffect } from 'react'
+import { useRef, useEffect, useLayoutEffect } from 'react'
 import { DURATIONS, EASINGS } from './tokens'
 import type { DurationKey, EasingKey } from './tokens'
 import type { MotionTransition } from './Motion'
+
+const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
 type LayoutProp = boolean | 'position' | 'size'
 
@@ -17,62 +19,91 @@ function resolveEasingString(value: EasingKey | string | undefined): string {
   return value
 }
 
+export function playLayoutTransform(
+  el: HTMLElement,
+  inverse: string,
+  duration: number,
+  easing: string,
+  fadeIn = false
+): Animation | undefined {
+  if (duration <= 0 || typeof el.animate !== 'function') return
+  const { transform, transformOrigin, opacity } = getComputedStyle(el)
+  try {
+    return el.animate([
+      {
+        transform: transform === 'none' ? inverse : `${inverse} ${transform}`,
+        transformOrigin: '0px 0px',
+        ...(fadeIn ? { opacity: 0 } : {})
+      },
+      { transform, transformOrigin, ...(fadeIn ? { opacity } : {}) },
+    ], { duration, easing })
+  } catch {
+    // The element already occupies its final layout if WAAPI rejects the timing.
+  }
+}
+
+function getLayoutRect(el: HTMLElement): { left: number; top: number; width: number; height: number } {
+  const { left, top, width, height } = el.getBoundingClientRect()
+  for (let ancestor: HTMLElement | null = el; ancestor; ancestor = ancestor.parentElement) {
+    if (getComputedStyle(ancestor).position === 'fixed') return { left, top, width, height }
+  }
+  const viewport = el.ownerDocument.defaultView
+  return { left: left + (viewport?.scrollX ?? 0), top: top + (viewport?.scrollY ?? 0), width, height }
+}
+
 export function useLayoutAnimation(
   ref: React.RefObject<HTMLElement>,
   layout: LayoutProp | undefined,
   transition?: MotionTransition,
   reducedMotion?: boolean
 ) {
-  const prevRect = useRef<DOMRect | null>(null)
+  const prevRect = useRef<ReturnType<typeof getLayoutRect> | null>(null)
+  const playback = useRef<Animation | undefined>(undefined)
 
-  useLayoutEffect(() => {
-    if (!layout || reducedMotion) return
+  useBrowserLayoutEffect(() => () => playback.current?.cancel(), [])
+
+  useBrowserLayoutEffect(() => {
     const el = ref.current
-    if (!el) return
-
-    const newRect = el.getBoundingClientRect()
-    const oldRect = prevRect.current
-
-    if (oldRect) {
-      const dx = oldRect.left - newRect.left
-      const dy = oldRect.top - newRect.top
-      const sw = oldRect.width / newRect.width
-      const sh = oldRect.height / newRect.height
-
-      const hasPositionChange =
-        layout !== 'size' && (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5)
-      const hasSizeChange =
-        layout !== 'position' && (Math.abs(sw - 1) > 0.01 || Math.abs(sh - 1) > 0.01)
-
-      if (hasPositionChange || hasSizeChange) {
-        // INVERT: apply inverse transform so element appears at old position
-        const transforms: string[] = []
-        if (hasPositionChange) transforms.push(`translate(${dx}px, ${dy}px)`)
-        if (hasSizeChange) transforms.push(`scale(${sw}, ${sh})`)
-
-        el.style.transform = transforms.join(' ')
-        el.style.transformOrigin = '0 0'
-
-        // Force reflow so the inverse transform is painted
-        el.getBoundingClientRect()
-
-        // PLAY: animate to identity (the actual new position)
-        const duration = resolveDurationMs(transition?.duration)
-        const easing = resolveEasingString(transition?.easing)
-
-        el.style.transition = `transform ${duration}ms ${easing}`
-        el.style.transform = 'none'
-
-        const cleanup = () => {
-          el.style.transition = ''
-          el.style.transform = ''
-          el.style.transformOrigin = ''
-          el.removeEventListener('transitionend', cleanup)
-        }
-        el.addEventListener('transitionend', cleanup, { once: true })
-      }
+    const active = playback.current
+    if (!layout || reducedMotion || !el) {
+      active?.cancel()
+      playback.current = undefined
+      prevRect.current = null
+      return
     }
 
+    const previousTarget = prevRect.current
+    const projection = active?.playState === 'running' ? active.effect : null
+    const oldRect = projection ? getLayoutRect(el) : previousTarget
+    if (active && projection) active.effect = null
+
+    // Measure final geometry before a native width or height transition can obscure it.
+    const nativeTransition = el.style.getPropertyValue('transition-property')
+    const nativePriority = el.style.getPropertyPriority('transition-property')
+    el.style.setProperty('transition-property', 'none', 'important')
+    const newRect = getLayoutRect(el)
+    if (nativeTransition) el.style.setProperty('transition-property', nativeTransition, nativePriority)
+    else el.style.removeProperty('transition-property')
     prevRect.current = newRect
+    if (active && projection && previousTarget &&
+        Math.abs(previousTarget.left - newRect.left) < 0.5 && Math.abs(previousTarget.top - newRect.top) < 0.5 &&
+        Math.abs(previousTarget.width - newRect.width) < 0.5 && Math.abs(previousTarget.height - newRect.height) < 0.5) {
+      active.effect = projection
+      return
+    }
+    active?.cancel()
+    playback.current = undefined
+    if (!oldRect?.width || !oldRect.height || !newRect.width || !newRect.height) return
+
+    const dx = oldRect.left - newRect.left
+    const dy = oldRect.top - newRect.top
+    const sw = oldRect.width / newRect.width
+    const sh = oldRect.height / newRect.height
+    const transforms: string[] = []
+    if (layout !== 'size' && (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5)) transforms.push(`translate(${dx}px, ${dy}px)`)
+    if (layout !== 'position' && (Math.abs(sw - 1) > 0.01 || Math.abs(sh - 1) > 0.01)) transforms.push(`scale(${sw}, ${sh})`)
+    if (transforms.length) {
+      playback.current = playLayoutTransform(el, transforms.join(' '), resolveDurationMs(transition?.duration), resolveEasingString(transition?.easing))
+    }
   })
 }

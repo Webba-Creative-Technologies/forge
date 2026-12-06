@@ -1,0 +1,28 @@
+[data-slot="countdown"] {
+  --clock-number: 1.875rem; --clock-label: .75rem; --clock-gap: .625rem; --clock-tile: 4.5rem;
+  display: inline-flex; align-items: stretch; max-width: 100%; gap: var(--clock-gap);
+  color: var(--text-primary); font-variant-numeric: tabular-nums;
+}
+[data-slot="countdown"][data-size="sm"] { --clock-number: 1.25rem; --clock-label: .6875rem; --clock-gap: .375rem; --clock-tile: 3.5rem; }
+[data-slot="countdown"][data-size="lg"] { --clock-number: 2.5rem; --clock-label: .875rem; --clock-gap: .75rem; --clock-tile: 5.5rem; }
+[data-slot="countdown"] [data-unit] { position: relative; display: grid; align-content: start; justify-items: center; min-width: 0; gap: .25rem; }
+[data-slot="countdown-value"] { font-size: var(--clock-number); font-weight: 600; line-height: 1.1; overflow-wrap: anywhere; }
+[data-slot="countdown-label"] { color: var(--text-secondary); font-size: var(--clock-label); line-height: 1.3; overflow-wrap: anywhere; text-align: center; }
+[data-slot="countdown"][data-variant="default"] { gap: calc(var(--clock-gap) + .5em); }
+[data-slot="countdown-separator"] { color: var(--text-muted); font-size: var(--clock-number); line-height: 1.1; }
+[data-slot="countdown"][data-variant="default"] > [data-unit] > [data-slot="countdown-separator"] { position: absolute; inset-inline-start: 100%; top: 0; width: calc(var(--clock-gap) + .5em); text-align: center; font-size: calc(var(--clock-number) * .75); line-height: 1.45; }
+[data-slot="countdown"][data-variant="cards"] {
+  display: inline-grid; gap: .375rem; width: min(100%, calc(var(--clock-units) * (var(--clock-tile) + .375rem) - .375rem));
+  grid-template-columns: repeat(var(--clock-units), minmax(0, 1fr));
+}
+[data-slot="countdown"][data-variant="compact"] { align-items: baseline; gap: 0; }
+[data-slot="countdown"][data-variant="compact"] > [data-unit] { display: inline-flex; align-items: baseline; gap: 0; }
+[data-slot="countdown"][data-variant="compact"] :is([data-slot="countdown-value"], [data-slot="countdown-separator"]) { font-size: calc(var(--clock-number) * .7); }
+[data-slot="countdown"][data-variant="compact"] [data-slot="countdown-label"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+[data-slot="timer"], [data-slot="pomodoro-timer"] { display: flex; flex-direction: column; align-items: center; gap: .75rem; max-width: 100%; }
+[data-slot="timer-reading"], [data-slot="simple-countdown"] { font-variant-numeric: tabular-nums; }
+[data-slot="timer-reading"] { font-size: 2.5rem; font-weight: 600; line-height: 1.15; color: var(--text-primary); }
+[data-slot="timer"][data-size="sm"] [data-slot="timer-reading"] { font-size: 1.5rem; }
+[data-slot="timer"][data-size="lg"] [data-slot="timer-reading"] { font-size: 3rem; }
+[data-slot="timer-controls"] { display: flex; align-items: center; gap: .5rem; }
+[data-slot="timer-session"] { font-size: .8125rem; color: var(--text-secondary); }

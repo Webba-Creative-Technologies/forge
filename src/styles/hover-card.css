@@ -1,0 +1,9 @@
+[data-slot="hover-card-trigger"] { display: inline-flex; align-items: center; }
+[data-slot="hover-card-content"] {
+  box-sizing: border-box; width: 16rem; max-width: calc(100vw - 1rem); padding: .75rem;
+  border: 1px solid var(--border-color); border-radius: var(--radius-md); outline: none;
+  color: var(--text-primary); background: var(--bg-dropdown); box-shadow: var(--shadow-popover);
+  overflow-wrap: anywhere; font-size: .875rem; line-height: 1.45; z-index: var(--forge-modal-portal-z, 210);
+}
+[data-slot="hover-card-content"][data-compact] { width: max-content; min-width: min(9.375rem, calc(100vw - 1rem)); }
+[data-slot="hover-card-positioner"] { z-index: var(--forge-modal-portal-z, 210); }

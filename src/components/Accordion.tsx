@@ -1,369 +1,227 @@
-import React, { useState, useRef, useEffect, ReactNode, createContext, useContext } from 'react'
+import React, { createContext, forwardRef, useContext, useId, useState, type ReactNode } from 'react'
 import { ChevronDown20Regular } from '@fluentui/react-icons'
-import { useInteractionState } from '../hooks/useInteractionState'
+import { useAccordionSlide } from './useAccordionSlide'
+import { accordionContentStyle, accordionHeadingStyle, accordionItemStyle, accordionRootStyle, accordionTriggerStyle, getAccordionPresentation, type AccordionPresentationProps } from './accordionStyles'
 
-// ============================================
-// ACCORDION CONTEXT
-// ============================================
-interface AccordionContextValue {
-  expandedItems: Set<string>
-  toggleItem: (id: string) => void
-  multiple: boolean
-}
-
-const AccordionContext = createContext<AccordionContextValue | null>(null)
-
-// ============================================
-// ACCORDION
-// ============================================
-interface AccordionProps {
+interface AccordionSharedProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'onChange' | 'dir'>, AccordionPresentationProps {
   children: ReactNode
-  defaultExpanded?: string | string[]
-  multiple?: boolean
-  onChange?: (expanded: string[]) => void
-  className?: string
-  style?: React.CSSProperties
+  /** Whether the last open item can close in single mode. */
+  collapsible?: boolean
+  disabled?: boolean
+  orientation?: 'horizontal' | 'vertical'
+  dir?: 'ltr' | 'rtl'
+  /** Wrap arrow-key focus at either end. @default true */
+  loopFocus?: boolean
+  variant?: 'default' | 'bordered'
 }
 
-export function Accordion({
-  children,
-  defaultExpanded,
-  multiple = false,
-  onChange,
-  className,
-  style
-}: AccordionProps) {
-  const [expandedItems, setExpandedItems] = useState<Set<string>>(() => {
-    if (!defaultExpanded) return new Set()
-    return new Set(Array.isArray(defaultExpanded) ? defaultExpanded : [defaultExpanded])
-  })
+export type AccordionProps = AccordionSharedProps & (
+  | { type?: 'single'; value?: string; defaultValue?: string; onValueChange?: (value: string) => void }
+  | { type: 'multiple'; value?: string[]; defaultValue?: string[]; onValueChange?: (value: string[]) => void }
+)
 
-  const toggleItem = (id: string) => {
-    setExpandedItems(prev => {
-      const newSet = new Set(prev)
+const AccordionContext = createContext<{
+  values: string[]
+  toggle: (value: string) => void
+  disabled: boolean
+  lockOpen: boolean
+  orientation: 'horizontal' | 'vertical'
+} | null>(null)
 
-      if (newSet.has(id)) {
-        newSet.delete(id)
-      } else {
-        if (!multiple) {
-          newSet.clear()
-        }
-        newSet.add(id)
-      }
+function itemValues(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value : value ? [value] : []
+}
 
-      onChange?.(Array.from(newSet))
-      return newSet
-    })
+export const Accordion = forwardRef<HTMLDivElement, AccordionProps>(function Accordion(props, ref) {
+  const {
+    type, value, defaultValue, onValueChange,
+    disabled = false, collapsible = false, orientation = 'vertical', loopFocus = true,
+    variant = 'default', animated = true, hoverEffect = 'solid', onKeyDown, children, style, ...dom
+  } = props
+  const attach = useAccordionSlide(ref, animated)
+  const allowsMultiple = type === 'multiple'
+  const [local, setLocal] = useState(() => itemValues(defaultValue))
+  const values = value === undefined ? local : itemValues(value)
+  const lockOpen = !allowsMultiple && !collapsible
+
+  function toggle(id: string) {
+    if (disabled || (lockOpen && values.includes(id))) return
+    const next = values.includes(id) ? values.filter(current => current !== id) : allowsMultiple ? [...values, id] : [id]
+    if (value === undefined) setLocal(next)
+    if (props.type === 'multiple') props.onValueChange?.(next)
+    else props.onValueChange?.(next[0] ?? '')
+  }
+
+  function navigate(event: React.KeyboardEvent<HTMLDivElement>) {
+    onKeyDown?.(event)
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    const root = event.currentTarget
+    const target = event.target
+    if (!(target instanceof HTMLButtonElement) || !target.hasAttribute('data-accordion-trigger') || target.closest('[data-accordion-root]') !== root) return
+    const horizontal = orientation === 'horizontal'
+    const rtl = horizontal && getComputedStyle(root).direction === 'rtl'
+    const nextKey = horizontal ? rtl ? 'ArrowLeft' : 'ArrowRight' : 'ArrowDown'
+    const previousKey = horizontal ? rtl ? 'ArrowRight' : 'ArrowLeft' : 'ArrowUp'
+    if (!['Home', 'End', nextKey, previousKey].includes(event.key)) return
+    const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>('button[data-accordion-trigger]:enabled'))
+      .filter(button => button.closest('[data-accordion-root]') === root)
+    const index = buttons.indexOf(target)
+    if (index === -1) return
+    let next = index + (event.key === nextKey ? 1 : -1)
+    if (event.key === 'Home') next = 0
+    if (event.key === 'End') next = buttons.length - 1
+    if (loopFocus) next = (next + buttons.length) % buttons.length
+    event.preventDefault()
+    buttons[next]?.focus()
   }
 
   return (
-    <AccordionContext.Provider value={{ expandedItems, toggleItem, multiple }}>
-      <div className={className || "animate-fadeIn"} style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 2,
-        borderRadius: 'var(--radius-lg)',
-        overflow: 'hidden',
-        ...style
-      }}>
+    <AccordionContext.Provider value={{ values, toggle, disabled, lockOpen, orientation }}>
+      <div {...dom} ref={attach} data-accordion-root="" data-orientation={orientation} data-disabled={disabled || undefined}
+        onKeyDown={navigate} style={{
+          ...accordionRootStyle, ...getAccordionPresentation(hoverEffect), flexDirection: orientation === 'horizontal' ? 'row' : 'column',
+          ...(variant === 'bordered' && { border: '1px solid var(--border-color)' }), ...style,
+        }}>
         {children}
       </div>
     </AccordionContext.Provider>
   )
+})
+
+const ItemContext = createContext<{
+  open: boolean
+  disabled: boolean
+  locked: boolean
+  toggle: () => void
+  triggerId: string
+  panelId: string
+  orientation: 'horizontal' | 'vertical'
+} | null>(null)
+const HeaderContext = createContext(false)
+
+function useItem() {
+  const item = useContext(ItemContext)
+  if (!item) throw new Error('Accordion parts must be rendered inside AccordionItem.')
+  return item
 }
 
-// ============================================
-// ACCORDION ITEM
-// ============================================
-interface AccordionItemProps {
-  id: string
-  title: string
-  subtitle?: string
+export interface AccordionItemProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'title'> {
+  /** Stable selection key. */
+  value: string
+  /** Generates the trigger and content for a compact Forge item. */
+  title?: ReactNode
+  subtitle?: ReactNode
   icon?: ReactNode
-  children: ReactNode
-  disabled?: boolean
   badge?: ReactNode
-  className?: string
-  style?: React.CSSProperties
+  disabled?: boolean
+  children: ReactNode
 }
 
-export function AccordionItem({
-  id,
-  title,
-  subtitle,
-  icon,
-  children,
-  disabled = false,
-  badge,
-  className,
-  style
-}: AccordionItemProps) {
-  const context = useContext(AccordionContext)
-  const contentRef = useRef<HTMLDivElement>(null)
-  const [contentHeight, setContentHeight] = useState(0)
-  const { hovered, pressed, bind } = useInteractionState({ enabled: !disabled })
-
-  if (!context) {
-    throw new Error('AccordionItem must be used within an Accordion')
-  }
-
-  const { expandedItems, toggleItem } = context
-  const isExpanded = expandedItems.has(id)
-
-  useEffect(() => {
-    if (contentRef.current) {
-      setContentHeight(contentRef.current.scrollHeight)
-    }
-  }, [children, isExpanded])
-
+export const AccordionItem = forwardRef<HTMLDivElement, AccordionItemProps>(function AccordionItem({
+  value, id, title, subtitle, icon, badge, disabled = false, children, style, ...dom
+}, ref) {
+  const root = useContext(AccordionContext)
+  const uid = useId()
+  if (!root) throw new Error('AccordionItem must be rendered inside Accordion.')
+  const itemKey = value
+  const open = root.values.includes(itemKey)
+  const inactive = root.disabled || disabled
   return (
-    <div className={className} style={{
-      backgroundColor: 'var(--bg-secondary)',
-      opacity: disabled ? 0.5 : 1,
-      pointerEvents: disabled ? 'none' : 'auto',
-      ...style
+    <ItemContext.Provider value={{
+      open, disabled: inactive, locked: open && root.lockOpen, toggle: () => root.toggle(itemKey),
+      triggerId: uid + '-trigger', panelId: uid + '-panel', orientation: root.orientation,
     }}>
-      {/* Header */}
-      <button
-        onClick={() => toggleItem(id)}
-        disabled={disabled}
-        aria-expanded={isExpanded}
-        aria-controls={`accordion-panel-${id}`}
-        id={`accordion-trigger-${id}`}
-        {...bind}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.75rem',
-          width: '100%',
-          padding: '1rem 1.25rem',
-          backgroundColor: hovered && !disabled ? 'var(--bg-tertiary)' : 'transparent',
-          border: 'none',
-          color: 'var(--text-primary)',
-          cursor: disabled ? 'not-allowed' : 'pointer',
-          textAlign: 'left',
-          transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
-          transform: pressed && !disabled ? 'scale(0.97)' : 'scale(1)'
-        }}
-      >
-        {/* Icon */}
-        {icon && (
-          <span style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'var(--text-primary)',
-            flexShrink: 0
-          }}>
-            {icon}
-          </span>
-        )}
-
-        {/* Title & subtitle */}
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{
-            fontSize: '0.9375rem',
-            fontWeight: 500,
-            color: 'var(--text-primary)'
-          }}>
-            {title}
-          </div>
-          {subtitle && (
-            <div style={{
-              fontSize: '0.8125rem',
-              color: 'var(--text-muted)',
-              marginTop: 2
-            }}>
-              {subtitle}
-            </div>
+      <HeaderContext.Provider value={false}>
+        <div {...dom} ref={ref} data-state={open ? 'open' : 'closed'}
+          data-disabled={inactive || undefined} data-orientation={root.orientation}
+          style={{ ...accordionItemStyle, ...(inactive && { opacity: 0.5 }), ...style }}>
+          {title === undefined ? children : (
+            <>
+              <AccordionTrigger>
+                {icon && <span aria-hidden="true" style={{ display: 'inline-flex', flexShrink: 0 }}>{icon}</span>}
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span data-accordion-label="">{title}</span>
+                  {subtitle && <span style={{ display: 'block', color: 'var(--text-muted)', fontSize: '0.8125rem', marginTop: 2 }}>{subtitle}</span>}
+                </span>
+                {badge}
+              </AccordionTrigger>
+              <AccordionContent keepMounted style={icon ? { paddingInlineStart: '3rem' } : undefined}>{children}</AccordionContent>
+            </>
           )}
         </div>
-
-        {/* Badge */}
-        {badge}
-
-        {/* Chevron */}
-        <ChevronDown20Regular
-          style={{
-            fontSize: 20,
-            color: 'var(--text-muted)',
-            transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
-            transition: 'transform 0.25s ease',
-            flexShrink: 0
-          }}
-        />
-      </button>
-
-      {/* Content */}
-      <div
-        role="region"
-        id={`accordion-panel-${id}`}
-        aria-labelledby={`accordion-trigger-${id}`}
-        hidden={!isExpanded}
-        style={{
-          height: isExpanded ? contentHeight : 0,
-          overflow: 'hidden',
-          transition: 'height 0.25s ease'
-        }}
-      >
-        <div ref={contentRef} style={{
-          padding: '0 1.25rem 1.25rem',
-          paddingLeft: icon ? '3rem' : '1.25rem'
-        }}>
-          {children}
-        </div>
-      </div>
-    </div>
+      </HeaderContext.Provider>
+    </ItemContext.Provider>
   )
+})
+
+export interface AccordionHeaderProps extends React.HTMLAttributes<HTMLHeadingElement> {
+  level?: 1 | 2 | 3 | 4 | 5 | 6
 }
-
-// ============================================
-// COLLAPSIBLE (standalone, simpler version)
-// ============================================
-interface CollapsibleProps {
-  title: string
-  children: ReactNode
-  defaultOpen?: boolean
-  icon?: ReactNode
-  headerAction?: ReactNode
-  variant?: 'default' | 'ghost' | 'card'
-}
-
-export function Collapsible({
-  title,
-  children,
-  defaultOpen = false,
-  icon,
-  headerAction,
-  variant = 'default'
-}: CollapsibleProps) {
-  const [isOpen, setIsOpen] = useState(defaultOpen)
-  const contentRef = useRef<HTMLDivElement>(null)
-  const [contentHeight, setContentHeight] = useState(0)
-  const { hovered, pressed, bind } = useInteractionState()
-
-  useEffect(() => {
-    if (contentRef.current) {
-      setContentHeight(contentRef.current.scrollHeight)
-    }
-  }, [children, isOpen])
-
-  const variantStyles = {
-    default: {
-      container: {
-        backgroundColor: 'var(--bg-secondary)',
-        borderRadius: 'var(--radius-lg)',
-        overflow: 'hidden'
-      },
-      header: {
-        padding: '1rem 1.25rem'
-      },
-      content: {
-        padding: '0 1.25rem 1.25rem'
-      }
-    },
-    ghost: {
-      container: {
-        backgroundColor: 'transparent'
-      },
-      header: {
-        padding: '0.75rem 0'
-      },
-      content: {
-        padding: '0 0 0.75rem'
-      }
-    },
-    card: {
-      container: {
-        backgroundColor: 'var(--bg-secondary)',
-        border: '1px solid var(--border-color)',
-        borderRadius: 'var(--radius-lg)',
-        overflow: 'hidden'
-      },
-      header: {
-        padding: '1rem 1.25rem',
-        borderBottom: isOpen ? '1px solid var(--border-subtle)' : 'none'
-      },
-      content: {
-        padding: '1rem 1.25rem'
-      }
-    }
-  }
-
-  const styles = variantStyles[variant]
-
+export const AccordionHeader = forwardRef<HTMLHeadingElement, AccordionHeaderProps>(function AccordionHeader({
+  level = 3, children, style, ...dom
+}, ref) {
+  const item = useItem()
+  const Heading = ('h' + level) as 'h3'
   return (
-    <div style={styles.container}>
-      {/* Header */}
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        {...bind}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.75rem',
-          width: '100%',
-          backgroundColor: hovered ? 'var(--bg-tertiary)' : 'transparent',
-          border: 'none',
-          color: 'var(--text-primary)',
-          cursor: 'pointer',
-          textAlign: 'left',
-          transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
-          transform: pressed ? 'scale(0.97)' : 'scale(1)',
-          ...styles.header
-        }}
-      >
-        {/* Icon */}
-        {icon && (
-          <span style={{ display: 'flex', color: 'var(--text-primary)' }}>
-            {icon}
-          </span>
-        )}
-
-        {/* Title */}
-        <span style={{
-          flex: 1,
-          fontSize: '0.9375rem',
-          fontWeight: 500
-        }}>
-          {title}
-        </span>
-
-        {/* Header action */}
-        {headerAction && (
-          <span onClick={e => e.stopPropagation()}>
-            {headerAction}
-          </span>
-        )}
-
-        {/* Chevron */}
-        <ChevronDown20Regular
-          style={{
-            fontSize: 20,
-            color: 'var(--text-muted)',
-            transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-            transition: 'transform 0.25s ease'
-          }}
-        />
-      </button>
-
-      {/* Content */}
-      <div style={{
-        height: isOpen ? contentHeight : 0,
-        overflow: 'hidden',
-        transition: 'height 0.25s ease'
-      }}>
-        <div ref={contentRef} style={styles.content}>
-          {children}
-        </div>
-      </div>
-    </div>
+    <HeaderContext.Provider value>
+      <Heading {...dom} ref={ref} data-state={item.open ? 'open' : 'closed'} data-disabled={item.disabled || undefined}
+        data-orientation={item.orientation} style={{ ...accordionHeadingStyle, ...style }}>{children}</Heading>
+    </HeaderContext.Provider>
   )
+})
+
+export interface AccordionTriggerProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'id'> {
+  /** Replaces the trailing chevron. Pass null to hide it. */
+  indicator?: ReactNode
 }
 
-// ============================================
+export const AccordionTrigger = forwardRef<HTMLButtonElement, AccordionTriggerProps>(function AccordionTrigger({
+  children, indicator, onClick, disabled, style, ...dom
+}, ref) {
+  const item = useItem()
+  const hasHeading = useContext(HeaderContext)
+  const inactive = item.disabled || disabled
+  const button = (
+    <button {...dom} ref={ref} type="button" data-forge-part="accordion-trigger"
+      id={item.triggerId} data-accordion-trigger="" data-state={item.open ? 'open' : 'closed'}
+      data-disabled={inactive || undefined} data-orientation={item.orientation} disabled={inactive}
+      aria-expanded={item.open} aria-controls={item.panelId} aria-disabled={item.locked || undefined}
+      onClick={event => { onClick?.(event); if (!event.defaultPrevented && !inactive && !item.locked) item.toggle() }}
+      style={{ ...accordionTriggerStyle,
+        ...(inactive && { cursor: 'not-allowed' }), ...style }}>
+      <span style={{ display: 'flex', flex: 1, minWidth: 0, alignItems: 'center', gap: '0.75rem' }}>{children}</span>
+      {indicator === undefined ? (
+        <ChevronDown20Regular aria-hidden="true" style={{
+          flexShrink: 0, color: 'var(--text-muted)', transform: item.open ? 'rotate(180deg)' : undefined,
+        }} />
+      ) : indicator}
+    </button>
+  )
+  return hasHeading ? button : <AccordionHeader>{button}</AccordionHeader>
+})
+
+export interface AccordionContentProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'id'> {
+  /** Preserve child state while the panel is closed. */
+  keepMounted?: boolean
+}
+
+export const AccordionContent = forwardRef<HTMLDivElement, AccordionContentProps>(function AccordionContent({
+  keepMounted = false, children, style, ...dom
+}, ref) {
+  const item = useItem()
+  return (
+    <div {...dom} ref={ref} id={item.panelId} role="region" aria-labelledby={item.triggerId}
+      data-state={item.open ? 'open' : 'closed'} data-orientation={item.orientation} data-disabled={item.disabled || undefined}
+      hidden={!item.open} style={{ ...accordionContentStyle, ...style }}>
+      {(item.open || keepMounted) && children}
+    </div>
+  )
+})
+
+// COLLAPSIBLE (standalone, simpler version)
+export { Collapsible, CollapsibleTrigger, CollapsibleContent } from './Collapsible'
+
 // FAQ ACCORDION (pre-styled for FAQ use case)
-// ============================================
 interface FAQItem {
   question: string
   answer: ReactNode
@@ -376,11 +234,11 @@ interface FAQAccordionProps {
 
 export function FAQAccordion({ items, multiple = false }: FAQAccordionProps) {
   return (
-    <Accordion multiple={multiple}>
+    <Accordion type={multiple ? 'multiple' : 'single'} collapsible>
       {items.map((item, index) => (
         <AccordionItem
           key={index}
-          id={`faq-${index}`}
+          value={`faq-${index}`}
           title={item.question}
         >
           <div style={{
@@ -393,134 +251,5 @@ export function FAQAccordion({ items, multiple = false }: FAQAccordionProps) {
         </AccordionItem>
       ))}
     </Accordion>
-  )
-}
-
-// ============================================
-// COLLAPSIBLE CARD (independent, accordion style)
-// ============================================
-interface CollapsibleCardProps {
-  title: string
-  subtitle?: string
-  children: ReactNode
-  defaultOpen?: boolean
-  icon?: ReactNode
-  badge?: ReactNode
-  onToggle?: (isOpen: boolean) => void
-}
-
-export function CollapsibleCard({
-  title,
-  subtitle,
-  children,
-  defaultOpen = false,
-  icon,
-  badge,
-  onToggle
-}: CollapsibleCardProps) {
-  const [isOpen, setIsOpen] = useState(defaultOpen)
-  const contentRef = useRef<HTMLDivElement>(null)
-  const [contentHeight, setContentHeight] = useState(0)
-  const { hovered, pressed, bind } = useInteractionState()
-
-  useEffect(() => {
-    if (contentRef.current) {
-      setContentHeight(contentRef.current.scrollHeight)
-    }
-  }, [children, isOpen])
-
-  const handleToggle = () => {
-    const newState = !isOpen
-    setIsOpen(newState)
-    onToggle?.(newState)
-  }
-
-  return (
-    <div style={{
-      backgroundColor: 'var(--bg-secondary)',
-      borderRadius: 'var(--radius-lg)',
-      overflow: 'hidden'
-    }}>
-      {/* Header */}
-      <button
-        onClick={handleToggle}
-        {...bind}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.75rem',
-          width: '100%',
-          padding: '1rem 1.25rem',
-          backgroundColor: hovered ? 'var(--bg-tertiary)' : 'transparent',
-          border: 'none',
-          color: 'var(--text-primary)',
-          cursor: 'pointer',
-          textAlign: 'left',
-          transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
-          transform: pressed ? 'scale(0.97)' : 'scale(1)'
-        }}
-      >
-        {/* Icon */}
-        {icon && (
-          <span style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'var(--text-primary)',
-            flexShrink: 0
-          }}>
-            {icon}
-          </span>
-        )}
-
-        {/* Title & subtitle */}
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{
-            fontSize: '0.9375rem',
-            fontWeight: 500,
-            color: 'var(--text-primary)'
-          }}>
-            {title}
-          </div>
-          {subtitle && (
-            <div style={{
-              fontSize: '0.8125rem',
-              color: 'var(--text-muted)',
-              marginTop: 2
-            }}>
-              {subtitle}
-            </div>
-          )}
-        </div>
-
-        {/* Badge */}
-        {badge}
-
-        {/* Chevron */}
-        <ChevronDown20Regular
-          style={{
-            fontSize: 20,
-            color: 'var(--text-muted)',
-            transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-            transition: 'transform 0.25s ease',
-            flexShrink: 0
-          }}
-        />
-      </button>
-
-      {/* Content */}
-      <div style={{
-        height: isOpen ? contentHeight : 0,
-        overflow: 'hidden',
-        transition: 'height 0.25s ease'
-      }}>
-        <div ref={contentRef} style={{
-          padding: '0 1.25rem 1.25rem',
-          paddingLeft: icon ? '3rem' : '1.25rem'
-        }}>
-          {children}
-        </div>
-      </div>
-    </div>
   )
 }

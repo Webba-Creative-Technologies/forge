@@ -1,0 +1,187 @@
+{
+  "button": {
+    "choose": "Choose an action button for a command or a submit. Give destinations an href so the rendered link keeps browser navigation.",
+    "compose": "Use one primary action per task. Add an accessible name to icon-only variants and bind loading to the pending operation.",
+    "check": "Check keyboard activation, disabled and pending behavior, and whether a non-submit button inside a form sets type to button."
+  },
+  "floatbutton": {
+    "choose": "Use a floating action when a frequent command must remain reachable while the workspace scrolls. Use BackToTop for returning to the top.",
+    "compose": "Keep the primary command prominent and use FloatButtonGroup for related shortcuts. Give every icon an action name.",
+    "check": "Check the floating control against mobile overlays and the last interactive row. Reserve space when it is pinned to the viewport."
+  },
+  "buttongroup": {
+    "choose": "Group adjacent commands whose buttons remain independently focusable. Use ToggleGroup for persistent selection.",
+    "compose": "Use ButtonGroupText or ButtonGroupSeparator to identify related controls. Give the group and any icon-only buttons accessible names.",
+    "check": "Tab through the commands and verify that visual orientation and separator direction agree."
+  },
+  "toggle": {
+    "choose": "Use a toggle button for a persistent pressed state in a toolbar or beside content.",
+    "compose": "Keep the accessible name constant as pressed changes. On the root entry use pressed with onPressedChange, or defaultPressed for local state.",
+    "check": "Activate using Space and Enter and confirm both the accessible pressed state and command result update."
+  },
+  "toggle-group": {
+    "choose": "Use single selection for mutually exclusive choices and multiple selection for independent tools.",
+    "compose": "Choose the installed entry first. The root data-driven value is an array of IDs even for single selection. Compound API modes differ by backend.",
+    "check": "Confirm arrow navigation skips disabled items and that the callback returns the shape expected by the app."
+  },
+  "kbd": {
+    "choose": "Use Kbd for a visible key label and KbdGroup for keys pressed together.",
+    "compose": "Register the shortcut on the owning action and give symbolic keys a spoken name when they convey information.",
+    "check": "Try the actual shortcut in its intended context and verify it preserves normal editing and activation."
+  },
+  "input-group": {
+    "choose": "Use InputGroup when an addon belongs within the same surface as one input or textarea.",
+    "compose": "Give the editable control a label. Place addons after the control in source order and choose their logical alignment for the intended placement.",
+    "check": "Tab through actions in reading order and verify that addon buttons preserve focus and avoid accidental form submissions."
+  },
+  "input": {
+    "choose": "Choose Input for a standard labeled field. Use the existing search, password, number, phone or tag field when its behavior matches the task.",
+    "compose": "Pair root Input value with onValueChange for controlled text. Match type and autoComplete to the field and associate hints and errors with the control.",
+    "check": "Test editing, clearing and form reset. Inspect the selected backend before copying change handlers because some entries return a native event."
+  },
+  "textarea": {
+    "choose": "Use a textarea for paragraphs and notes. Choose the root integrated field when the interface needs error text, a counter or auto resize.",
+    "compose": "Use TextareaControl for a custom labeled composition, pair the label with the control id, and connect external feedback by id.",
+    "check": "Enter multiple lines and verify callback shape, wrapping and that an expanding field leaves neighboring actions reachable."
+  },
+  "select": {
+    "choose": "Use Select for choosing an existing value in a custom popup. Use NativeSelect when device-native selection fits the form.",
+    "compose": "Choose the data-driven options form or the compound trigger, value, content and item form before selecting props. Label the trigger.",
+    "check": "Verify that the current value is readable, arrow keys and typing find items, and Escape closes the popup."
+  },
+  "checkbox": {
+    "choose": "Use checkbox controls to include options, select rows or accept terms before submission.",
+    "compose": "Pair checked with onCheckedChange for controlled state. Show an indeterminate parent when some children are selected.",
+    "check": "Check native form data, keyboard activation and the announced mixed state. Confirm your app updates the parent after an individual change."
+  },
+  "radio": {
+    "choose": "Use a radio group for mutually exclusive alternatives that should remain visible together.",
+    "compose": "Give the group its own question or label. Give each option a unique value and the group a form name when submitting.",
+    "check": "Use arrows to move between eligible choices and check the submitted value after reset and after selecting another choice."
+  },
+  "switch": {
+    "choose": "Use a switch for an immediately effective binary setting.",
+    "compose": "Label the setting with a stable explanation of what enabled means. Pair checked with onCheckedChange to keep the value in app state.",
+    "check": "Verify that an async save or error leaves a consistent setting and that keyboard use communicates the checked state."
+  },
+  "slider": {
+    "choose": "Use a slider to adjust one value or a bounded range. Use a numeric field when users need precise entry beyond what a track provides.",
+    "compose": "Choose the scalar, interval or array contract that matches the required callback. Set bounds and step and give each interactive thumb a specific name.",
+    "check": "Test arrow adjustment at both bounds and confirm the range does not cross or collapse beyond the configured constraint."
+  },
+  "datepicker": {
+    "choose": "Use DatePicker for date fields and DateTimePicker when one interaction should record day and time. Choose range for linked endpoints.",
+    "compose": "Keep the value according to the installed calendar contract. Set bounds and distinct field names for range endpoints that submit separately.",
+    "check": "Exercise selecting a date, clearing it and changing the start beyond the end. Verify keyboard dismissal and the submitted values."
+  },
+  "timepicker": {
+    "choose": "Use TimePicker for a time of day and TimeRangePicker for two endpoints.",
+    "compose": "Keep the stored value in the documented time string format even when displaying a 12-hour clock. Match the available increments to the workflow.",
+    "check": "Check that confirming updates state and canceling or escaping preserves the previous confirmed time."
+  },
+  "colorpicker": {
+    "choose": "Use a compact color field for choosing a preset or editing a color. Keep the controls inline when comparison requires continuous access.",
+    "compose": "Bind the selected hex value to the preview. Offer precise channel input, alpha and presets only when the task needs them.",
+    "check": "Switch formats and confirm the selected color and alpha survive. Verify text contrast independently of the picker."
+  },
+  "input-otp": {
+    "choose": "Use InputOTP for a pasteable verification code with a single native input. Set type=password and a numeric pattern for a masked PIN.",
+    "compose": "Render one indexed slot per character and keep the code as text to preserve leading zeroes. Choose a matching pattern and provide a label.",
+    "check": "Paste a formatted code, check leading zeroes and verify that completion and rejection are represented separately."
+  },
+  "fileupload": {
+    "choose": "Use FileUpload for selecting or dropping files. Choose AvatarUpload for one profile image.",
+    "compose": "For staged files use a named form field. For immediate upload supply the transport callback and connect its progress and cancellation.",
+    "check": "Try reselecting, dropping an invalid file, canceling and retrying an upload. Account for selection and transfer as separate states."
+  },
+  "rating": {
+    "choose": "Use Rating when someone enters a score and RatingDisplay for a compact published average.",
+    "compose": "Set the scale the product uses and provide an accessible field label. Use half steps only when the scoring model supports them.",
+    "check": "Check keyboard changes, the reported score and the distinction between hover preview and a saved rating."
+  },
+  "combobox": {
+    "choose": "Use Combobox for editable suggestions, with MultiCombobox or a multiple compound form when people choose several options.",
+    "compose": "Use stable identifiers and readable option labels. Verify the selected backend before combining root data-driven props with compound parts.",
+    "check": "Type to filter, select by keyboard and dismiss with Escape. Check clearing, empty results and form reset where the selected entry supports them."
+  },
+  "cascader": {
+    "choose": "Use Cascader for a genuine hierarchy where a leaf has meaning in its parent path.",
+    "compose": "Store the selected value array. Give the dataset stable values and show the full path if identical leaf labels appear in different branches.",
+    "check": "Open a nested branch by keyboard and confirm that choosing a leaf commits the correct path. Try a disabled branch and mobile back navigation."
+  },
+  "mentioninput": {
+    "choose": "Use MentionInput when text includes references to people or topics chosen from suggestions.",
+    "compose": "Persist both the text and the mention ranges returned by the editor. Use MentionDisplay when rendering the saved content.",
+    "check": "Insert a reference with the keyboard, edit nearby text and verify the saved ranges still identify the intended mention."
+  },
+  "form": {
+    "choose": "Use Form when the form must coordinate typed fields, validation, pending state and submission.",
+    "compose": "Render each FormField control from its callback and forward the provided identification and ARIA props. Use FormActions for the form commands.",
+    "check": "Check invalid submission focuses the first failing field, reset restores initial values, and pending submission prevents duplicate requests."
+  },
+  "label": {
+    "choose": "Use Label to give a control a visible, clickable name. Use FieldLabel when composing a Field.",
+    "compose": "Match htmlFor to a unique control id. Set required on the control when browser validation is needed.",
+    "check": "Activate the label and confirm it targets the intended control and provides the name announced by assistive technology."
+  },
+  "field": {
+    "choose": "Use Field when you need accessible field structure and feedback around an existing control.",
+    "compose": "Connect label, control and feedback with matching identifiers or forward the supplied control props. Group related controls with FieldSet and FieldLegend.",
+    "check": "Verify the invalid state announces the current error and preserves the label connection when feedback changes."
+  },
+  "native-select": {
+    "choose": "Use NativeSelect for plain options that benefit from the browser or device picker.",
+    "compose": "Use NativeSelectOption and NativeSelectOptGroup, a visible label and a form name. Use the callback for one or multiple values as appropriate.",
+    "check": "Check the OS picker, submitted values and default restoration after form reset."
+  },
+  "tabs": {
+    "choose": "Use Tabs to switch between related panels in one workspace.",
+    "compose": "Give TabsList an accessible name and match each trigger with its corresponding panel. Choose manual activation if displaying a panel is expensive.",
+    "check": "Move focus with arrow keys and verify selection, panel visibility and labels remain synchronized."
+  },
+  "pills": {
+    "choose": "Use Pills for filter switches and Pills mode=track for one active mode. Use Tabs when a selection opens an associated panel.",
+    "compose": "Give the group a purpose label. In filter mode, onChange reports the activated ID. In track mode, onValueChange reports the selected ID.",
+    "check": "Check disabled filters are skipped and that activating one filter produces the intended result change."
+  },
+  "pagination": {
+    "choose": "Use pagination when users need to jump through a result set with known page boundaries.",
+    "compose": "Use actual href values for navigable pages or control currentPage for local results. Keep page counts synchronized with filtering.",
+    "check": "Verify current-page indication, first and last boundaries, and browser history for link-based pagination."
+  },
+  "breadcrumbs": {
+    "choose": "Use a breadcrumb trail to show where the current page lives in a hierarchy.",
+    "compose": "Start with parent destinations as real links and end with one BreadcrumbPage. Put collapsed ancestors in an accessible menu when space is limited.",
+    "check": "Verify the order and current-page announcement, keyboard access to hidden ancestors and legibility at narrow widths."
+  },
+  "stepper": {
+    "choose": "Use Stepper when a task has dependent stages or needs to show progress across a process.",
+    "compose": "Keep shared answers above step content. Mark a workflow linear when fields must be validated before moving to the next stage.",
+    "check": "Check that invalid fields block progression, earlier answers survive going back, and the final action reports its outcome."
+  },
+  "navbar": {
+    "choose": "Use Navbar for a full site header. Use NavigationMenu when the surrounding layout already provides a header.",
+    "compose": "Use real href values for destinations and stable IDs for the current entry. Choose inline search or a command-dialog trigger according to the search workflow.",
+    "check": "Check menu focus, active navigation, and the responsive transition at the width where links and actions would otherwise collide."
+  },
+  "bottomnav": {
+    "choose": "Use BottomNav for a small set of primary mobile destinations.",
+    "compose": "Use distinct icons and short labels with one selected destination. A center action can perform a separate command without changing the route.",
+    "check": "Check touch targets, safe-area spacing and whether the last scrollable item clears a viewport-positioned bar."
+  },
+  "sidebar": {
+    "choose": "Use Sidebar for navigation that stays available inside an application workspace.",
+    "compose": "Wrap the sidebar and inset content in SidebarProvider when using the compound entry. Use links for destinations and sibling actions for row tools.",
+    "check": "Check collapsed labels, the mobile sheet and Escape focus restoration. Expose one desktop collapse command when using a separate trigger."
+  },
+  "toolbar": {
+    "choose": "Use a toolbar for context-specific editing commands and toggles in one workspace.",
+    "compose": "Group related commands with ToolbarGroup and use ToggleGroup for persistent formatting or alignment choices.",
+    "check": "Navigate on the toolbar axis and check Home and End focus. Verify arrow navigation and action names remain clear in right-to-left layouts."
+  },
+  "menubar": {
+    "choose": "Use Menubar for application commands grouped into menus such as File and Edit.",
+    "compose": "Use checkbox items for independent preferences and radio items for exclusive settings. Bind the real shortcuts separately from their visual hints.",
+    "check": "Check arrow traversal, submenu return, activation and focus restoration with Escape."
+  }
+}

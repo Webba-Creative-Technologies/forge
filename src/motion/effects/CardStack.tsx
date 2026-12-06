@@ -2,9 +2,7 @@ import { useState, useRef, type CSSProperties, type ReactNode } from 'react'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 import { EASINGS } from '../tokens'
 
-// ============================================
 // CARD STACK
-// ============================================
 // A stack of cards where the top card can be swiped left or right.
 // Uses pointer events + velocity tracking for natural gesture feel.
 

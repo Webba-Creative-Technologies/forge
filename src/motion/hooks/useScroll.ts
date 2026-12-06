@@ -2,9 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 import { clamp, phase } from '../spring'
 
-// ============================================
 // USE IN VIEW
-// ============================================
 // Lightweight IntersectionObserver wrapper. Returns `true` once the
 // element crosses a threshold. With `once: false` it flips back to false
 // when the element leaves the viewport.
@@ -66,9 +64,7 @@ export function useInView(
   return inView
 }
 
-// ============================================
 // USE SCROLL REVEAL
-// ============================================
 // Extended useInView that exposes a 0-1 `phase` representing how far the
 // element has crossed the viewport. Useful for progress-linked effects
 // (opacity, scale, translate).
@@ -149,9 +145,7 @@ export function useScrollReveal(
   return state
 }
 
-// ============================================
 // USE SCROLL PROGRESS
-// ============================================
 // Returns a 0-1 scalar representing how far the element has travelled
 // through the viewport. 0 = element's top just entered the bottom, 1 =
 // element's bottom just left the top. Clamped.
@@ -200,16 +194,13 @@ export function useScrollProgress(ref: RefObject<HTMLElement>): number {
   return progress
 }
 
-// ============================================
 // USE PARALLAX
-// ============================================
 // Simple parallax offset. Multiply the scroll delta relative to the
 // element's position by `speed` and return the resulting y offset.
 
 /**
- * Returns a y-offset (in px) based on scroll position, proportional to
- * the element's distance from the viewport centre. Negative speed
- * reverses direction.
+ * Returns a pixel offset proportional to the element's vertical distance from
+ * the viewport centre. Negative speed reverses the offset. Reduced motion returns zero.
  *
  * @example
  *   const y = useParallax(ref, 0.3)
@@ -218,6 +209,14 @@ export function useScrollProgress(ref: RefObject<HTMLElement>): number {
 export function useParallax(
   ref: RefObject<HTMLElement>,
   speed = 0.3
+): number {
+  return useParallaxMeasurement(ref, speed)
+}
+
+export function useParallaxMeasurement(
+  ref: RefObject<HTMLElement>,
+  speed: number,
+  appliedY?: RefObject<number>
 ): number {
   const [offset, setOffset] = useState(0)
   const reduced = useReducedMotion()
@@ -231,7 +230,7 @@ export function useParallax(
     const measure = () => {
       const rect = el.getBoundingClientRect()
       const vh = window.innerHeight
-      const centre = rect.top + rect.height / 2
+      const centre = rect.top + rect.height / 2 - (appliedY?.current ?? 0)
       const delta = vh / 2 - centre
       setOffset(delta * speed)
     }
@@ -241,18 +240,18 @@ export function useParallax(
     }
     measure()
     window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll, { passive: true })
     return () => {
       window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
       cancelAnimationFrame(raf)
     }
-  }, [ref, speed, reduced])
+  }, [ref, speed, reduced, appliedY])
 
-  return offset
+  return reduced ? 0 : offset
 }
 
-// ============================================
 // USE PAGE SCROLL
-// ============================================
 
 export interface PageScroll {
   y: number
@@ -261,8 +260,8 @@ export interface PageScroll {
 }
 
 /**
- * Global page scroll state. Useful for scroll progress bars or
- * direction-aware UI (e.g. hide navbar on scroll down).
+ * Returns window scroll y, page progress, and the direction of the last measurement.
+ * Follows window scroll and resize events even under reduced motion.
  *
  * @example
  *   const { progress, direction } = usePageScroll()
@@ -289,8 +288,10 @@ export function usePageScroll(): PageScroll {
     }
     measure()
     window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll, { passive: true })
     return () => {
       window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
       cancelAnimationFrame(raf)
     }
   }, [])
@@ -301,9 +302,7 @@ export function usePageScroll(): PageScroll {
 // Re-export phase helper under a useScroll-friendly alias
 export { phase as scrollPhase }
 
-// ============================================
 // USE SCROLL MOTION
-// ============================================
 // Returns 4 MotionValues (scrollX, scrollY, scrollXProgress, scrollYProgress)
 // that update on every scroll frame. These can be piped into useTransform
 // for declarative scroll-linked animations without re-renders.
@@ -311,11 +310,11 @@ export { phase as scrollPhase }
 import { MotionValue } from './useMotionValue'
 
 export interface UseScrollMotionOptions {
-  /** Element to track. If not provided, tracks the page. */
+  /** Element whose progress is measured within the container or viewport. */
   target?: RefObject<HTMLElement>
-  /** Container for scroll measurement. Defaults to window. */
+  /** Scroll container. When omitted, measure the window. */
   container?: RefObject<HTMLElement>
-  /** Scroll offset for progress calculation. @default ["start end", "end start"] */
+  /** Two edge intersections for target progress. Accepts start, center, end, ratios, percentages and px. @default ["start end", "end start"] */
   offset?: string[]
 }
 
@@ -326,15 +325,54 @@ export interface ScrollMotionValues {
   scrollYProgress: MotionValue<number>
 }
 
+type ScrollEdge = { fraction: number; px: number }
+type ScrollIntersection = { target: ScrollEdge; container: ScrollEdge }
+
+const defaultStart: ScrollIntersection = { target: { fraction: 0, px: 0 }, container: { fraction: 1, px: 0 } }
+const defaultEnd: ScrollIntersection = { target: { fraction: 1, px: 0 }, container: { fraction: 0, px: 0 } }
+
+function parseScrollEdge(edge: string): ScrollEdge | null {
+  if (edge === 'start') return { fraction: 0, px: 0 }
+  if (edge === 'center') return { fraction: 0.5, px: 0 }
+  if (edge === 'end') return { fraction: 1, px: 0 }
+  const match = /^([+-]?(?:\d+(?:\.\d*)?|\.\d+))(px|%)?$/.exec(edge)
+  if (!match) return null
+  const value = Number(match[1])
+  if (!Number.isFinite(value)) return null
+  if (match[2] === 'px') return { fraction: 0, px: value }
+  return { fraction: match[2] === '%' ? value / 100 : value, px: 0 }
+}
+
+function parseScrollIntersection(value: string | undefined): ScrollIntersection | null {
+  const parts = value?.trim().split(/\s+/)
+  if (parts?.length !== 2) return null
+  const target = parseScrollEdge(parts[0])
+  const container = parseScrollEdge(parts[1])
+  return target && container ? { target, container } : null
+}
+
+function targetScrollProgress(
+  position: number,
+  targetSize: number,
+  portSize: number,
+  start: ScrollIntersection,
+  end: ScrollIntersection
+): number {
+  const aligned = ({ target, container }: ScrollIntersection) =>
+    container.fraction * portSize + container.px - target.fraction * targetSize - target.px
+  const first = aligned(start)
+  const last = aligned(end)
+  return first === last ? (position <= first ? 1 : 0) : clamp((first - position) / (first - last), 0, 1)
+}
+
 /**
  * Returns scroll position and progress as MotionValues that update without
  * triggering React re-renders. Pair with `useTransform` to derive opacity,
  * scale, color, etc. from scroll position.
  *
- * When a `target` ref is provided the progress values track how far the
- * element has scrolled through the viewport (0 = top enters bottom,
- * 1 = bottom leaves top). Without a target they reflect the container's
- * own scroll fraction.
+ * A target tracks two edge intersections within the selected scrollport on
+ * each axis. Without a target the progress values track the scroll fraction.
+ * Reduced motion sets both progress values to one and stops measuring.
  *
  * @example
  *   const { scrollYProgress } = useScrollMotion()
@@ -347,7 +385,9 @@ export interface ScrollMotionValues {
 export function useScrollMotion(
   options: UseScrollMotionOptions = {}
 ): ScrollMotionValues {
-  const { target, container, offset: _offset } = options
+  const { target, container, offset } = options
+  const startOffset = offset?.length === 2 ? offset[0] : undefined
+  const endOffset = offset?.length === 2 ? offset[1] : undefined
   const reduced = useReducedMotion()
 
   const valuesRef = useRef<ScrollMotionValues | null>(null)
@@ -372,6 +412,10 @@ export function useScrollMotion(
 
     const containerEl = container?.current
     const scrollTarget = containerEl ?? window
+    const parsedStart = parseScrollIntersection(startOffset)
+    const parsedEnd = parseScrollIntersection(endOffset)
+    const start = parsedStart && parsedEnd ? parsedStart : defaultStart
+    const end = parsedStart && parsedEnd ? parsedEnd : defaultEnd
 
     let rafId = 0
 
@@ -405,17 +449,11 @@ export function useScrollMotion(
       if (target?.current) {
         const el = target.current
         const rect = el.getBoundingClientRect()
-        const vh = clientHeight
-        // 0 = element top just entered viewport bottom
-        // 1 = element bottom just left viewport top
-        const total = vh + rect.height
-        const travelled = vh - rect.top
-        values.scrollYProgress.set(clamp(travelled / total, 0, 1))
-
-        const vw = clientWidth
-        const totalX = vw + rect.width
-        const travelledX = vw - rect.left
-        values.scrollXProgress.set(clamp(travelledX / totalX, 0, 1))
+        const port = containerEl?.getBoundingClientRect()
+        const left = (port?.left ?? 0) + (containerEl?.clientLeft ?? 0)
+        const top = (port?.top ?? 0) + (containerEl?.clientTop ?? 0)
+        values.scrollYProgress.set(targetScrollProgress(rect.top - top, rect.height, clientHeight, start, end))
+        values.scrollXProgress.set(targetScrollProgress(rect.left - left, rect.width, clientWidth, start, end))
       } else {
         const maxScrollX = scrollWidth - clientWidth
         const maxScrollY = scrollHeight - clientHeight
@@ -433,12 +471,34 @@ export function useScrollMotion(
     scrollTarget.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('resize', onScroll, { passive: true })
 
+    const resizeObserver = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(onScroll)
+    resizeObserver?.observe(containerEl ?? document.documentElement)
+    if (!containerEl && document.body) resizeObserver?.observe(document.body)
+    const targetEl = target?.current
+    if (targetEl) resizeObserver?.observe(targetEl)
+
+    let content: Element | null = null
+    const trackContent = () => {
+      const wrapper = containerEl?.childElementCount === 1 ? containerEl.firstElementChild : null
+      if (content === wrapper) return
+      if (content && content !== targetEl) resizeObserver?.unobserve(content)
+      content = wrapper
+      if (content && content !== targetEl) resizeObserver?.observe(content)
+    }
+    trackContent()
+    const childObserver = containerEl && typeof MutationObserver !== 'undefined'
+      ? new MutationObserver(() => { trackContent(); onScroll() })
+      : undefined
+    if (containerEl) childObserver?.observe(containerEl, { childList: true })
+
     return () => {
       scrollTarget.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', onScroll)
+      resizeObserver?.disconnect()
+      childObserver?.disconnect()
       cancelAnimationFrame(rafId)
     }
-  }, [target, container, reduced, values])
+  }, [target, container, startOffset, endOffset, reduced, values])
 
   useEffect(() => {
     return () => {
@@ -452,9 +512,7 @@ export function useScrollMotion(
   return values
 }
 
-// ============================================
 // USE SCROLL VELOCITY
-// ============================================
 // Subscribes to a scroll MotionValue and computes velocity (delta / deltaTime).
 // Smoothed with a simple moving average over the last 5 samples.
 

@@ -1,8 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 
-// ============================================
 // TEXT SHIMMER
-// ============================================
 
 export interface TextShimmerProps {
   children: ReactNode

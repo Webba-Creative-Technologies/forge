@@ -9,9 +9,7 @@ import {
 } from 'react'
 import { useReducedMotion } from '../hooks/useReducedMotion'
 
-// ============================================
 // TYPES
-// ============================================
 
 type ViewTransitionCallback = () => void | Promise<void>
 
@@ -32,9 +30,7 @@ export interface ViewTransitionProps {
   children: ReactNode
 }
 
-// ============================================
 // COMPONENT
-// ============================================
 
 /**
  * Tags its child with `view-transition-name: <name>` so the browser can
@@ -46,7 +42,7 @@ export interface ViewTransitionProps {
  * (Firefox as of 2024, older Safari). The child still renders normally,
  * just without the cross-fade/morph.
  *
- * Browser support resolved at runtime — no polyfill, zero overhead on
+ * Browser support resolved at runtime; no polyfill, zero overhead on
  * unsupported platforms.
  *
  * @example
@@ -69,14 +65,12 @@ export function ViewTransition({ name, children }: ViewTransitionProps) {
   } as Record<string, unknown>)
 }
 
-// ============================================
 // HOOK
-// ============================================
 
 /**
  * Returns an imperative trigger that runs a DOM-mutating callback inside
  * `document.startViewTransition` when available, falling back to running
- * the callback directly otherwise. Respects `useReducedMotion` — when the
+ * the callback directly otherwise. Respects `useReducedMotion`; when the
  * user prefers reduced motion the transition is skipped.
  *
  * @example

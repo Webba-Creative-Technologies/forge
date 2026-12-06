@@ -2,9 +2,7 @@ import { useRef, type CSSProperties, type ReactNode } from 'react'
 import { useCursorPosition } from './hooks/useCursorPosition'
 import { useReducedMotion } from '../hooks/useReducedMotion'
 
-// ============================================
 // SPOTLIGHT
-// ============================================
 // Overlays a radial-gradient that follows the cursor on top of its
 // child. The gradient hard-edges to transparent so it feels like a torch
 // sweeping across the surface.

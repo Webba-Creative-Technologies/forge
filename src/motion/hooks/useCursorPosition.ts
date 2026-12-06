@@ -2,9 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 import { dampedLerp } from '../spring'
 
-// ============================================
 // USE CURSOR POSITION
-// ============================================
 // Tracks the pointer inside (or around) a referenced element and exposes
 // x/y (absolute inside the rect), relX/relY (-1 to 1 centred on the
 // element), a distance to the element's centre, and a boolean `inside`.
@@ -18,9 +16,9 @@ export interface CursorPosition {
   x: number
   /** Absolute Y relative to the element's bounding rect, in px. */
   y: number
-  /** Normalized X in [-1, 1] where 0 is the horizontal centre. */
+  /** Normalized X, from -1 to 1 inside the element, with 0 at the centre. */
   relX: number
-  /** Normalized Y in [-1, 1] where 0 is the vertical centre. */
+  /** Normalized Y, from -1 to 1 inside the element, with 0 at the centre. */
   relY: number
   /** Euclidean distance to the element's centre, in px. */
   distance: number
@@ -31,12 +29,12 @@ export interface CursorPosition {
 export interface UseCursorPositionOptions {
   /**
    * Damping factor [0, 1]. Lower values smooth more (slow response).
-   * Default 0.12 — snappy but not jittery. Set to 1 to disable smoothing.
+   * Defaults to 0.12. Choose 1 for the exact pointer sample or 0 to track only inside state.
    */
   damping?: number
   /**
-   * Track pointer movement anywhere on the document. Default false — the
-   * hook only updates while the pointer is within the element.
+   * Track pointer movement anywhere in the window, including normalized
+   * positions outside [-1, 1]. Defaults to false.
    */
   trackOutside?: boolean
 }
@@ -50,8 +48,19 @@ const REST: CursorPosition = {
   inside: false
 }
 
+function samePosition(a: CursorPosition, b: CursorPosition): boolean {
+  return a.inside === b.inside && a.x === b.x && a.y === b.y &&
+    a.relX === b.relX && a.relY === b.relY && a.distance === b.distance
+}
+
+function approach(current: number, target: number, damping: number, tolerance: number): number {
+  const next = dampedLerp(current, target, damping)
+  return Math.abs(next - target) <= tolerance ? target : next
+}
+
 /**
- * Tracks the pointer inside a referenced element with exponential smoothing.
+ * Tracks the pointer relative to an element with exponential smoothing that
+ * settles after input stops. Reduced motion returns the neutral position.
  *
  * @example
  *   const ref = useRef<HTMLDivElement>(null)
@@ -68,13 +77,18 @@ export function useCursorPosition(
   const [position, setPosition] = useState<CursorPosition>(REST)
   const targetRef = useRef<CursorPosition>(REST)
   const currentRef = useRef<CursorPosition>(REST)
-  const rafRef = useRef<number>(0)
-  const insideRef = useRef(false)
 
   useEffect(() => {
-    if (reduced) return
+    if (reduced) {
+      targetRef.current = REST
+      currentRef.current = REST
+      setPosition(REST)
+      return
+    }
     const el = ref.current
     if (!el) return
+    const factor = Number.isFinite(damping) ? Math.min(1, Math.max(0, damping)) : 0.12
+    let frame: number | null = null
 
     const computeTarget = (clientX: number, clientY: number): CursorPosition => {
       const rect = el.getBoundingClientRect()
@@ -92,54 +106,56 @@ export function useCursorPosition(
       return { x, y, relX, relY, distance, inside }
     }
 
+    const tick = () => {
+      frame = null
+      const current = currentRef.current
+      const target = targetRef.current
+      let next = target
+      if (factor === 0) {
+        next = { ...current, inside: target.inside }
+      } else if (factor < 1) {
+        next = {
+          x: approach(current.x, target.x, factor, 0.1),
+          y: approach(current.y, target.y, factor, 0.1),
+          relX: approach(current.relX, target.relX, factor, 0.001),
+          relY: approach(current.relY, target.relY, factor, 0.001),
+          distance: approach(current.distance, target.distance, factor, 0.1),
+          inside: target.inside
+        }
+      }
+      if (samePosition(current, next)) return
+      currentRef.current = next
+      setPosition(next)
+      if (factor > 0) schedule()
+    }
+
+    const schedule = () => {
+      const current = currentRef.current
+      const target = targetRef.current
+      const changed = factor === 0 ? current.inside !== target.inside : !samePosition(current, target)
+      if (frame === null && changed) frame = requestAnimationFrame(tick)
+    }
+
     const onMove = (e: PointerEvent) => {
       const target = computeTarget(e.clientX, e.clientY)
-      if (!trackOutside && !target.inside) {
-        insideRef.current = false
-        targetRef.current = REST
-        return
-      }
-      insideRef.current = target.inside
-      targetRef.current = target
+      targetRef.current = trackOutside || target.inside ? target : REST
+      schedule()
     }
 
     const onLeave = () => {
-      insideRef.current = false
       targetRef.current = REST
+      schedule()
     }
 
     const scope: Window | HTMLElement = trackOutside ? window : el
     scope.addEventListener('pointermove', onMove as EventListener, { passive: true })
-    if (!trackOutside) {
-      el.addEventListener('pointerleave', onLeave)
-    }
-
-    const tick = () => {
-      const current = currentRef.current
-      const target = targetRef.current
-      if (damping >= 1) {
-        currentRef.current = target
-      } else {
-        currentRef.current = {
-          x: dampedLerp(current.x, target.x, damping),
-          y: dampedLerp(current.y, target.y, damping),
-          relX: dampedLerp(current.relX, target.relX, damping),
-          relY: dampedLerp(current.relY, target.relY, damping),
-          distance: dampedLerp(current.distance, target.distance, damping),
-          inside: target.inside
-        }
-      }
-      setPosition(currentRef.current)
-      rafRef.current = requestAnimationFrame(tick)
-    }
-    rafRef.current = requestAnimationFrame(tick)
+    if (!trackOutside) el.addEventListener('pointerleave', onLeave)
+    schedule()
 
     return () => {
       scope.removeEventListener('pointermove', onMove as EventListener)
-      if (!trackOutside) {
-        el.removeEventListener('pointerleave', onLeave)
-      }
-      cancelAnimationFrame(rafRef.current)
+      if (!trackOutside) el.removeEventListener('pointerleave', onLeave)
+      if (frame !== null) cancelAnimationFrame(frame)
     }
   }, [ref, damping, trackOutside, reduced])
 

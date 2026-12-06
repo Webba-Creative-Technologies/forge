@@ -1,0 +1,1 @@
+{"calendar-locales":{"LocaleUnit":{"declaration":"export type LocaleUnit = \"second\" | \"minute\" | \"hour\" | \"day\" | \"dayOfYear\" | \"date\" | \"week\" | \"month\" | \"quarter\" | \"year\";","variants":[],"signatures":[]}}}

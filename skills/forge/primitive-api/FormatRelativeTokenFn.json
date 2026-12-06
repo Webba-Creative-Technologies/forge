@@ -1,0 +1,1 @@
+{"calendar-locales":{"FormatRelativeTokenFn":{"declaration":"export type FormatRelativeTokenFn = <DateType extends Date>(date: DateArg<DateType>, baseDate: DateArg<DateType>, options?: FormatRelativeTokenFnOptions) => string;","variants":[],"signatures":[]}}}

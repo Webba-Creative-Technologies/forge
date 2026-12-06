@@ -1,11 +1,10 @@
 import { useEffect, useRef, type CSSProperties } from 'react'
+import { visibleCanvasFrames } from './visibleCanvasFrames'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 import { useScrollProgress } from '../hooks/useScroll'
 import { clamp } from '../spring'
 
-// ============================================
 // NETWORK GRAPH
-// ============================================
 // A scroll-revealed network diagram. Nodes and edges are described by
 // props; as the element scrolls through the viewport, nodes fade in,
 // then edges draw progressively from node to node. Base pattern from
@@ -190,15 +189,10 @@ export function NetworkGraph({
       }
     }
 
-    let raf = 0
-    const tick = () => {
-      draw()
-      raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
+    const stop = visibleCanvasFrames(wrapper, draw)
 
     return () => {
-      cancelAnimationFrame(raf)
+      stop()
       ro.disconnect()
     }
   }, [])

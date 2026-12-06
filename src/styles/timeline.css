@@ -1,0 +1,135 @@
+[data-slot="timeline"], [data-slot="activity-timeline"] {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-inline-size: 0;
+  inline-size: 100%;
+  box-sizing: border-box;
+}
+[data-slot="timeline"] {
+  container: forge-timeline / inline-size;
+  --timeline-marker: 20px;
+  --timeline-axis: 12px;
+  --timeline-gap: 1.5rem;
+}
+[data-slot="timeline"][data-variant="compact"] {
+  --timeline-marker: 12px;
+  --timeline-axis: 10px;
+  --timeline-gap: .875rem;
+}
+[data-slot="timeline"][data-variant="alternate"] {
+  --timeline-marker: 16px;
+  --timeline-axis: calc(var(--spacing-sm, .5rem) + .375rem + 13px);
+  --timeline-gap: 1rem;
+}
+[data-slot="timeline-item"] {
+  display: grid;
+  grid-template-columns: var(--timeline-marker) minmax(0, 1fr);
+  column-gap: .875rem;
+}
+.forge-timeline-track {
+  grid-area: 1 / 1;
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+[data-slot="timeline-item"].animate-fadeIn, [data-slot="timeline-indicator"].animate-scaleIn {
+  animation-delay: var(--timeline-delay);
+  animation-fill-mode: backwards;
+}
+[data-slot="timeline-connector"] {
+  position: absolute;
+  inline-size: 2px;
+  inset-block: var(--timeline-axis) calc(-1 * var(--timeline-axis));
+  background: var(--border-subtle);
+}
+[data-slot="timeline-connector"][data-completed] { background: var(--color-success); }
+[data-slot="timeline-indicator"] {
+  display: grid;
+  place-items: center;
+  position: relative;
+  inline-size: var(--timeline-marker);
+  block-size: var(--timeline-marker);
+  margin-block-start: calc(var(--timeline-axis) - var(--timeline-marker) / 2);
+  border-radius: 50%;
+  border: 2px solid var(--text-muted);
+  background: var(--bg-primary);
+  color: var(--text-muted);
+  box-sizing: border-box;
+}
+[data-slot="timeline-indicator"] svg { width: 75%; height: 75%; }
+[data-slot="timeline-item"][data-status="completed"] [data-slot="timeline-indicator"] {
+  background: var(--color-success);
+  border-color: var(--color-success);
+  color: var(--bg-primary);
+}
+[data-slot="timeline-item"][data-status="current"] [data-slot="timeline-indicator"] {
+  border-color: var(--timeline-accent);
+  color: var(--timeline-accent);
+}
+[data-slot="timeline-item"][data-status="current"] [data-slot="timeline-indicator"]:empty::after {
+  content: '';
+  border-radius: inherit;
+  width: 60%;
+  height: 60%;
+  background: currentColor;
+}
+[data-slot="timeline-content"] {
+  grid-area: 1 / 2;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+[data-slot="timeline-item"]:not(:last-child) > [data-slot="timeline-content"] {
+  padding-block-end: var(--timeline-gap);
+}
+[data-slot="timeline-content"][data-interactive] { cursor: pointer; }
+.forge-timeline-title { font-size: .9375rem; line-height: 24px; font-weight: 500; color: var(--text-primary); }
+[data-status="upcoming"] > [data-slot="timeline-content"] .forge-timeline-title { color: var(--text-muted); }
+.forge-timeline-date { font-size: .75rem; line-height: 1.4; color: var(--text-muted); }
+.forge-timeline-description { margin-block-start: .25rem; font-size: .8125rem; line-height: 1.5; color: var(--text-secondary); }
+.forge-timeline-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-start: .5rem; }
+[data-variant="compact"] > [data-slot="timeline-item"] .forge-timeline-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 .5rem;
+}
+[data-variant="compact"] > [data-slot="timeline-item"] .forge-timeline-title { font-size: .8125rem; line-height: 20px; }
+
+@container forge-timeline (min-width: 32rem) {
+  [data-variant="alternate"] > [data-slot="timeline-item"] {
+    grid-template-columns: minmax(0, 1fr) var(--timeline-marker) minmax(0, 1fr);
+  }
+  [data-variant="alternate"] > [data-slot="timeline-item"] > .forge-timeline-track { grid-column: 2; }
+  [data-variant="alternate"] > [data-slot="timeline-item"]:nth-child(odd) > [data-slot="timeline-content"] {
+    grid-column: 1;
+    justify-self: end;
+    text-align: end;
+  }
+  [data-variant="alternate"] > [data-slot="timeline-item"]:nth-child(odd) .forge-timeline-actions { justify-content: flex-end; }
+  [data-variant="alternate"] > [data-slot="timeline-item"]:nth-child(even) > [data-slot="timeline-content"] {
+    grid-column: 3;
+    justify-self: start;
+  }
+}
+.forge-timeline-status {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+[data-slot="activity-timeline"] { display: grid; gap: 1rem; }
+[data-slot="activity-timeline"] > li { display: flex; align-items: flex-start; gap: .75rem; }
+.forge-activity-content {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: .8125rem;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+.forge-activity-content strong { font-weight: 500; color: var(--text-primary); }
+.forge-activity-content .forge-timeline-date { margin-block-start: 2px; }
+.forge-activity-icon { display: flex; color: var(--text-muted); }

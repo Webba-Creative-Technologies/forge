@@ -1,8 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 
-// ============================================
 // BREATHE
-// ============================================
 // Subtle lifelike scale + opacity pulse. Used on empty states, "waiting"
 // indicators or hero ornaments to signal the app is alive.
 

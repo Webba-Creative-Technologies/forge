@@ -1,0 +1,39 @@
+[data-slot="field-set"] { margin: 0; padding: 0; min-width: 0; border: 0; }
+[data-slot="field-set"] > [data-slot="field-description"] + [data-slot="field-group"] { margin-block-start: var(--spacing-md); }
+[data-slot="field-legend"] { padding: 0; margin-block-end: var(--spacing-sm); font-weight: 600; }
+[data-slot="field-legend"][data-variant="label"] { font-size: .875rem; }
+[data-slot="field-group"] { container: forge-field-group / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--spacing-md); }
+[data-slot="field"], [data-slot="field-content"] { display: flex; flex-direction: column; min-width: 0; gap: var(--spacing-xs); }
+[data-slot="field"] { --field-switch-label-offset: 0px; }
+[data-slot="field"][data-orientation="horizontal"] { flex-direction: row; align-items: center; gap: var(--spacing-sm); --field-switch-label-offset: 1px; }
+[data-slot="field-content"] { flex: 1; }
+[data-slot="field-control"] { display: grid; min-width: 0; gap: var(--spacing-xs); }
+[data-slot="field"]:has([role="switch"]) > [data-slot="field-label"],
+[data-slot="field"]:has([role="switch"]) > [data-slot="field-content"] > [data-slot="field-label"] { translate: 0 var(--field-switch-label-offset); }
+/* Put the control and its label in the same grid row. Hints and errors get their own rows. */
+[data-slot="field-control"]:has([role="switch"]) { display: contents; }
+[data-slot="field-control"]:has([role="switch"]) > * { grid-column: -2 / -1; }
+[data-slot="field"][data-labeled]:has([role="switch"]) { row-gap: var(--spacing-xs); }
+[data-slot="field"][data-labeled]:has([role="switch"]) > label { align-self: center; }
+[data-slot="field"][data-labeled] { display: grid; align-items: baseline; grid-template-columns: minmax(0, 1fr); }
+[data-slot="field"][data-labeled][data-orientation="horizontal"] { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+[data-slot="field-title"], [data-slot="field-label"] { font-size: .875rem; font-weight: 600; line-height: 1.4; }
+[data-slot="field"] :is([data-slot="label"], [data-slot="field-label"], [data-slot="field-title"], [data-slot="field-description"], [data-slot="field-error"]) { overflow-wrap: anywhere; }
+[data-slot="field-label"]:has(> [data-slot="field"]) { display: block; padding: var(--spacing-sm); border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-tertiary); cursor: pointer; }
+[data-slot="field-label"]:has(:checked) { background: var(--bg-active); border-color: var(--text-secondary); }
+[data-slot="field-label"]:has(> [data-slot="field"]):has(:checked, [role="switch"][aria-checked="true"]) { background: var(--bg-tertiary); border-color: var(--text-secondary); }
+[data-slot="field-label"]:has(> [data-slot="field"] [role="switch"]) { padding: var(--spacing-lg); }
+[data-slot="field-label"]:has([role="switch"]) [data-slot="field-description"] { font-weight: normal; }
+[data-slot="field-label"]:has(:is(:focus-visible, [data-forge-keyboard-focus])) { outline: var(--forge-focus-outline, 2px solid var(--focus-ring)); outline-offset: 2px; }
+[data-slot="field-description"], [data-slot="field-error"] { margin: 0; font-size: .8125rem; line-height: 1.5; color: var(--text-secondary); }
+[data-slot="field-error"], [data-slot="field"][data-invalid="true"] > :is([data-slot="label"], [data-slot="field-label"]),
+[data-slot="field"][data-invalid="true"] > [data-slot="field-content"] > [data-slot="field-label"] { color: var(--error-text); }
+[data-slot="field"][data-disabled="true"] :is([data-slot="field-title"], [data-slot="field-label"]) { opacity: .55; }
+[data-slot="field-label"]:has(> [data-slot="field"][data-disabled="true"]) { cursor: default; }
+[data-slot="field-error"] ul { margin: 0; padding-inline-start: 1.25rem; }
+[data-slot="field-separator"] { display: flex; align-items: center; gap: var(--spacing-sm); color: var(--text-secondary); font-size: .8125rem; }
+[data-slot="field-separator"]::before, [data-slot="field-separator"]:has(span)::after { content: ''; height: 1px; background: var(--border-color); flex: 1; }
+@container forge-field-group (min-width: 28rem) {
+  [data-slot="field"][data-orientation="responsive"] { flex-direction: row; align-items: center; gap: var(--spacing-sm); --field-switch-label-offset: 1px; }
+  [data-slot="field"][data-labeled][data-orientation="responsive"] { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+}

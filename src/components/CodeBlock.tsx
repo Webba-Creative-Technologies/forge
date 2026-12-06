@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import '../styles/code-block.css'
+import { useClipboardFeedback } from '../hooks/useClipboardFeedback'
+import { forwardRef, useMemo, type ComponentType, type ReactNode, type ComponentPropsWithoutRef } from 'react'
+import { Button, type ButtonProps } from './Button'
 import { Copy16Regular, Checkmark16Regular, Code16Regular } from '@fluentui/react-icons'
 
-// ============================================
 // SIMPLE SYNTAX HIGHLIGHTING (no dependencies)
-// ============================================
 const SYNTAX_PATTERNS: Record<string, { pattern: RegExp; className: string }[]> = {
   javascript: [
     { pattern: /(\/\/.*$)/gm, className: 'comment' },
@@ -70,14 +71,9 @@ const SYNTAX_COLORS: Record<string, string> = {
   variable: '#06b6d4'
 }
 
-function highlightCode(code: string, language: string): string {
-  const patterns = SYNTAX_PATTERNS[language] || SYNTAX_PATTERNS.javascript
-
-  // First, escape HTML
-  const escaped = code
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
+function highlightCode(code: string, language: string): ReactNode {
+  if (!Object.prototype.hasOwnProperty.call(SYNTAX_PATTERNS, language)) return code
+  const patterns = SYNTAX_PATTERNS[language]
 
   // Collect all matches with their positions
   interface Match {
@@ -93,7 +89,7 @@ function highlightCode(code: string, language: string): string {
     // Reset lastIndex for global patterns
     pattern.lastIndex = 0
     let match
-    while ((match = pattern.exec(escaped)) !== null) {
+    while ((match = pattern.exec(code)) !== null) {
       matches.push({
         start: match.index,
         end: match.index + match[0].length,
@@ -119,237 +115,150 @@ function highlightCode(code: string, language: string): string {
   }
 
   // Build result string
-  let result = ''
+  const result: ReactNode[] = []
   let pos = 0
   for (const m of filtered) {
     // Add unhighlighted text before this match
-    result += escaped.slice(pos, m.start)
+    result.push(code.slice(pos, m.start))
     // Add highlighted match
-    const color = SYNTAX_COLORS[m.className] || 'inherit'
-    result += `<span style="color:${color}">${m.text}</span>`
+    const color = 'var(--forge-syntax-' + m.className + ', ' + (SYNTAX_COLORS[m.className] || 'inherit') + ')'
+    result.push(<span key={m.start} style={{ color }}>{m.text}</span>)
     pos = m.end
   }
   // Add remaining text
-  result += escaped.slice(pos)
+  result.push(code.slice(pos))
 
   return result
 }
 
-// ============================================
 // CODE BLOCK
-// ============================================
-interface CodeBlockProps {
-  code: string
+export interface CodeBlockProps extends ComponentPropsWithoutRef<'div'> {
+  code?: string
+  /** @default 'javascript' */
   language?: string
+  /** @default true */
   showLineNumbers?: boolean
+  /** @default true */
   copyable?: boolean
+  /** @default true */
   showLanguage?: boolean
-  title?: string
+  /** @default [] */
   highlightLines?: number[]
   maxHeight?: number | string
-  className?: string
-  style?: React.CSSProperties
+  /** @default 'default' */
+  size?: 'default' | 'sm'
+  /** @default 'default' */
+  variant?: 'default' | 'destructive' | null
+  /** @default false */
+  wrap?: boolean
+  /** @default 1 */
+  startLine?: number
 }
 
-export function CodeBlock({
-  code,
-  language = 'javascript',
-  showLineNumbers = true,
-  copyable = true,
-  showLanguage = true,
-  title,
-  highlightLines = [],
-  maxHeight,
-  className,
-  style
-}: CodeBlockProps) {
-  const [copied, setCopied] = useState(false)
+function useBasicCodeLines(code: string, language = 'javascript') {
+  return useMemo(() => {
+    const aliases: Record<string, string> = { ts: 'typescript', tsx: 'typescript', js: 'javascript', jsx: 'javascript', sh: 'bash', shell: 'bash' }
+    const name = language.toLowerCase()
+    const grammar = Object.prototype.hasOwnProperty.call(aliases, name) ? aliases[name] : name
+    return code.split(/\r?\n/).map(line => highlightCode(line, grammar))
+  }, [code, language])
+}
 
-  const handleCopy = async () => {
-    await navigator.clipboard.writeText(code)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+export const CodeBlockHeader = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'>>(function CodeBlockHeader(props, ref) {
+  return <div data-slot="code-block-header" {...props} ref={ref} />
+})
+export const CodeBlockTitle = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'>>(function CodeBlockTitle(props, ref) {
+  return <div data-slot="code-block-title" {...props} ref={ref} />
+})
+export const CodeBlockActions = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'>>(function CodeBlockActions(props, ref) {
+  return <div data-slot="code-block-actions" {...props} ref={ref} />
+})
+export const CodeBlockFooter = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'>>(function CodeBlockFooter(props, ref) {
+  return <div data-slot="code-block-footer" {...props} ref={ref} />
+})
+
+export function useCodeClipboard(value: string, label = 'Copy code') {
+  const { status, copy } = useClipboardFeedback(value)
+  return {
+    copy,
+    attributes: { 'aria-label': status === 'copied' ? 'Copied' : label, 'data-slot': 'code-block-copy-button', 'data-copied': status === 'copied' || undefined },
+    icon: status === 'copied' ? <Checkmark16Regular /> : <Copy16Regular />,
+    announcement: <span role="status" className="forge-code-copy-status">{status === 'copied' ? 'Copied to clipboard' : status === 'failed' ? 'Copy failed' : ''}</span>,
   }
-
-  const lines = code.split('\n')
-
-  return (
-    <div
-      className={className || "animate-fadeIn"}
-      style={{
-        backgroundColor: 'var(--bg-primary)',
-        borderRadius: 'var(--radius-lg)',
-        overflow: 'hidden',
-        border: '1px solid var(--border-subtle)',
-        maxWidth: '100%',
-        width: '100%',
-        minWidth: 0,
-        ...style
-      }}
-    >
-      {/* Header */}
-      {(title || showLanguage || copyable) && (
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '0.625rem 0.75rem',
-          backgroundColor: 'var(--bg-secondary)',
-          borderBottom: '1px solid var(--border-subtle)',
-          gap: '0.5rem'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Code16Regular style={{ color: 'var(--text-muted)' }} />
-            {title ? (
-              <span style={{ fontSize: '0.8125rem', color: 'var(--text-primary)', fontWeight: 500 }}>
-                {title}
-              </span>
-            ) : showLanguage && (
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                {language}
-              </span>
-            )}
-          </div>
-
-          {copyable && (
-            <button
-              onClick={handleCopy}
-              className="interactive-icon"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.375rem',
-                padding: '0.375rem 0.625rem',
-                backgroundColor: 'transparent',
-                border: 'none',
-                borderRadius: 'var(--radius-sm)',
-                color: copied ? 'var(--color-success)' : 'var(--text-muted)',
-                fontSize: '0.75rem',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              {copied ? (
-                <>
-                  <Checkmark16Regular style={{ fontSize: 14 }} />
-                  Copied
-                </>
-              ) : (
-                <>
-                  <Copy16Regular style={{ fontSize: 14 }} />
-                  Copy
-                </>
-              )}
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Code */}
-      <div style={{
-        maxHeight,
-        overflowY: maxHeight ? 'auto' : undefined,
-        overflowX: 'auto',
-        width: '100%'
-      }}>
-        <pre style={{
-          margin: 0,
-          padding: '0.75rem',
-          fontFamily: "'JetBrains Mono', 'Fira Code', 'SF Mono', Consolas, monospace",
-          fontSize: '0.75rem',
-          lineHeight: 1.6,
-          tabSize: 2
-        }}>
-          <code>
-            {lines.map((line, index) => {
-              const lineNum = index + 1
-              const isHighlighted = highlightLines.includes(lineNum)
-
-              return (
-                <div
-                  key={index}
-                  style={{
-                    display: 'flex',
-                    backgroundColor: isHighlighted ? 'rgba(163, 91, 255, 0.1)' : 'transparent',
-                    marginLeft: '-0.75rem',
-                    marginRight: '-0.75rem',
-                    paddingLeft: '0.75rem',
-                    paddingRight: '0.75rem',
-                    borderLeft: isHighlighted ? '3px solid var(--brand-primary)' : '3px solid transparent'
-                  }}
-                >
-                  {showLineNumbers && (
-                    <span style={{
-                      width: 28,
-                      flexShrink: 0,
-                      textAlign: 'right',
-                      paddingRight: '0.75rem',
-                      color: 'var(--text-muted)',
-                      userSelect: 'none',
-                      opacity: 0.5
-                    }}>
-                      {lineNum}
-                    </span>
-                  )}
-                  <span
-                    style={{ flex: 1, whiteSpace: 'pre', minWidth: 0 }}
-                    dangerouslySetInnerHTML={{ __html: highlightCode(line || ' ', language) }}
-                  />
-                </div>
-              )
-            })}
-          </code>
-        </pre>
-      </div>
-    </div>
-  )
 }
 
-// ============================================
-// INLINE CODE
-// ============================================
+type CopyButtonProps = Omit<ButtonProps, 'value' | 'children' | 'size' | 'variant'> & {
+  value: string; children?: React.ReactNode; size?: ButtonProps['size'] | null; variant?: ButtonProps['variant'] | null
+}
+export const CodeBlockCopyButton = forwardRef<HTMLButtonElement, CopyButtonProps>(function CodeBlockCopyButton({
+  value, onClick, children, variant, size, 'aria-label': label, ...props
+}, ref) {
+  const clipboard = useCodeClipboard(value, label)
+  return <><Button ref={ref} type="button" variant={variant ?? 'ghost'} size={size ?? 'icon-xs'} {...clipboard.attributes} {...props} onClick={event => {
+    onClick?.(event)
+    if (!event.defaultPrevented) void clipboard.copy()
+  }}>{children ?? clipboard.icon}</Button>{clipboard.announcement}</>
+})
+
+export const CodeBlockContent = forwardRef<HTMLPreElement, ComponentPropsWithoutRef<'pre'> & { wrap?: boolean; lineNumbers?: boolean; startLine?: number }>(function CodeBlockContent(
+  { wrap = false, lineNumbers = false, startLine = 1, children, style, ...props }, ref
+) {
+  return <pre ref={ref} dir="ltr" tabIndex={0} data-slot="code-block-content" data-wrap={wrap} data-line-numbers={lineNumbers}
+    style={{ counterReset: 'forge-code-line ' + (startLine - 1), ...style }} {...props}>
+    <code data-slot="code-block-code">{lineNumbers && typeof children === 'string'
+      ? children.replace(/\r?\n$/, '').split(/\r?\n/).map((line, index) => <CodeBlockLine key={index}>{line}</CodeBlockLine>)
+      : children}</code>
+  </pre>
+})
+
+export const CodeBlockLine = forwardRef<HTMLSpanElement, ComponentPropsWithoutRef<'span'> & {
+  variant?: 'default' | 'highlighted' | 'added' | 'removed' | null
+}>(function CodeBlockLine({ variant = 'default', children, ...props }, ref) {
+  return <span ref={ref} data-slot="code-block-line" data-variant={variant} {...props}><span data-slot="code-block-line-content">{children}</span></span>
+})
+
+type SurfaceProps = CodeBlockProps & { copyControl: ComponentType<{ value: string; 'aria-label'?: string }> }
+export const CodeBlockSurface = forwardRef<HTMLDivElement, SurfaceProps>(function CodeBlockSurface({
+  copyControl: CopyControl,
+  code, language = 'javascript', showLineNumbers = true, copyable = true, showLanguage = true, title,
+  highlightLines = [], maxHeight, size = 'default', variant = 'default', wrap = false, startLine = 1, children, ...props
+}, ref) {
+  const lines = useBasicCodeLines(code ?? '', language)
+  return <div ref={ref} data-slot="code-block" data-size={size} data-variant={variant} {...props}>
+    {code === undefined ? children : <>
+      {(title || showLanguage || copyable) && <CodeBlockHeader>
+        {(title || showLanguage) && <CodeBlockTitle><Code16Regular />{title || language}</CodeBlockTitle>}
+        {copyable && <CodeBlockActions><CopyControl value={code} aria-label="Copy" /></CodeBlockActions>}
+      </CodeBlockHeader>}
+      <CodeBlockContent lineNumbers={showLineNumbers} wrap={wrap} startLine={startLine} style={{ maxHeight }}>
+        {lines.map((line, index) => <CodeBlockLine key={index} variant={highlightLines.includes(index + startLine) ? 'highlighted' : 'default'}>{line}</CodeBlockLine>)}
+      </CodeBlockContent>
+    </>}
+  </div>
+})
+
+export const CodeBlock = forwardRef<HTMLDivElement, CodeBlockProps>(function CodeBlock(props, ref) {
+  return <CodeBlockSurface {...props} ref={ref} copyControl={CodeBlockCopyButton} />
+})
+
+// // INLINE CODE
 interface InlineCodeProps {
   children: string
   copyable?: boolean
 }
 
 export function InlineCode({ children, copyable = false }: InlineCodeProps) {
-  const [copied, setCopied] = useState(false)
-
-  const handleCopy = async () => {
-    await navigator.clipboard.writeText(children)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1500)
-  }
-
-  return (
-    <code
-      onClick={copyable ? handleCopy : undefined}
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: '0.25rem',
-        padding: '0.125rem 0.5rem',
-        backgroundColor: 'var(--bg-tertiary)',
-        borderRadius: 'var(--radius-xs)',
-        fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
-        fontSize: '0.875em',
-        color: 'var(--color-info)',
-        cursor: copyable ? 'pointer' : 'text',
-        transition: 'background-color 0.15s ease'
-      }}
-    >
-      {children}
-      {copyable && copied && (
-        <Checkmark16Regular style={{ fontSize: 12, color: 'var(--color-success)' }} />
-      )}
-    </code>
-  )
+  const clipboard = useCodeClipboard(children, 'Copy ' + children)
+  const code = <code data-slot="inline-code">{children}</code>
+  if (!copyable) return code
+  return <>
+    <button type="button" data-slot="inline-code-copy" aria-label={clipboard.attributes['aria-label']}
+      onClick={clipboard.copy}>{code}{clipboard.attributes['data-copied'] && <Checkmark16Regular aria-hidden="true" />}</button>
+    {clipboard.announcement}
+  </>
 }
 
-// ============================================
 // CODE DIFF (simple version)
-// ============================================
 interface CodeDiffProps {
   oldCode: string
   newCode: string
@@ -456,8 +365,7 @@ export function CodeDiff({
                   )}
                   <span
                     style={{ flex: 1, whiteSpace: 'pre', minWidth: 0 }}
-                    dangerouslySetInnerHTML={{ __html: highlightCode(line.content || ' ', language) }}
-                  />
+                  >{highlightCode(line.content || ' ', language)}</span>
                 </div>
               )
             })}
@@ -467,3 +375,5 @@ export function CodeDiff({
     </div>
   )
 }
+
+export { useHighlightedCode } from './useHighlightedCode'

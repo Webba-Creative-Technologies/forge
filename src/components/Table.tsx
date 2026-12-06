@@ -1,4 +1,5 @@
-import { useState, useMemo, ReactNode } from 'react'
+import { TableBody, TableCaption, TableCell, TableFooter, TableHead, TableHeader, TableRoot, TableRow } from './TableParts'
+import { forwardRef, useEffect, useId, useState, useMemo, type ReactNode, type ReactElement, type ComponentPropsWithoutRef, type RefAttributes } from 'react'
 import {
   ChevronUp16Regular,
   ChevronDown16Regular,
@@ -6,20 +7,20 @@ import {
   ChevronRight16Regular,
   Table20Regular,
   ArrowSort16Regular,
-  Search20Regular,
   Filter20Regular,
   Dismiss16Regular,
   MoreHorizontal20Regular
 } from '@fluentui/react-icons'
-import { Button, IconButton } from './Button'
-import { Checkbox } from './Input'
-import { Dropdown, SelectDropdown, DropdownItem } from './Dropdown'
+import { Button } from './Button'
+import { Checkbox, SearchInput } from './Input'
+import { Select } from './Select'
+import { useContextMenu, type DropdownItem } from './Dropdown'
 import { useIsMobile } from '../hooks/useResponsive'
 import { useForge } from './ForgeProvider'
+import { TableScrollRegion } from './TableScrollRegion'
+import { buildTableRows, filterTableRows, flattenTableRows, sortTableRows } from './tableRows'
 
-// ============================================
 // TABLE TYPES
-// ============================================
 export interface TableColumn<T> {
   key: keyof T | string
   header: string
@@ -36,13 +37,49 @@ export interface TableFilter {
   options: Array<{ value: string; label: string }>
 }
 
+export interface TableSort {
+  key: string
+  direction: 'asc' | 'desc'
+}
+
+export interface TableQuery {
+  /** Page index, starting at 1. */
+  page: number
+  search: string
+  filters: Record<string, string>
+  sort: TableSort | null
+}
+
+export interface TableRemoteState {
+  query: TableQuery
+  onQueryChange: (query: TableQuery) => void
+  /** Total rows for the current query, when the server reports a count. */
+  totalRows?: number
+  /** Whether another page exists when the total is unknown. */
+  hasNextPage?: boolean
+}
+
 export interface TableProps<T> {
   data: T[]
   columns: TableColumn<T>[]
   keyField?: keyof T
+  /** Stable, unique identity for each row. Takes precedence over keyField. */
+  getRowKey?: (row: T) => string | number
+  /** Label used for each row's selection, actions and expansion controls. */
+  getRowLabel?: (row: T) => string
+  /** Return immediate children of a row. Rows without children have no expand control. */
+  getSubRows?: (row: T) => readonly T[] | null | undefined
+  /** Controlled keys of expanded rows. Uses getRowKey or keyField. */
+  expandedKeys?: readonly string[]
+  /** Initially expanded rows when expandedKeys is omitted. */
+  defaultExpandedKeys?: readonly string[]
+  onExpandedKeysChange?: (keys: string[]) => void
+  /** Use caller-provided rows and emit remote query changes. */
+  remote?: TableRemoteState
   // Header
   title?: string
   subtitle?: string
+  'aria-label'?: string
   // Search
   searchable?: boolean
   searchPlaceholder?: string
@@ -50,17 +87,22 @@ export interface TableProps<T> {
   // Filters
   filters?: TableFilter[]
   activeFilters?: Record<string, string>
+  defaultFilters?: Record<string, string>
   onFilterChange?: (key: string, value: string | null) => void
   // Selection
   selectable?: boolean
   selectedKeys?: string[]
+  defaultSelectedKeys?: string[]
   onSelectionChange?: (keys: string[]) => void
   // Sorting
   sortable?: boolean
-  defaultSort?: { key: string; direction: 'asc' | 'desc' }
+  defaultSort?: TableSort
   // Pagination
   pagination?: boolean
   pageSize?: number
+  /** Show a rows-per-page selector with these choices in the pagination footer. */
+  pageSizeOptions?: readonly number[]
+  onPageSizeChange?: (pageSize: number) => void
   // Actions
   onRowClick?: (row: T) => void
   rowActions?: (row: T) => DropdownItem[]
@@ -68,6 +110,8 @@ export interface TableProps<T> {
   bulkActions?: (selectedKeys: string[]) => ReactNode
   // States
   loading?: boolean
+  error?: string
+  onRetry?: () => void
   // Styling
   striped?: boolean
   compact?: boolean
@@ -77,14 +121,12 @@ export interface TableProps<T> {
   emptyIcon?: ReactNode
 }
 
-// ============================================
 // SKELETON ROW
-// ============================================
 function SkeletonRow({ columns, compact }: { columns: number; compact: boolean }) {
   const cellPadding = compact ? '0.5rem 0.75rem' : '0.875rem 1rem'
 
   return (
-    <tr>
+    <tr aria-hidden="true">
       {Array.from({ length: columns }).map((_, idx) => (
         <td key={idx} style={{ padding: cellPadding }}>
           <div
@@ -93,7 +135,7 @@ function SkeletonRow({ columns, compact }: { columns: number; compact: boolean }
               backgroundColor: 'var(--bg-tertiary)',
               borderRadius: 'var(--radius-xs)',
               width: idx === 0 ? '60%' : idx === columns - 1 ? '40%' : '80%',
-              animation: 'pulse 1.5s ease-in-out infinite'
+              animation: 'var(--forge-motion-animation, pulse 1.5s ease-in-out infinite)'
             }}
           />
         </td>
@@ -102,9 +144,7 @@ function SkeletonRow({ columns, compact }: { columns: number; compact: boolean }
   )
 }
 
-// ============================================
 // FILTER CHIP
-// ============================================
 interface FilterChipProps {
   label: string
   value: string
@@ -119,15 +159,17 @@ function FilterChip({ label, value, onClear }: FilterChipProps) {
         alignItems: 'center',
         gap: '0.375rem',
         padding: '0.25rem 0.5rem 0.25rem 0.75rem',
-        backgroundColor: 'rgba(163, 91, 255, 0.15)',
+        backgroundColor: 'var(--bg-active)',
         borderRadius: 16,
         fontSize: '0.75rem',
-        color: 'var(--brand-primary)'
+        color: 'var(--brand-text)'
       }}
     >
       <span style={{ color: 'var(--text-muted)' }}>{label}:</span>
       <span style={{ fontWeight: 500 }}>{value}</span>
       <button
+        type="button"
+        aria-label={`Clear ${label} filter`}
         onClick={onClear}
         style={{
           display: 'flex',
@@ -138,7 +180,7 @@ function FilterChip({ label, value, onClear }: FilterChipProps) {
           borderRadius: '50%',
           border: 'none',
           backgroundColor: 'transparent',
-          color: 'var(--brand-primary)',
+          color: 'var(--brand-text)',
           cursor: 'pointer',
           padding: 0
         }}
@@ -150,27 +192,55 @@ function FilterChip({ label, value, onClear }: FilterChipProps) {
   )
 }
 
-// ============================================
 // TABLE COMPONENT
-// ============================================
-export function Table<T extends Record<string, any>>({
+export type SemanticTableProps = ComponentPropsWithoutRef<'table'>
+function TableRowActions({ label, items }: { label: string; items: DropdownItem[] }) {
+  const { getTriggerProps, ContextMenuComponent } = useContextMenu()
+  return <>
+    <Button variant="ghost" {...getTriggerProps(items, { openOnClick: true, label: 'Actions' })}
+      type="button" icon={<MoreHorizontal20Regular />} size="icon-sm" aria-label={`Actions for ${label}`} />
+    {ContextMenuComponent}
+  </>
+}
+
+export const Table = forwardRef<HTMLTableElement, TableProps<Record<string, any>> | SimpleTableProps | SemanticTableProps>(function Table(props, ref) {
+  if ('data' in props) return <DataTable {...props} />
+  if ('headers' in props) return <TableFromRows {...props} ref={ref} />
+  return <TableRoot {...props} ref={ref} />
+}) as {
+  (props: SemanticTableProps & { data?: never; columns?: never; headers?: never; rows?: never } & RefAttributes<HTMLTableElement>): ReactElement
+  (props: SimpleTableProps & RefAttributes<HTMLTableElement>): ReactElement
+  <T extends Record<string, any>>(props: TableProps<T>): ReactElement
+}
+
+function DataTable<T extends Record<string, any>>({
   data,
   columns,
   keyField = 'id' as keyof T,
+  getRowKey,
+  getRowLabel,
+  getSubRows,
+  expandedKeys: controlledExpansion,
+  defaultExpandedKeys,
+  onExpandedKeysChange,
+  remote,
   // Header
   title,
   subtitle,
+  'aria-label': ariaLabel,
   // Search
   searchable = true,
   searchPlaceholder = 'Search...',
   searchKeys,
   // Filters
   filters,
-  activeFilters = {},
+  activeFilters: controlledFilters,
+  defaultFilters,
   onFilterChange,
   // Selection
   selectable = false,
-  selectedKeys = [],
+  selectedKeys: controlledSelection,
+  defaultSelectedKeys,
   onSelectionChange,
   // Sorting
   sortable = true,
@@ -178,12 +248,17 @@ export function Table<T extends Record<string, any>>({
   // Pagination
   pagination = true,
   pageSize = 10,
+  pageSizeOptions,
+  onPageSizeChange,
   // Actions
   onRowClick,
   rowActions,
   globalActions,
+  bulkActions,
   // States
   loading = false,
+  error,
+  onRetry,
   // Styling
   striped = false,
   compact = false,
@@ -194,95 +269,185 @@ export function Table<T extends Record<string, any>>({
 }: TableProps<T>) {
   const { shadows } = useForge()
   const isMobile = useIsMobile()
-  const [sort, setSort] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(defaultSort || null)
-  const [currentPage, setCurrentPage] = useState(1)
+  const titleId = useId()
+  const filterPanelId = useId()
+  const [localSort, setLocalSort] = useState<TableSort | null>(defaultSort ?? null)
+  const [localPage, setLocalPage] = useState(1)
+  const [localPageSize, setLocalPageSize] = useState(pageSize)
+  const [localFilters, setLocalFilters] = useState(defaultFilters ?? {})
+  const [localSelection, setLocalSelection] = useState(defaultSelectedKeys ?? [])
+  const [localExpansion, setLocalExpansion] = useState(defaultExpandedKeys ?? [])
+  const [filterExpansion, setFilterExpansion] = useState<{ criteria: string; collapsed: string[] } | null>(null)
   const [hoveredRow, setHoveredRow] = useState<string | null>(null)
-  const [searchQuery, setSearchQuery] = useState('')
+  const [focusedActionRow, setFocusedActionRow] = useState<string | null>(null)
+  const [localSearch, setLocalSearch] = useState('')
   const [showFilters, setShowFilters] = useState(false)
+  const activeFilters = remote?.query.filters ?? controlledFilters ?? localFilters
+  const searchQuery = remote?.query.search ?? localSearch
+  const sort = remote ? remote.query.sort : localSort
+  const selectedKeys = controlledSelection ?? localSelection
+  const expandedKeys = controlledExpansion ?? localExpansion
+  const isRemote = remote !== undefined
+  useEffect(() => { setLocalPageSize(pageSize) }, [pageSize])
+  const rowsPerPage = Number.isFinite(localPageSize) ? Math.max(1, Math.trunc(localPageSize)) : 10
+  const availablePageSizes = pageSizeOptions
+    ? [...new Set([...pageSizeOptions, rowsPerPage].filter(size => Number.isSafeInteger(size) && size > 0))].sort((a, b) => a - b)
+    : []
 
-  // Search filtering
-  const searchedData = useMemo(() => {
-    if (!searchQuery.trim()) return data
-    const query = searchQuery.toLowerCase()
-    const keys = searchKeys || columns.map(c => c.key as keyof T)
+  const keyedRows = useMemo(() => buildTableRows(data, row => getRowKey?.(row) ?? row[keyField], getSubRows),
+    [data, keyField, getRowKey, getSubRows])
+  const hasRowGroups = keyedRows.some(node => node.children.length > 0)
+  const filterEntries = useMemo(() => Object.entries(activeFilters)
+    .filter(([, value]) => value).sort(([a], [b]) => a.localeCompare(b)), [activeFilters])
+  const search = searchQuery.trim().toLowerCase()
+  const criteria = !isRemote && hasRowGroups && controlledExpansion === undefined && (search || filterEntries.length)
+    ? JSON.stringify([search, filterEntries]) : ''
+  useEffect(() => {
+    setFilterExpansion(previous => previous?.criteria === criteria ? previous : null)
+  }, [criteria])
 
-    return data.filter(row =>
-      keys.some(key => {
-        const value = row[key]
-        return value && String(value).toLowerCase().includes(query)
-      })
+  const filteredRows = useMemo(() => {
+    if (isRemote) return keyedRows
+    const keys = searchKeys ?? columns.map(column => column.key)
+    if (!search && !filterEntries.length) return keyedRows
+    return filterTableRows(keyedRows, row =>
+      (!search || keys.some(key => String(row[key] ?? '').toLowerCase().includes(search))) &&
+      filterEntries.every(([key, value]) => String(row[key]) === value)
     )
-  }, [data, searchQuery, searchKeys, columns])
+  }, [isRemote, keyedRows, search, searchKeys, columns, filterEntries])
 
-  // Filter application
-  const filteredData = useMemo(() => {
-    if (Object.keys(activeFilters).length === 0) return searchedData
+  const matchingRows = useMemo(() => hasRowGroups && (selectable || criteria)
+    ? flattenTableRows(filteredRows) : filteredRows, [filteredRows, hasRowGroups, selectable, criteria])
+  const expansion = useMemo(() => {
+    if (!criteria) return new Set(expandedKeys)
+    // Reveal matching descendants without rewriting the visitor's unfiltered expansion.
+    const collapsed = new Set(filterExpansion?.criteria === criteria ? filterExpansion.collapsed : [])
+    return new Set(matchingRows.filter(node => node.children.length && !collapsed.has(node.key)).map(node => node.key))
+  }, [criteria, expandedKeys, filterExpansion, matchingRows])
 
-    return searchedData.filter(row =>
-      Object.entries(activeFilters).every(([key, value]) => {
-        if (!value) return true
-        return String(row[key]) === value
-      })
-    )
-  }, [searchedData, activeFilters])
-
-  // Sorting
-  const sortedData = useMemo(() => {
-    if (!sort) return filteredData
-    return [...filteredData].sort((a, b) => {
+  const sortedRows = useMemo(() => {
+    if (isRemote || !sort) return filteredRows
+    return sortTableRows(filteredRows, (a, b) => {
       const aVal = a[sort.key]
       const bVal = b[sort.key]
-      if (aVal === bVal) return 0
-      const comparison = aVal < bVal ? -1 : 1
+      if (aVal == null) return bVal == null ? 0 : 1
+      if (bVal == null) return -1
+      const comparison = aVal < bVal ? -1 : aVal > bVal ? 1 : 0
       return sort.direction === 'asc' ? comparison : -comparison
     })
-  }, [filteredData, sort])
+  }, [isRemote, filteredRows, sort])
 
-  // Pagination
-  const paginatedData = useMemo(() => {
-    if (!pagination) return sortedData
-    const start = (currentPage - 1) * pageSize
-    return sortedData.slice(start, start + pageSize)
-  }, [sortedData, pagination, currentPage, pageSize])
+  const remoteTotal = remote?.totalRows
+  const totalRows = isRemote
+    ? remoteTotal !== undefined && Number.isFinite(remoteTotal) && remoteTotal >= 0 ? Math.trunc(remoteTotal) : undefined
+    : filteredRows.length
+  const totalPages = totalRows === undefined ? undefined : Math.max(1, Math.ceil(totalRows / rowsPerPage))
+  const currentPage = isRemote
+    ? remote.query.page > 0 && Number.isFinite(remote.query.page) ? Math.max(1, Math.trunc(remote.query.page)) : 1
+    : Math.min(localPage, totalPages ?? 1)
+  const canGoNext = totalPages === undefined ? !!remote?.hasNextPage : currentPage < totalPages
+  const pageOffset = pagination ? (currentPage - 1) * rowsPerPage : 0
+  const pageRows = isRemote || !pagination ? sortedRows : sortedRows.slice(pageOffset, pageOffset + rowsPerPage)
+  const visibleRows = flattenTableRows(pageRows, expansion)
 
-  const totalPages = Math.ceil(filteredData.length / pageSize)
+  useEffect(() => {
+    if (!isRemote && currentPage !== localPage) setLocalPage(currentPage)
+  }, [currentPage, localPage, isRemote])
 
-  // Selection
-  const allSelected = filteredData.length > 0 && selectedKeys.length === filteredData.length
-  const someSelected = selectedKeys.length > 0 && selectedKeys.length < filteredData.length
-  const toggleAll = () => {
+  const selectionScope = matchingRows.map(({ key }) => key)
+  const selection = new Set(selectedKeys)
+  const allSelected = selectionScope.length > 0 && selectionScope.every(key => selection.has(key))
+  const someSelected = !allSelected && selectionScope.some(key => selection.has(key))
+
+  function updateSelection(keys: string[]) {
+    if (controlledSelection === undefined) setLocalSelection(keys)
+    onSelectionChange?.(keys)
+  }
+
+  function toggleAll() {
     if (allSelected) {
-      onSelectionChange?.([])
-    } else {
-      onSelectionChange?.(filteredData.map(row => String(row[keyField])))
+      const scope = new Set(selectionScope)
+      updateSelection(selectedKeys.filter(key => !scope.has(key)))
+      return
+    }
+    updateSelection([...new Set([...selectedKeys, ...selectionScope])])
+  }
+
+  function toggleExpanded(key: string) {
+    const next = new Set(expansion)
+    if (next.has(key)) next.delete(key)
+    else next.add(key)
+    const keys = [...next]
+    if (criteria) {
+      const collapsed = new Set(filterExpansion?.criteria === criteria ? filterExpansion.collapsed : [])
+      if (next.has(key)) collapsed.delete(key)
+      else collapsed.add(key)
+      setFilterExpansion({ criteria, collapsed: [...collapsed] })
+    } else if (controlledExpansion === undefined) setLocalExpansion(keys)
+    onExpandedKeysChange?.(keys)
+  }
+
+  function changeSearch(search: string) {
+    if (remote) remote.onQueryChange({ ...remote.query, page: 1, search })
+    else {
+      setLocalSearch(search)
+      setLocalPage(1)
     }
   }
 
-  const toggleRow = (key: string) => {
-    if (selectedKeys.includes(key)) {
-      onSelectionChange?.(selectedKeys.filter(k => k !== key))
-    } else {
-      onSelectionChange?.([...selectedKeys, key])
+  function changeFilters(next: Record<string, string>) {
+    if (remote) {
+      remote.onQueryChange({ ...remote.query, page: 1, filters: next })
+      return
+    }
+    if (controlledFilters === undefined) setLocalFilters(next)
+    setLocalPage(1)
+    for (const key of new Set([...Object.keys(activeFilters), ...Object.keys(next)])) {
+      if (activeFilters[key] !== next[key]) onFilterChange?.(key, next[key] || null)
     }
   }
 
-  const handleSort = (key: string) => {
-    if (!sortable) return
-    if (sort?.key === key) {
-      setSort(sort.direction === 'asc' ? { key, direction: 'desc' } : null)
-    } else {
-      setSort({ key, direction: 'asc' })
+  function changeFilter(key: string, value: string) {
+    const next = { ...activeFilters }
+    if (value) next[key] = value
+    else delete next[key]
+    changeFilters(next)
+  }
+
+  function handleSort(key: string) {
+    const next: TableSort | null = sort?.key === key
+      ? sort.direction === 'asc' ? { key, direction: 'desc' } : null
+      : { key, direction: 'asc' }
+    if (remote) remote.onQueryChange({ ...remote.query, page: 1, sort: next })
+    else {
+      setLocalSort(next)
+      setLocalPage(1)
     }
+  }
+
+  function goToPage(page: number) {
+    if (remote) remote.onQueryChange({ ...remote.query, page })
+    else setLocalPage(page)
+  }
+
+  function changePageSize(value: string) {
+    const next = Number(value)
+    if (!Number.isSafeInteger(next) || next <= 0 || next === rowsPerPage) return
+    setLocalPageSize(next)
+    goToPage(1)
+    onPageSizeChange?.(next)
   }
 
   const cellPadding = compact ? '0.5rem 0.75rem' : '0.875rem 1rem'
-  const totalColumns = columns.length + (selectable ? 1 : 0) + (rowActions ? 1 : 0)
+  const totalColumns = Math.max(1, columns.length + (selectable ? 1 : 0) + (rowActions ? 1 : 0))
   const hasActiveFilters = Object.values(activeFilters).some(v => v)
-  const hasHeader = title || subtitle || searchable || filters || globalActions
+  const showBulkActions = selectable && selectedKeys.length > 0 && bulkActions
+  const hasHeader = title || subtitle || searchable || filters || globalActions || showBulkActions
 
   return (
     <div style={{
       backgroundColor: 'var(--bg-secondary)',
+      ...{ '--field-surface': 'var(--bg-tertiary)' },
       borderRadius: 'var(--radius-lg)',
       boxShadow: shadows ? 'var(--shadow-card)' : undefined,
       overflow: 'hidden'
@@ -303,7 +468,7 @@ export function Table<T extends Record<string, any>>({
                   fontWeight: 600,
                   color: 'var(--text-primary)',
                   margin: 0
-                }}>
+                }} id={titleId}>
                   {title}
                 </h3>
               )}
@@ -329,66 +494,21 @@ export function Table<T extends Record<string, any>>({
             }}>
               {/* Search */}
               {searchable && (
-                <div style={{
-                  position: 'relative',
-                  flex: '1 1 240px',
-                  maxWidth: 320
-                }}>
-                  <Search20Regular style={{
-                    position: 'absolute',
-                    left: '0.75rem',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    color: 'var(--text-muted)',
-                    pointerEvents: 'none'
-                  }} />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={e => {
-                      setSearchQuery(e.target.value)
-                      setCurrentPage(1)
-                    }}
-                    placeholder={searchPlaceholder}
-                    style={{
-                      width: '100%',
-                      height: 38,
-                      paddingLeft: '2.5rem',
-                      paddingRight: searchQuery ? '2.25rem' : '0.75rem',
-                      backgroundColor: 'var(--bg-tertiary)',
-                      border: '1px solid var(--border-color)',
-                      borderRadius: 'var(--radius-sm)',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.8125rem',
-                      outline: 'none',
-                      transition: 'border-color 0.15s ease'
-                    }}
-                  />
-                  {searchQuery && (
-                    <button
-                      onClick={() => setSearchQuery('')}
-                      style={{
-                        position: 'absolute',
-                        right: '0.5rem',
-                        top: '50%',
-                        transform: 'translateY(-50%)',
-                        background: 'none',
-                        border: 'none',
-                        color: 'var(--text-muted)',
-                        cursor: 'pointer',
-                        padding: 4,
-                        display: 'flex'
-                      }}
-                    >
-                      <Dismiss16Regular />
-                    </button>
-                  )}
-                </div>
+                <SearchInput
+                  aria-label="Search table"
+                  value={searchQuery}
+                  onValueChange={changeSearch}
+                  placeholder={searchPlaceholder}
+                  style={{ flex: '1 1 240px', maxWidth: 320, minWidth: 0 }}
+                />
               )}
 
               {/* Filter button */}
               {filters && filters.length > 0 && (
                 <Button
+                  type="button"
+                  aria-expanded={showFilters}
+                  aria-controls={showFilters ? filterPanelId : undefined}
                   variant={hasActiveFilters ? 'primary' : 'ghost'}
                   size="sm"
                   icon={<Filter20Regular />}
@@ -401,7 +521,7 @@ export function Table<T extends Record<string, any>>({
 
               {/* Global actions */}
               {globalActions && (
-                <div style={{ display: 'flex', gap: '0.5rem', flexShrink: 0, marginLeft: 'auto' }}>
+                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', maxWidth: '100%', marginInlineStart: 'auto' }}>
                   {globalActions}
                 </div>
               )}
@@ -410,7 +530,7 @@ export function Table<T extends Record<string, any>>({
 
           {/* Filters panel */}
           {showFilters && filters && (
-            <div style={{
+            <div id={filterPanelId} style={{
               display: 'flex',
               flexWrap: 'wrap',
               gap: '0.75rem',
@@ -420,8 +540,8 @@ export function Table<T extends Record<string, any>>({
               borderRadius: 8
             }}>
               {filters.map(filter => (
-                <div key={filter.key} style={{ minWidth: 180 }}>
-                  <label style={{
+                <div key={filter.key} style={{ minWidth: 'min(180px, 100%)' }}>
+                  <span aria-hidden="true" style={{
                     display: 'block',
                     fontSize: '0.6875rem',
                     fontWeight: 600,
@@ -431,17 +551,15 @@ export function Table<T extends Record<string, any>>({
                     marginBottom: '0.375rem'
                   }}>
                     {filter.label}
-                  </label>
-                  <SelectDropdown
+                  </span>
+                  <Select
+                    aria-label={filter.label}
                     value={activeFilters[filter.key] || ''}
                     options={[
                       { value: '', label: 'All' },
                       ...filter.options
                     ]}
-                    onChange={(value) => {
-                      onFilterChange?.(filter.key, value || null)
-                      setCurrentPage(1)
-                    }}
+                    onValueChange={value => changeFilter(filter.key, value)}
                     size="sm"
                   />
                 </div>
@@ -466,14 +584,13 @@ export function Table<T extends Record<string, any>>({
                     key={key}
                     label={filter?.label || key}
                     value={option?.label || value}
-                    onClear={() => onFilterChange?.(key, null)}
+                    onClear={() => changeFilter(key, '')}
                   />
                 )
               })}
               <button
-                onClick={() => {
-                  Object.keys(activeFilters).forEach(key => onFilterChange?.(key, null))
-                }}
+                type="button"
+                onClick={() => changeFilters({})}
                 style={{
                   background: 'none',
                   border: 'none',
@@ -488,12 +605,19 @@ export function Table<T extends Record<string, any>>({
               </button>
             </div>
           )}
+          {showBulkActions && (
+            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.75rem' }}>
+              <span role="status" style={{ color: 'var(--text-secondary)', fontSize: '0.8125rem' }}>{selectedKeys.length} selected</span>
+              {bulkActions(selectedKeys)}
+            </div>
+          )}
         </div>
       )}
 
       {/* Table */}
-      <div style={{ overflowX: 'auto', paddingLeft: noPadding ? 0 : '1.25rem', paddingTop: noPadding ? 0 : (!hasHeader ? '1rem' : 0), paddingBottom: noPadding ? 0 : (!pagination ? '1rem' : 0) }}>
-        <div style={{ display: 'inline-block', minWidth: '100%', paddingRight: noPadding ? 0 : '1.25rem', boxSizing: 'border-box' }}>
+      {loading && <span role="status" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' }}>Loading rows</span>}
+      <TableScrollRegion label={`Scroll ${ariaLabel ?? title ?? 'table'} horizontally`} style={{ paddingInlineStart: noPadding ? 0 : '1.25rem', paddingTop: noPadding || hasHeader ? 0 : '1rem', paddingBottom: noPadding || pagination ? 0 : '1rem' }}>
+        <div style={{ display: 'inline-block', minWidth: '100%', paddingInlineEnd: noPadding ? 0 : '1.25rem', boxSizing: 'border-box' }}>
           {/* Divider after header */}
           {hasHeader && (
             <div style={{
@@ -501,7 +625,7 @@ export function Table<T extends Record<string, any>>({
               backgroundColor: 'var(--border-color)'
             }} />
           )}
-          <table style={{
+          <table aria-label={ariaLabel} aria-labelledby={!ariaLabel && title ? titleId : undefined} aria-busy={loading || undefined} style={{
             width: '100%',
             borderCollapse: 'collapse',
             fontSize: compact ? '0.8125rem' : '0.875rem'
@@ -514,16 +638,18 @@ export function Table<T extends Record<string, any>>({
               zIndex: 1
             }}>
               {selectable && (
-                <th style={{
+                <th scope="col" aria-label="Row selection" style={{
                   padding: cellPadding,
                   width: 56,
                   textAlign: 'center',
                   borderBottom: '1px solid var(--border-color)'
                 }}>
                   <Checkbox
+                    aria-label={isRemote ? 'Select all rows on this page' : 'Select all matching rows'}
                     checked={allSelected}
                     indeterminate={someSelected}
-                    onChange={toggleAll}
+                    onCheckedChange={toggleAll}
+                    disabled={loading || !!error || selectionScope.length === 0}
                     size="md"
                   />
                 </th>
@@ -531,46 +657,65 @@ export function Table<T extends Record<string, any>>({
               {columns.map(col => {
                 const isSorted = sort?.key === String(col.key)
                 const canSort = col.sortable !== false && sortable
+                const content = (
+                  <>
+                    {col.header}
+                    {isSorted ? (
+                      sort.direction === 'asc' ? <ChevronUp16Regular aria-hidden="true" /> : <ChevronDown16Regular aria-hidden="true" />
+                    ) : canSort ? <ArrowSort16Regular aria-hidden="true" style={{ opacity: 0.55 }} /> : null}
+                  </>
+                )
 
                 return (
                   <th
                     key={String(col.key)}
-                    onClick={() => canSort && handleSort(String(col.key))}
+                    scope="col"
+                    aria-sort={isSorted ? sort.direction === 'asc' ? 'ascending' : 'descending' : undefined}
                     style={{
-                      padding: cellPadding,
-                      textAlign: col.align || 'left',
+                      padding: canSort ? 0 : cellPadding,
+                      textAlign: col.align || 'start',
                       fontWeight: 600,
                       color: isSorted ? 'var(--text-primary)' : 'var(--text-muted)',
                       fontSize: '0.6875rem',
                       textTransform: 'uppercase',
                       letterSpacing: '0.05em',
-                      cursor: canSort ? 'pointer' : 'default',
                       width: col.width,
                       whiteSpace: 'nowrap',
                       userSelect: 'none',
                       borderBottom: '1px solid var(--border-color)',
                       transition: 'color 0.15s ease'
                     }}
-                    className={canSort ? 'interactive-row' : undefined}
                   >
-                    <span style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.375rem',
-                      justifyContent: col.align === 'right' ? 'flex-end' : col.align === 'center' ? 'center' : 'flex-start'
-                    }}>
-                      {col.header}
-                      {isSorted ? (
-                        sort.direction === 'asc' ? <ChevronUp16Regular /> : <ChevronDown16Regular />
-                      ) : canSort ? (
-                        <ArrowSort16Regular style={{ opacity: 0.3 }} />
-                      ) : null}
-                    </span>
+                    {canSort ? (
+                      <button
+                        type="button"
+                        onClick={() => handleSort(String(col.key))}
+                        className="interactive-row"
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '0.375rem',
+                          justifyContent: col.align || 'flex-start',
+                          width: '100%',
+                          padding: cellPadding,
+                          font: 'inherit',
+                          color: 'inherit',
+                          letterSpacing: 'inherit',
+                          textTransform: 'inherit',
+                          background: 'none',
+                          border: 'none',
+                          outlineOffset: -2,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {content}
+                      </button>
+                    ) : content}
                   </th>
                 )
               })}
               {rowActions && (
-                <th style={{
+                <th scope="col" aria-label="Row actions" style={{
                   padding: cellPadding,
                   width: 60,
                   borderBottom: '1px solid var(--border-color)'
@@ -583,7 +728,14 @@ export function Table<T extends Record<string, any>>({
               Array.from({ length: 5 }).map((_, idx) => (
                 <SkeletonRow key={idx} columns={totalColumns} compact={compact} />
               ))
-            ) : paginatedData.length === 0 ? (
+            ) : error ? (
+              <tr>
+                <td colSpan={totalColumns} style={{ padding: '2rem', textAlign: 'center' }}>
+                  <div role="alert" style={{ color: 'var(--error-text)' }}>{error}</div>
+                  {onRetry && <Button type="button" size="sm" variant="secondary" onClick={onRetry} style={{ margin: '0.75rem auto 0' }}>Retry</Button>}
+                </td>
+              </tr>
+            ) : visibleRows.length === 0 ? (
               <tr>
                 <td
                   colSpan={totalColumns}
@@ -604,7 +756,7 @@ export function Table<T extends Record<string, any>>({
                     }}>
                       {emptyIcon || <Table20Regular style={{ fontSize: 40 }} />}
                     </div>
-                    <span style={{
+                    <span role="status" style={{
                       color: 'var(--text-muted)',
                       fontSize: '0.875rem'
                     }}>
@@ -614,16 +766,28 @@ export function Table<T extends Record<string, any>>({
                 </td>
               </tr>
             ) : (
-              paginatedData.map((row, idx) => {
-                const isLastRow = idx === paginatedData.length - 1
-                const key = String(row[keyField])
-                const isSelected = selectedKeys.includes(key)
+              visibleRows.map(({ row, key, children, depth }, idx) => {
+                const isLastRow = idx === visibleRows.length - 1
+                const customLabel = getRowLabel?.(row)
+                const label = customLabel ?? `row ${pageOffset + idx + 1}`
+                const isExpanded = expansion.has(key)
+                const isSelected = selection.has(key)
                 const isHovered = hoveredRow === key
 
                 return (
                   <tr
                     key={key}
-                    onClick={() => onRowClick?.(row)}
+                    onClick={onRowClick ? event => {
+                      if (event.defaultPrevented || !(event.target instanceof Element) || !event.currentTarget.contains(event.target)) return
+                      const control = event.target.closest('button, a[href], input, select, textarea, label, summary, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="link"], [role="checkbox"], [role="switch"], [tabindex]')
+                      if (!control || control === event.currentTarget) onRowClick(row)
+                    } : undefined}
+                    tabIndex={onRowClick ? 0 : undefined}
+                    onKeyDown={onRowClick ? event => {
+                      if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return
+                      event.preventDefault()
+                      onRowClick(row)
+                    } : undefined}
                     onMouseEnter={() => setHoveredRow(key)}
                     onMouseLeave={() => setHoveredRow(null)}
                     style={{
@@ -648,25 +812,53 @@ export function Table<T extends Record<string, any>>({
                         onClick={e => e.stopPropagation()}
                       >
                         <Checkbox
+                          aria-label={`Select ${label}`}
                           checked={isSelected}
-                          onChange={() => toggleRow(key)}
+                          onCheckedChange={() => updateSelection(isSelected ? selectedKeys.filter(id => id !== key) : [...selectedKeys, key])}
                           size="md"
                         />
                       </td>
                     )}
-                    {columns.map(col => {
+                    {columns.map((col, columnIndex) => {
                       const value = row[col.key as keyof T]
+                      const content = col.render ? col.render(value, row, idx) : String(value ?? '')
+                      const expandLabel = customLabel ?? (
+                        (typeof value === 'string' || typeof value === 'number') && String(value).trim() ? String(value) : label
+                      )
                       return (
                         <td
                           key={String(col.key)}
                           style={{
                             padding: cellPadding,
-                            textAlign: col.align || 'left',
+                            textAlign: col.align || 'start',
                             color: 'var(--text-primary)',
                             borderBottom: isLastRow ? 'none' : '1px solid var(--border-subtle)'
                           }}
                         >
-                          {col.render ? col.render(value, row, idx) : String(value ?? '')}
+                          {hasRowGroups && columnIndex === 0 ? (
+                            <div style={{
+                              display: 'flex', alignItems: 'center', gap: 'var(--spacing-xs)',
+                              paddingInlineStart: `calc(var(--spacing-md) * ${depth})`,
+                            }}>
+                              {children.length ? (
+                                <Button
+                                  type="button"
+                                  size="icon-xs"
+                                  variant="ghost"
+                                  icon={isExpanded ? <ChevronDown16Regular aria-hidden="true" /> : <ChevronRight16Regular aria-hidden="true" data-forge-table-directional="" />}
+                                  aria-label={`Subrows for ${expandLabel}`}
+                                  aria-expanded={isExpanded}
+                                  style={{ flexShrink: 0 }}
+                                  onClick={event => {
+                                    event.stopPropagation()
+                                    event.currentTarget.focus({ preventScroll: true })
+                                    toggleExpanded(key)
+                                  }}
+                                />
+                              ) : <span aria-hidden="true" style={{ flex: '0 0 var(--size-xs)', alignSelf: 'center', height: 'var(--size-xs)' }} />}
+                              <div style={{ flex: 1 }}>{content}</div>
+                            </div>
+                          ) : content}
                         </td>
                       )
                     })}
@@ -679,20 +871,17 @@ export function Table<T extends Record<string, any>>({
                         }}
                         onClick={e => e.stopPropagation()}
                       >
-                        <div style={{
-                          opacity: isHovered ? 1 : 0,
-                          transition: 'opacity 0.15s ease'
-                        }}>
-                          <Dropdown
-                            trigger={
-                              <IconButton
-                                icon={<MoreHorizontal20Regular />}
-                                size="sm"
-                              />
-                            }
-                            items={rowActions(row)}
-                            align="right"
-                          />
+                        <div
+                          onFocus={() => setFocusedActionRow(key)}
+                          onBlur={event => {
+                            if (!event.currentTarget.contains(event.relatedTarget)) setFocusedActionRow(null)
+                          }}
+                          style={{
+                            opacity: isMobile || isHovered || focusedActionRow === key ? 1 : 0,
+                            transition: 'opacity 0.15s ease'
+                          }}
+                        >
+                          <TableRowActions label={label} items={rowActions(row)} />
                         </div>
                       </td>
                     )}
@@ -703,10 +892,10 @@ export function Table<T extends Record<string, any>>({
           </tbody>
         </table>
         </div>
-      </div>
+      </TableScrollRegion>
 
       {/* Footer with pagination */}
-      {pagination && !loading && filteredData.length > 0 && (
+      {pagination && (!loading || isRemote) && !error && (pageRows.length > 0 || currentPage > 1 || canGoNext) && (
         <div style={{ padding: noPadding ? 0 : '0 1.25rem' }}>
           <div style={{
             display: 'flex',
@@ -717,34 +906,46 @@ export function Table<T extends Record<string, any>>({
             flexWrap: 'wrap',
             gap: '0.5rem'
           }}>
-          <span style={{
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <span role="status" style={{
             fontSize: isMobile ? '0.75rem' : '0.8125rem',
             color: 'var(--text-muted)'
           }}>
-            <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>
-              {((currentPage - 1) * pageSize) + 1}-{Math.min(currentPage * pageSize, filteredData.length)}
-            </span>
-            {' '}of{' '}
-            <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>
-              {filteredData.length}
-            </span>
-            {!isMobile && filteredData.length !== data.length && (
+            {loading ? <span>Page {currentPage}</span> : totalRows === undefined ? (
+              <span>Page {currentPage} · {pageRows.length} {pageRows.length === 1 ? 'row' : 'rows'}</span>
+            ) : pageRows.length > 0 ? (
+              <>
+                <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>{pageOffset + 1}-{pageOffset + pageRows.length}</span>
+                {' '}of{' '}
+                <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>{totalRows}</span>
+              </>
+            ) : <span>Page {currentPage}</span>}
+            {!isRemote && !isMobile && totalRows !== data.length && (
               <span style={{ color: 'var(--text-muted)' }}>
                 {' '}(filtered from {data.length})
               </span>
             )}
           </span>
+          {availablePageSizes.length > 0 && (
+            <Select aria-label="Rows per page" size="xs" value={String(rowsPerPage)}
+              options={availablePageSizes.map(size => ({ value: String(size), label: `${size} per page` }))}
+              onValueChange={changePageSize} />
+          )}
+          </div>
 
-          {totalPages > 1 && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-              <IconButton
-                icon={<ChevronLeft16Regular />}
-                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                disabled={currentPage === 1}
-                size="sm"
+          {(currentPage > 1 || canGoNext) && (
+            <nav aria-label="Table pagination" style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+              <Button variant="ghost"
+                type="button"
+                aria-label="Previous page"
+                icon={<ChevronLeft16Regular data-forge-table-directional="" />}
+                onClick={() => { if (currentPage > 1) goToPage(currentPage - 1) }}
+                aria-disabled={isRemote && currentPage === 1 ? true : undefined}
+                disabled={!isRemote && currentPage === 1}
+                size="icon-sm"
               />
 
-              {!isMobile && (
+              {!isMobile && totalPages !== undefined && (
                 <div style={{ display: 'flex', gap: '0.25rem' }}>
                   {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
                     let page: number
@@ -762,16 +963,19 @@ export function Table<T extends Record<string, any>>({
 
                     return (
                       <button
+                        type="button"
                         key={page}
-                        onClick={() => setCurrentPage(page)}
+                        aria-label={`Page ${page}`}
+                        aria-current={isActive ? 'page' : undefined}
+                        onClick={() => { if (!isActive) goToPage(page) }}
                         className={isActive ? undefined : 'interactive-row'}
                         style={{
                           width: 32,
                           height: 32,
                           borderRadius: 'var(--radius-sm)',
                           border: 'none',
-                          backgroundColor: isActive ? 'var(--brand-primary)' : 'transparent',
-                          color: isActive ? 'white' : 'var(--text-secondary)',
+                          backgroundColor: isActive ? 'var(--bg-active)' : 'transparent',
+                          color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
                           fontSize: '0.8125rem',
                           fontWeight: isActive ? 600 : 400,
                           cursor: 'pointer',
@@ -785,19 +989,22 @@ export function Table<T extends Record<string, any>>({
                 </div>
               )}
 
-              {isMobile && (
+              {isMobile && totalPages !== undefined && (
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', padding: '0 0.5rem' }}>
                   {currentPage}/{totalPages}
                 </span>
               )}
 
-              <IconButton
-                icon={<ChevronRight16Regular />}
-                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                disabled={currentPage === totalPages}
-                size="sm"
+              <Button variant="ghost"
+                type="button"
+                aria-label="Next page"
+                icon={<ChevronRight16Regular data-forge-table-directional="" />}
+                onClick={() => { if (canGoNext) goToPage(currentPage + 1) }}
+                aria-disabled={isRemote && !canGoNext ? true : undefined}
+                disabled={!isRemote && !canGoNext}
+                size="icon-sm"
               />
-            </div>
+            </nav>
           )}
           </div>
         </div>
@@ -806,91 +1013,47 @@ export function Table<T extends Record<string, any>>({
   )
 }
 
-// ============================================
 // SIMPLE TABLE (for basic static tables)
-// ============================================
-interface SimpleTableProps {
+export interface SimpleTableProps {
   headers: string[]
   rows: ReactNode[][]
+  /** Optional summary cells in column order. */
+  footer?: ReactNode[]
+  /** Logical alignment for each column, including its heading and footer. */
+  columnAlign?: readonly ('start' | 'center' | 'end')[]
+  caption?: string
+  'aria-label'?: string
+  getRowKey?: (row: ReactNode[], index: number) => string | number
   compact?: boolean
   className?: string
   style?: React.CSSProperties
 }
 
-function SimpleTableRow({ row, cellPadding, isLast }: { row: ReactNode[], cellPadding: string, isLast: boolean }) {
-  const [hovered, setHovered] = useState(false)
+const TableFromRows = forwardRef<HTMLTableElement, SimpleTableProps>(function TableFromRows({
+  headers, rows, footer, columnAlign, caption, 'aria-label': ariaLabel, getRowKey, compact = false, className, style
+}, ref) {
+  function cells(row: ReactNode[]) {
+    return row.map((cell, index) => (
+      <TableCell key={index} style={{ textAlign: columnAlign?.[index] }}>{cell}</TableCell>
+    ))
+  }
 
   return (
-    <tr
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      style={{
-        backgroundColor: hovered ? 'var(--bg-tertiary)' : 'transparent',
-        transition: 'all 0.15s ease'
-      }}
-    >
-      {row.map((cell, cellIdx) => (
-        <td
-          key={cellIdx}
-          style={{
-            padding: cellPadding,
-            color: 'var(--text-primary)',
-            borderBottom: isLast ? 'none' : '1px solid var(--border-subtle)'
-          }}
-        >
-          {cell}
-        </td>
-      ))}
-    </tr>
-  )
-}
-
-export function SimpleTable({ headers, rows, compact = false, className, style }: SimpleTableProps) {
-  const { shadows } = useForge()
-  const cellPadding = compact ? '0.5rem 0.75rem' : '0.875rem 1rem'
-
-  return (
-    <div className={className} style={{
-      backgroundColor: 'var(--bg-secondary)',
-      borderRadius: 'var(--radius-lg)',
-      boxShadow: shadows ? 'var(--shadow-card)' : undefined,
-      overflow: 'hidden',
-      ...style
-    }}>
-      <div style={{ overflowX: 'auto', maxWidth: '100%' }}>
-        <table style={{
-        width: '100%',
-        borderCollapse: 'collapse',
-        fontSize: compact ? '0.8125rem' : '0.875rem'
-      }}>
-        <thead>
-          <tr style={{ backgroundColor: 'var(--bg-tertiary)' }}>
-            {headers.map((header, idx) => (
-              <th
-                key={idx}
-                style={{
-                  padding: cellPadding,
-                  textAlign: 'left',
-                  fontWeight: 600,
-                  color: 'var(--text-muted)',
-                  fontSize: '0.6875rem',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.05em',
-                  borderBottom: '1px solid var(--border-color)'
-                }}
-              >
-                {header}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, rowIdx) => (
-            <SimpleTableRow key={rowIdx} row={row} cellPadding={cellPadding} isLast={rowIdx === rows.length - 1} />
-          ))}
-        </tbody>
-      </table>
-      </div>
+    <div className={className} data-forge-simple-table="" data-compact={compact || undefined} style={style}>
+      <TableScrollRegion label={`Scroll ${ariaLabel ?? caption ?? 'table'} horizontally`}>
+        <table data-slot="table" data-forge-part="table" aria-label={ariaLabel} ref={ref}>
+          {caption && <TableCaption>{caption}</TableCaption>}
+          <TableHeader>
+            <TableRow>{headers.map((header, index) => (
+              <TableHead key={index} scope="col" style={{ textAlign: columnAlign?.[index] }}>{header}</TableHead>
+            ))}</TableRow>
+          </TableHeader>
+          <TableBody>{rows.map((row, index) => (
+            <TableRow key={getRowKey?.(row, index) ?? index}>{cells(row)}</TableRow>
+          ))}</TableBody>
+          {footer && footer.length > 0 && <TableFooter><TableRow>{cells(footer)}</TableRow></TableFooter>}
+        </table>
+      </TableScrollRegion>
     </div>
   )
-}
+})

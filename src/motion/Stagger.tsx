@@ -2,9 +2,7 @@ import { Children, isValidElement, type ReactNode } from 'react'
 import { Motion } from './Motion'
 import type { MotionProperties, MotionTransition } from './Motion'
 
-// ============================================
 // TYPES
-// ============================================
 
 export interface StaggerProps {
   children: ReactNode
@@ -36,10 +34,10 @@ export interface StaggerProps {
   baseDelay?: number
   /**
    * Direction of the stagger wave.
-   * - `'forward'`  — first child first
-   * - `'reverse'`  — last child first
-   * - `'center'`   — from the middle outward
-   * - `'edges'`    — from the edges to the middle
+   * - `'forward'` ; first child first
+   * - `'reverse'` ; last child first
+   * - `'center'`  ; from the middle outward
+   * - `'edges'`   ; from the edges to the middle
    */
   direction?: 'forward' | 'reverse' | 'center' | 'edges'
   /**
@@ -49,9 +47,7 @@ export interface StaggerProps {
   className?: string
 }
 
-// ============================================
 // HELPERS
-// ============================================
 
 function resolveIndex(
   i: number,
@@ -75,9 +71,7 @@ function resolveIndex(
   }
 }
 
-// ============================================
 // COMPONENT
-// ============================================
 
 const DEFAULT_FROM: MotionProperties = { opacity: 0, y: 20 }
 const DEFAULT_TO: MotionProperties = { opacity: 1, y: 0 }

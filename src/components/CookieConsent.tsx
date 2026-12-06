@@ -1,478 +1,261 @@
-import { useState, useEffect, ReactNode } from 'react'
-import { Cookies20Regular, Dismiss20Regular } from '@fluentui/react-icons'
-import { Button, IconButton } from './Button'
-import { Z_INDEX, SHADOWS } from '../constants'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { Cookies20Regular } from '@fluentui/react-icons'
+import { Button } from './Button'
+import { Checkbox } from './Input'
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from './Dialog'
+import { Z_INDEX } from '../constants'
+import '../styles/cookie-consent.css'
 
-// ============================================
-// COOKIE CONSENT
-// ============================================
-const COOKIE_CONSENT_KEY = 'forge-cookie-consent'
+const DEFAULT_KEY = 'forge-cookie-consent'
+const changeEvent = 'forge:cookie-consent-change'
+const settingsEvent = 'forge:cookie-consent-settings'
+const categories = ['analytics', 'marketing', 'preferences'] as const
+export type CookieCategory = typeof categories[number]
+export type ConsentStatus = 'pending' | 'accepted' | 'rejected'
+export type CookiePreferences = Record<CookieCategory | 'necessary', boolean>
+type Decision = { status: Exclude<ConsentStatus, 'pending'>; preferences: CookiePreferences }
 
-type ConsentStatus = 'pending' | 'accepted' | 'rejected'
-
-interface CookiePreferences {
-  necessary: boolean // Always true
-  analytics: boolean
-  marketing: boolean
-  preferences: boolean
+const defaults: CookiePreferences = { necessary: true, analytics: false, marketing: false, preferences: false }
+const descriptions: Record<keyof CookiePreferences, [string, string]> = {
+  necessary: ['Necessary cookies', 'Keep the site working. These are always on.'],
+  analytics: ['Analytics cookies', 'Help us understand how you use the site.'],
+  marketing: ['Marketing cookies', 'Used to show you relevant ads.'],
+  preferences: ['Preference cookies', 'Remember your choices and preferences.'],
 }
 
-interface CookieConsentProps {
-  // Appearance
+export interface CookieConsentProps {
+  /** @default 'banner' */
   variant?: 'banner' | 'modal' | 'floating'
+  /** @default 'bottom' */
   position?: 'bottom' | 'top' | 'bottom-left' | 'bottom-right'
-  // Content
+  /** Embed a banner or floating card within the page. Modals always open a dialog. @default 'viewport' */
+  placement?: 'viewport' | 'inline'
+  /** @default 'We use cookies' */
   title?: string
-  description?: string | ReactNode
-  // Buttons
+  /** @default 'We use necessary cookies to run this site. You can choose which optional cookies to allow.' */
+  description?: ReactNode
+  /** @default 'Accept all' */
   acceptAllLabel?: string
+  /** @default 'Accept selected' */
   acceptSelectedLabel?: string
+  /** @default 'Reject all' */
   rejectAllLabel?: string
+  /** @default 'Customize' */
   settingsLabel?: string
-  // Features
-  showSettings?: boolean // Show granular settings
+  /** @default true */
+  showSettings?: boolean
+  /** @default true */
   showRejectAll?: boolean
-  // Callbacks
+  /** Optional cookie categories offered on this site. Necessary cookies are always included. */
+  categories?: readonly CookieCategory[]
+  /** Store the visitor's decision in localStorage. Turn off for temporary previews. @default true */
+  persist?: boolean
+  /** Key shared with useCookieConsent. @default 'forge-cookie-consent' */
+  storageKey?: string
   onAccept?: (preferences: CookiePreferences) => void
   onReject?: () => void
+  /** Called when the visitor edits a draft preference. */
   onChange?: (preferences: CookiePreferences) => void
 }
 
-// Get consent from localStorage
-function getStoredConsent(): { status: ConsentStatus; preferences: CookiePreferences } | null {
-  try {
-    const stored = localStorage.getItem(COOKIE_CONSENT_KEY)
-    if (stored) {
-      return JSON.parse(stored)
-    }
-  } catch {
-    // localStorage not available
-  }
-  return null
+// Retain choices for the current page when browser storage is unavailable.
+const memory = new Map<string, string | null>()
+function read(key: string) {
+  if (memory.has(key)) return memory.get(key) ?? null
+  try { return window.localStorage.getItem(key) } catch { return null }
 }
 
-// Save consent to localStorage
-function saveConsent(status: ConsentStatus, preferences: CookiePreferences) {
-  try {
-    localStorage.setItem(COOKIE_CONSENT_KEY, JSON.stringify({ status, preferences, timestamp: Date.now() }))
-  } catch {
-    // localStorage not available
-  }
+function restrict(preferences: CookiePreferences, offered: readonly CookieCategory[]) {
+  const result = { ...defaults }
+  for (const key of offered) result[key] = preferences[key] === true
+  return result
 }
 
-// Hook to use cookie consent
-export function useCookieConsent() {
-  const [consent, setConsent] = useState<{ status: ConsentStatus; preferences: CookiePreferences } | null>(null)
+function decode(raw: string | null | undefined): Decision | null {
+  if (!raw) return null
+  try {
+    const record = JSON.parse(raw)
+    if (record?.status === 'rejected') return { status: 'rejected', preferences: { ...defaults } }
+    if (record?.status !== 'accepted' || typeof record.preferences !== 'object' || !record.preferences) return null
+    return { status: 'accepted', preferences: restrict(record.preferences, categories) }
+  } catch { return null }
+}
 
-  useEffect(() => {
-    setConsent(getStoredConsent())
-  }, [])
+function write(key: string, decision: Decision | null) {
+  if (typeof window === 'undefined') return
+  const raw = decision && JSON.stringify({ ...decision, timestamp: Date.now() })
+  try {
+    if (raw === null) window.localStorage.removeItem(key)
+    else window.localStorage.setItem(key, raw)
+    memory.delete(key)
+  } catch { memory.set(key, raw) }
+  window.dispatchEvent(new CustomEvent(changeEvent, { detail: { key, reset: !decision } }))
+}
 
-  const hasConsent = consent?.status === 'accepted'
-  const isAnalyticsAllowed = consent?.preferences?.analytics ?? false
-  const isMarketingAllowed = consent?.preferences?.marketing ?? false
-  const isPreferencesAllowed = consent?.preferences?.preferences ?? false
-
-  const resetConsent = () => {
-    try {
-      localStorage.removeItem(COOKIE_CONSENT_KEY)
-      setConsent(null)
-    } catch {
-      // localStorage not available
+function useStoredDecision(key: string, enabled = true) {
+  const subscribe = useCallback((update: () => void) => {
+    if (!enabled) return () => {}
+    function onLocal(event: Event) {
+      if ((event as CustomEvent).detail.key === key) update()
     }
-  }
+    function onStorage(event: StorageEvent) {
+      if (event.key !== key && event.key !== null) return
+      if (event.storageArea && event.storageArea !== window.localStorage) return
+      memory.delete(key)
+      update()
+    }
+    window.addEventListener(changeEvent, onLocal)
+    window.addEventListener('storage', onStorage)
+    return () => {
+      window.removeEventListener(changeEvent, onLocal)
+      window.removeEventListener('storage', onStorage)
+    }
+  }, [enabled, key])
+  const raw = useSyncExternalStore<string | null | undefined>(subscribe, () => enabled ? read(key) : null, () => undefined)
+  const decision = useMemo(() => decode(raw), [raw])
+  return { raw, decision }
+}
 
+export function useCookieConsent(storageKey = DEFAULT_KEY) {
+  const { decision } = useStoredDecision(storageKey)
+  const resetConsent = useCallback(() => write(storageKey, null), [storageKey])
+  const openSettings = useCallback(() => {
+    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(settingsEvent, { detail: { key: storageKey } }))
+  }, [storageKey])
   return {
-    hasConsent,
-    consentStatus: consent?.status ?? 'pending',
-    preferences: consent?.preferences,
-    isAnalyticsAllowed,
-    isMarketingAllowed,
-    isPreferencesAllowed,
-    resetConsent
+    hasConsent: decision?.status === 'accepted',
+    consentStatus: decision?.status ?? 'pending' as ConsentStatus,
+    preferences: decision?.preferences,
+    isAnalyticsAllowed: decision?.preferences.analytics ?? false,
+    isMarketingAllowed: decision?.preferences.marketing ?? false,
+    isPreferencesAllowed: decision?.preferences.preferences ?? false,
+    resetConsent,
+    openSettings,
   }
 }
 
-export function CookieConsent({
-  variant = 'banner',
-  position = 'bottom',
-  title = 'We use cookies',
-  description = 'This site uses cookies to improve your experience. By continuing to browse, you accept our use of cookies.',
-  acceptAllLabel = 'Accept all',
-  acceptSelectedLabel = 'Accept selected',
-  rejectAllLabel = 'Reject all',
-  settingsLabel = 'Customize',
-  showSettings = true,
-  showRejectAll = true,
-  onAccept,
-  onReject,
-  onChange
-}: CookieConsentProps) {
-  const [isVisible, setIsVisible] = useState(false)
-  const [showPreferences, setShowPreferences] = useState(false)
-  const [preferences, setPreferences] = useState<CookiePreferences>({
-    necessary: true,
-    analytics: true,
-    marketing: false,
-    preferences: true
-  })
+export function CookieConsent(props: CookieConsentProps) {
+  const { storageKey = DEFAULT_KEY, persist = true } = props
+  const { raw, decision } = useStoredDecision(storageKey, persist)
+  if (raw === undefined) return null
+  return <ConsentPrompt key={JSON.stringify([storageKey, persist, raw])} {...props} decision={decision} />
+}
 
-  // Check if consent already given
+function ConsentPrompt({
+  variant = 'banner', position = 'bottom', placement = 'viewport', storageKey = DEFAULT_KEY,
+  title = 'We use cookies', description = 'We use necessary cookies to run this site. You can choose which optional cookies to allow.',
+  acceptAllLabel = 'Accept all', acceptSelectedLabel = 'Accept selected', rejectAllLabel = 'Reject all',
+  settingsLabel = 'Customize', showSettings = true, showRejectAll = true, persist = true,
+  categories: offered = categories, onAccept, onReject, onChange, decision,
+}: CookieConsentProps & { decision: Decision | null }) {
+  const [visible, setVisible] = useState(!decision)
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(decision?.preferences ?? defaults)
+  const heading = useId()
+  const details = useId()
+  const region = useRef<HTMLElement>(null)
+  const customize = useRef<HTMLButtonElement>(null)
+  const opener = useRef<HTMLElement | null>(null)
+  const expanded = showSettings && (editing || variant === 'modal')
   useEffect(() => {
-    const stored = getStoredConsent()
-    if (!stored || stored.status === 'pending') {
-      // Small delay for animation
-      const timer = setTimeout(() => setIsVisible(true), 500)
-      return () => clearTimeout(timer)
+    if (!persist) return
+    const open = (event: Event) => {
+      if ((event as CustomEvent).detail.key !== storageKey) return
+      opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      setDraft(decision?.preferences ?? defaults)
+      setEditing(true)
+      setVisible(true)
     }
-  }, [])
-
-  const handleAcceptAll = () => {
-    const allAccepted: CookiePreferences = {
-      necessary: true,
-      analytics: true,
-      marketing: true,
-      preferences: true
+    const reset = (event: Event) => {
+      const detail = (event as CustomEvent).detail
+      if (detail.key !== storageKey || !detail.reset) return
+      setDraft(defaults)
+      setEditing(false)
+      setVisible(true)
     }
-    saveConsent('accepted', allAccepted)
-    onAccept?.(allAccepted)
-    setIsVisible(false)
-  }
-
-  const handleAcceptSelected = () => {
-    saveConsent('accepted', preferences)
-    onAccept?.(preferences)
-    setIsVisible(false)
-  }
-
-  const handleRejectAll = () => {
-    const rejected: CookiePreferences = {
-      necessary: true,
-      analytics: false,
-      marketing: false,
-      preferences: false
+    window.addEventListener(settingsEvent, open)
+    window.addEventListener(changeEvent, reset)
+    return () => {
+      window.removeEventListener(settingsEvent, open)
+      window.removeEventListener(changeEvent, reset)
     }
-    saveConsent('rejected', rejected)
-    onReject?.()
-    setIsVisible(false)
+  }, [decision, persist, storageKey])
+  useEffect(() => {
+    if (!visible || !editing) return
+    const target = region.current?.querySelector<HTMLInputElement>('input[type=checkbox]:not(:disabled)') ?? region.current
+    target?.focus({ preventScroll: true })
+  }, [visible, editing])
+  function close() {
+    setVisible(false)
+    if (opener.current?.isConnected && variant !== 'modal') opener.current.focus({ preventScroll: true })
   }
-
-  const handlePreferenceChange = (key: keyof CookiePreferences, value: boolean) => {
-    if (key === 'necessary') return // Can't disable necessary cookies
-    const newPrefs = { ...preferences, [key]: value }
-    setPreferences(newPrefs)
-    onChange?.(newPrefs)
+  function cancelEdit() {
+    if (decision) { close(); return }
+    setDraft(defaults)
+    setEditing(false)
+    customize.current?.focus({ preventScroll: true })
   }
-
-  if (!isVisible) return null
-
-  // Position styles
-  const positionStyles: Record<string, React.CSSProperties> = {
-    bottom: { bottom: 0, left: 0, right: 0 },
-    top: { top: 0, left: 0, right: 0 },
-    'bottom-left': { bottom: '1.5rem', left: '1.5rem', maxWidth: 420 },
-    'bottom-right': { bottom: '1.5rem', right: '1.5rem', maxWidth: 420 }
+  function commit(status: Decision['status']) {
+    const preferences = status === 'rejected' ? { ...defaults } : restrict(expanded ? draft : {
+      necessary: true, analytics: true, marketing: true, preferences: true,
+    }, offered)
+    close()
+    if (persist) write(storageKey, { status, preferences })
+    if (status === 'accepted') onAccept?.(preferences)
+    else onReject?.()
   }
-
-  // Banner variant
-  if (variant === 'banner') {
-    return (
-      <div
-        className="animate-slideInUp"
-        style={{
-          position: 'fixed',
-          ...positionStyles[position],
-          zIndex: Z_INDEX.cookieConsent,
-          backgroundColor: 'var(--bg-secondary)',
-          padding: '1.25rem 2rem',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '1.5rem',
-          flexWrap: 'wrap'
-        }}
-      >
-        <div style={{ flex: 1, minWidth: 280 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-            <Cookies20Regular style={{ color: 'var(--brand-primary)' }} />
-            <span style={{ fontWeight: 600, fontSize: '0.9375rem' }}>{title}</span>
-          </div>
-          <p style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-            {description}
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-          {showSettings && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setShowPreferences(!showPreferences)}
-            >
-              {settingsLabel}
-            </Button>
-          )}
-          {showRejectAll && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleRejectAll}
-            >
-              {rejectAllLabel}
-            </Button>
-          )}
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={handleAcceptAll}
-          >
-            {acceptAllLabel}
-          </Button>
-        </div>
-
-        {/* Preferences panel */}
-        {showPreferences && (
-          <div
-            style={{
-              width: '100%',
-              borderTop: '1px solid var(--border-color)',
-              paddingTop: '1rem',
-              marginTop: '0.5rem'
-            }}
-          >
-            <PreferencesPanel
-              preferences={preferences}
-              onChange={handlePreferenceChange}
-              onAccept={handleAcceptSelected}
-              acceptLabel={acceptSelectedLabel}
-            />
-          </div>
-        )}
-      </div>
-    )
-  }
-
-  // Floating variant
-  if (variant === 'floating') {
-    return (
-      <div
-        className="animate-slideInUp"
-        style={{
-          position: 'fixed',
-          ...positionStyles[position.includes('bottom') ? position : 'bottom-right'],
-          zIndex: Z_INDEX.cookieConsent,
-          backgroundColor: 'var(--bg-secondary)',
-          borderRadius: 'var(--radius-lg)',
-          padding: '1.25rem',
-          boxShadow: SHADOWS.medium.xl,
-          maxWidth: 380
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem', marginBottom: '1rem' }}>
-          <Cookies20Regular style={{ color: 'var(--brand-primary)', flexShrink: 0, marginTop: 2 }} />
-          <div>
-            <h4 style={{ margin: '0 0 0.25rem', fontSize: '0.9375rem', fontWeight: 600 }}>{title}</h4>
-            <p style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-              {description}
-            </p>
-          </div>
-        </div>
-
-        {showPreferences && (
-          <PreferencesPanel
-            preferences={preferences}
-            onChange={handlePreferenceChange}
-            compact
-          />
-        )}
-
-        <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem' }}>
-          {showRejectAll && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleRejectAll}
-              style={{ flex: 1 }}
-            >
-              {rejectAllLabel}
-            </Button>
-          )}
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={showPreferences ? handleAcceptSelected : handleAcceptAll}
-            style={{ flex: 1 }}
-          >
-            {showPreferences ? acceptSelectedLabel : acceptAllLabel}
-          </Button>
-        </div>
-      </div>
-    )
-  }
-
-  // Modal variant
-  return (
-    <>
-      {/* Overlay */}
-      <div
-        className="animate-fadeIn"
-        style={{
-          position: 'fixed',
-          inset: 0,
-          backgroundColor: 'rgba(0, 0, 0, 0.6)',
-          zIndex: Z_INDEX.modalBackdrop
-        }}
-      />
-      {/* Modal */}
-      <div
-        className="animate-scaleIn"
-        style={{
-          position: 'fixed',
-          top: '50%',
-          left: '50%',
-          transform: 'translate(-50%, -50%)',
-          zIndex: Z_INDEX.modal,
-          backgroundColor: 'var(--bg-secondary)',
-          borderRadius: 'var(--radius-lg)',
-          padding: '1.5rem',
-          width: '90%',
-          maxWidth: 480,
-          maxHeight: '90vh',
-          overflowY: 'auto',
-          boxShadow: 'var(--shadow-modal)'
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
-          <Cookies20Regular style={{ color: 'var(--brand-primary)', fontSize: 24 }} />
-          <h3 style={{ margin: 0, fontSize: '1.125rem', fontWeight: 600, flex: 1 }}>{title}</h3>
-          {showRejectAll && (
-            <IconButton
-              icon={<Dismiss20Regular />}
-              variant="ghost"
-              size="sm"
-              onClick={handleRejectAll}
-            />
-          )}
-        </div>
-
-        <p style={{ margin: '0 0 1.25rem', fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-          {description}
-        </p>
-
-        {showSettings && (
-          <PreferencesPanel
-            preferences={preferences}
-            onChange={handlePreferenceChange}
-          />
-        )}
-
-        <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1.5rem' }}>
-          {showRejectAll && (
-            <Button
-              variant="outline"
-              onClick={handleRejectAll}
-              style={{ flex: 1 }}
-            >
-              {rejectAllLabel}
-            </Button>
-          )}
-          <Button
-            variant="primary"
-            onClick={showSettings ? handleAcceptSelected : handleAcceptAll}
-            style={{ flex: 1 }}
-          >
-            {showSettings ? acceptSelectedLabel : acceptAllLabel}
-          </Button>
-        </div>
-      </div>
-    </>
-  )
-}
-
-// ============================================
-// PREFERENCES PANEL (internal)
-// ============================================
-interface PreferencesPanelProps {
-  preferences: CookiePreferences
-  onChange: (key: keyof CookiePreferences, value: boolean) => void
-  onAccept?: () => void
-  acceptLabel?: string
-  compact?: boolean
-}
-
-const cookieTypes = [
-  {
-    key: 'necessary' as const,
-    title: 'Necessary cookies',
-    description: 'Essential for the site to function. Cannot be disabled.',
-    required: true
-  },
-  {
-    key: 'analytics' as const,
-    title: 'Analytics cookies',
-    description: 'Help us understand how you use the site.'
-  },
-  {
-    key: 'marketing' as const,
-    title: 'Marketing cookies',
-    description: 'Used to show you relevant ads.'
-  },
-  {
-    key: 'preferences' as const,
-    title: 'Preference cookies',
-    description: 'Remember your choices and preferences.'
-  }
-]
-
-function PreferencesPanel({ preferences, onChange, onAccept, acceptLabel, compact }: PreferencesPanelProps) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: compact ? '0.5rem' : '0.75rem' }}>
-      {cookieTypes.map(type => (
-        <label
-          key={type.key}
-          style={{
-            display: 'flex',
-            alignItems: 'flex-start',
-            gap: '0.75rem',
-            padding: compact ? '0.5rem' : '0.75rem',
-            backgroundColor: 'var(--bg-tertiary)',
-            borderRadius: 'var(--radius-md)',
-            cursor: type.required ? 'not-allowed' : 'pointer',
-            opacity: type.required ? 0.7 : 1
-          }}
-        >
-          <input
-            type="checkbox"
-            checked={preferences[type.key]}
-            disabled={type.required}
-            onChange={e => onChange(type.key, e.target.checked)}
-            style={{
-              width: 18,
-              height: 18,
-              marginTop: 2,
-              accentColor: 'var(--brand-primary)',
-              cursor: type.required ? 'not-allowed' : 'pointer'
-            }}
-          />
-          <div style={{ flex: 1 }}>
-            <span style={{ fontSize: '0.8125rem', fontWeight: 500 }}>{type.title}</span>
-            {!compact && (
-              <p style={{ margin: '0.125rem 0 0', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                {type.description}
-              </p>
-            )}
-          </div>
-        </label>
+  if (!visible) return null
+  const panel = expanded && (
+    <div id={details} className="forge-cookie-options">
+      {(['necessary', ...categories.filter(key => offered.includes(key))] as const).map(key => (
+        <Checkbox key={key} label={descriptions[key][0]} hint={descriptions[key][1]} disabled={key === 'necessary'}
+          checked={draft[key]} onCheckedChange={checked => {
+            const next = restrict({ ...draft, [key]: checked }, offered)
+            setDraft(next)
+            onChange?.(next)
+          }} />
       ))}
-      {onAccept && (
-        <Button
-          variant="primary"
-          size="sm"
-          onClick={onAccept}
-          style={{ marginTop: '0.5rem' }}
-        >
-          {acceptLabel}
-        </Button>
-      )}
     </div>
+  )
+  const actions = [
+    showRejectAll && <Button key="reject" type="button" size="sm" variant="secondary" onClick={() => commit('rejected')}>{rejectAllLabel}</Button>,
+    <Button key="accept" type="button" size="sm" variant={showRejectAll ? 'secondary' : 'primary'} onClick={() => commit('accepted')}>{expanded ? acceptSelectedLabel : acceptAllLabel}</Button>,
+  ]
+  if (variant === 'modal') return (
+    <Dialog open onOpenChange={next => { if (!next) close() }}>
+      <DialogContent size="md" aria-describedby={heading}>
+        <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
+        <DialogBody>
+          <div id={heading} className="forge-cookie-description">{description}</div>
+          {panel}
+        </DialogBody>
+        <DialogFooter>{actions}</DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+  return (
+    <section ref={region} tabIndex={-1} aria-labelledby={heading} className="forge-cookie-consent"
+      onKeyDown={event => {
+        if (event.key === 'Escape' && editing) {
+          event.stopPropagation()
+          cancelEdit()
+        }
+      }}
+      data-variant={variant} data-position={position} data-placement={placement}
+      style={{ zIndex: placement === 'viewport' ? Z_INDEX.cookieConsent : undefined }}>
+      <div className="forge-cookie-copy">
+        <h2 id={heading}><Cookies20Regular aria-hidden="true" />{title}</h2>
+        <div className="forge-cookie-description">{description}</div>
+      </div>
+      {panel}
+      <div className="forge-cookie-actions">
+        {showSettings && <Button ref={customize} type="button" size="sm" variant="secondary" aria-expanded={expanded} aria-controls={expanded ? details : undefined}
+          onClick={() => {
+            if (editing) cancelEdit()
+            else setEditing(true)
+          }}>{expanded ? 'Cancel' : settingsLabel}</Button>}
+        {actions}
+      </div>
+    </section>
   )
 }

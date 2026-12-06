@@ -2,9 +2,7 @@ import { useRef, type CSSProperties, type ReactNode } from 'react'
 import { useCursorPosition, useTilt } from './hooks/useCursorPosition'
 import { useReducedMotion } from '../hooks/useReducedMotion'
 
-// ============================================
 // TILT
-// ============================================
 
 export interface TiltProps {
   children: ReactNode

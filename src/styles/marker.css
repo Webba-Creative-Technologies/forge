@@ -1,0 +1,16 @@
+:is([data-forge-part="marker"], .forge-marker) { box-sizing:border-box; display:flex; align-items:center; gap:.5rem; width:100%; min-width:0; min-height:1rem; color:var(--text-secondary); font:inherit; font-size:.875rem; line-height:1.25rem; text-align:start; }
+button:is([data-forge-part="marker"], .forge-marker) { background:transparent; padding:0; border:0; cursor:pointer; }
+:is(a[href],button):is([data-forge-part="marker"], .forge-marker):not(:disabled, [aria-disabled="true"]):hover { color:var(--text-primary); }
+button:is([data-forge-part="marker"], .forge-marker):disabled { opacity:.55; cursor:not-allowed; }
+:is(a,button):is([data-forge-part="marker"], .forge-marker):is(:focus-visible,[data-forge-keyboard-focus]) { outline:var(--forge-focus-outline,2px solid var(--focus-ring)); outline-offset:3px; }
+:is([data-forge-part="marker"], .forge-marker):is([data-variant="separator"], .forge-marker-variant-separator)::before, :is([data-forge-part="marker"], .forge-marker):is([data-variant="separator"], .forge-marker-variant-separator)::after { content:""; flex:1 1 1rem; min-width:0; height:1px; background:var(--border-color); }
+:is([data-forge-part="marker"], .forge-marker):is([data-variant="border"], .forge-marker-variant-border) { padding-block-end:.5rem; border-block-end:1px solid var(--border-color); }
+[data-forge-part="marker-icon"] { display:inline-flex; flex:none; align-items:center; justify-content:center; width:1rem; height:1rem; }
+[data-forge-part="marker-icon"] > svg { width:1rem; height:1rem; }
+[data-forge-part="marker-content"] { min-width:0; overflow-wrap:anywhere; }
+:is([data-variant="separator"], .forge-marker-variant-separator) > [data-forge-part="marker-content"] { text-align:center; }
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  [data-forge-reduce-motion="true"] { --forge-marker-shimmer:none; --forge-marker-ink:var(--text-secondary); --forge-marker-animation:none; }
+  [data-forge-reduce-motion="false"], [data-forge-reduce-motion="auto"] { --forge-marker-shimmer:initial; --forge-marker-ink:initial; --forge-marker-animation:initial; }
+  [data-forge-part="marker-content"][data-shimmer] { background-image:var(--forge-marker-shimmer,linear-gradient(90deg,var(--text-secondary) 40%,var(--text-primary) 50%,var(--text-secondary) 60%)); background-clip:text; background-size:200% 100%; color:var(--forge-marker-ink,transparent); animation:var(--forge-marker-animation,var(--forge-motion-animation,forge-text-shimmer 3s linear infinite)); }
+}

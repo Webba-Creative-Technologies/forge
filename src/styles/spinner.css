@@ -1,0 +1,11 @@
+@import "./motion-preference.css";
+
+@keyframes forge-spinner-turn {
+  to { transform: rotate(1turn); }
+}
+
+[data-slot="spinner"] {
+  flex: none;
+  vertical-align: middle;
+  animation: var(--forge-motion-animation, forge-spinner-turn .8s linear infinite);
+}

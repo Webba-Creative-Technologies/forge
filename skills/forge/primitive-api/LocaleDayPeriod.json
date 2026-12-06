@@ -1,0 +1,1 @@
+{"calendar-locales":{"LocaleDayPeriod":{"declaration":"export type LocaleDayPeriod = \"am\" | \"pm\" | \"midnight\" | \"noon\" | \"morning\" | \"afternoon\" | \"evening\" | \"night\";","variants":[],"signatures":[]}}}

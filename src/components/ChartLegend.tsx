@@ -1,8 +1,6 @@
 import { CSSProperties, ReactNode } from 'react'
 
-// ============================================
 // CHART LEGEND
-// ============================================
 // Small reusable legend for charts: a color swatch + label + optional
 // value pill per item. Use it next to LineChart, MultiLineChart, BarChart,
 // StackedAreaChart, StackedBar, or any custom viz that doesn't ship its
@@ -21,8 +19,10 @@ export interface ChartLegendItem {
   label: ReactNode
   /** Optional small monospace value rendered after the label. */
   value?: ReactNode
-  /** Swatch shape. Solid square by default; 'dash' renders a thin horizontal rule (use for dashed/dotted reference lines). @default 'square' */
-  shape?: 'square' | 'dot' | 'dash'
+  /** Swatch shape. Use 'line' to match a plotted series and 'dash' for a reference line. @default 'square' */
+  shape?: 'square' | 'dot' | 'dash' | 'line'
+  /** SVG dash pattern for the 'line' swatch. */
+  strokeDasharray?: string
 }
 
 interface ChartLegendProps {
@@ -62,7 +62,7 @@ export function ChartLegend({ items, layout = 'row', gap, className, style }: Ch
             lineHeight: 1.4
           }}
         >
-          <Swatch color={item.color} shape={item.shape ?? 'square'} />
+          <Swatch color={item.color} shape={item.shape ?? 'square'} strokeDasharray={item.strokeDasharray} />
           <span>{item.label}</span>
           {item.value !== undefined && (
             <span
@@ -82,7 +82,15 @@ export function ChartLegend({ items, layout = 'row', gap, className, style }: Ch
   )
 }
 
-function Swatch({ color, shape }: { color: string; shape: 'square' | 'dot' | 'dash' }) {
+function Swatch({ color, shape, strokeDasharray }: Required<Pick<ChartLegendItem, 'color' | 'shape'>> & Pick<ChartLegendItem, 'strokeDasharray'>) {
+  if (shape === 'line') {
+    return (
+      <svg aria-hidden="true" focusable="false" width={18} height={10} style={{ flexShrink: 0 }}>
+        <line x1={0} x2={18} y1={5} y2={5} stroke={color} strokeWidth={2} strokeDasharray={strokeDasharray} />
+      </svg>
+    )
+  }
+
   if (shape === 'dot') {
     return (
       <span

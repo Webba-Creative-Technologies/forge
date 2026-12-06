@@ -1,0 +1,37 @@
+[data-forge-part="cascader"] { min-width: 0; }
+[data-forge-part="cascader"] > label { display: block; margin-block-end: .375rem; font-size: .8125rem; font-weight: 500; color: var(--text-primary); }
+[data-forge-part="cascader"] > label > span, [data-forge-part="cascader"] > p[data-error] { color: var(--error-text); }
+[data-forge-part="cascader"] > p { margin: .25rem 0 0; color: var(--text-secondary); font-size: .75rem; }
+.forge-cascader-field { position: relative; }
+.forge-cascader-trigger { box-sizing: border-box; display: flex; align-items: center; gap: .5rem; width: 100%; min-height: 2.5rem; padding: .5rem .75rem; border: 1px solid var(--border-color); border-radius: var(--radius-sm); color: var(--text-primary); background: var(--field-surface,var(--bg-secondary)); font: inherit; font-size: .875rem; text-align: start; cursor: pointer; }
+.forge-cascader-trigger > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.forge-cascader-trigger[data-clearable] { padding-inline-end: 2.25rem; }
+.forge-cascader-trigger[aria-invalid="true"] { border-color: var(--error-text); }
+.forge-cascader-trigger:disabled { opacity: .5; cursor: not-allowed; }
+.forge-cascader-field .forge-cascader-clear { position: absolute; inset-inline-end: .25rem; top: 50%; translate: 0 -50%; }
+[data-forge-part="cascader-panel"] { color: var(--text-primary); overflow: hidden; }
+.forge-cascader-columns { display: flex; overflow-x: auto; max-width: 100%; }
+[data-cascader-level] { box-sizing: border-box; flex: 1 0 10rem; min-width: 0; max-height: min(18rem,40dvh); overflow-y: auto; padding: .25rem; }
+[data-cascader-level] + [data-cascader-level] { border-inline-start: 1px solid var(--border-color); }
+[data-cascader-level] button, .forge-cascader-back button { width: 100%; display: flex; align-items: center; gap: .5rem; padding: .45rem .6rem; font: inherit; font-size: .875rem; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-primary); cursor: pointer; text-align: start; overflow-wrap: anywhere; }
+[data-cascader-level] button > svg:last-child { flex: none; margin-inline-start: auto; }
+[data-cascader-level] button:is(:hover,[aria-expanded="true"],[aria-current="true"]):enabled, .forge-cascader-back button:hover { background: var(--bg-hover); }
+[data-cascader-level] button:disabled { color: var(--text-muted); cursor: not-allowed; }
+[data-cascader-level] button:focus-visible, .forge-cascader-back button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.forge-cascader-trigger:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.forge-cascader-search { display: flex; align-items: center; gap: .5rem; padding: .6rem .75rem; border-bottom: 1px solid var(--border-color); }
+.forge-cascader-search input { width: 100%; min-width: 0; font: inherit; font-size: .875rem; color: var(--text-primary); background: transparent; border: 0; }
+:where(:root:not([data-forge-focus-modality]), :root[data-forge-focus-modality="keyboard"]) .forge-cascader-search:focus-within { box-shadow: inset 0 -2px var(--focus-ring); }
+.forge-cascader-search input:focus { outline: none; }
+[data-cascader-level] > [role="status"] { padding: .75rem; font-size: .875rem; color: var(--text-secondary); }
+.forge-cascader-back { display: none; }
+[data-forge-part="cascader-panel"]:dir(rtl) :is(.forge-cascader-back button svg,button[aria-expanded] > svg) { scale: -1 1; }
+@media (max-width: 639px) {
+  [data-forge-part="cascader-panel"] { --cascader-mobile-width: 17rem; }
+  [data-cascader-level] button { min-height: 44px; }
+  [data-cascader-level]:not([data-current]) { display: none; }
+  [data-cascader-level] + [data-cascader-level] { border: 0; }
+  .forge-cascader-back { display: flex; align-items: center; gap: .5rem; padding: .3rem .5rem; border-bottom: 1px solid var(--border-color); }
+  .forge-cascader-back button { width: auto; }
+  .forge-cascader-back > span { min-width: 0; font-size: .75rem; overflow-wrap: anywhere; color: var(--text-secondary); }
+}

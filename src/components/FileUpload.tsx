@@ -1,162 +1,23 @@
-import { useState, useRef, useCallback, ReactNode } from 'react'
-import { useInteractionState } from '../hooks/useInteractionState'
+import { useEffect, useRef, useState, type AriaAttributes, type ChangeEvent, type CSSProperties, type DragEvent, type ReactNode } from 'react'
 import {
-  Document20Regular,
-  Image20Regular,
-  Video20Regular,
-  MusicNote220Regular,
-  Dismiss16Regular,
-  Checkmark16Regular,
-  ErrorCircle16Regular,
   Add16Regular,
-  ArrowUpload20Regular
+  ArrowClockwise16Regular,
+  ArrowUpload20Regular,
+  Checkmark16Regular,
+  CloudArrowUp32Regular,
+  Dismiss16Regular,
+  Document20Regular,
+  FolderOpen24Regular,
+  Image20Regular,
+  MusicNote220Regular,
+  Video20Regular
 } from '@fluentui/react-icons'
+import { Button } from './Button'
+import { Attachment, AttachmentActions, AttachmentContent, AttachmentDescription, AttachmentMedia, AttachmentTitle } from './Attachment'
+import { mergeDescriptions, useFieldIds, useNativeReset } from '../hooks/useFieldControl'
+import { useInteractionState } from '../hooks/useInteractionState'
+import { useReducedMotion } from '../hooks/useReducedMotion'
 
-// ============================================
-// 3D STYLE ICONS WITH ANIMATIONS
-// ============================================
-function CloudUploadIcon3D({ size = 56, animated = false, hovered = false }: { size?: number; animated?: boolean; hovered?: boolean }) {
-  const uniqueId = `cloud-${Math.random().toString(36).slice(2, 9)}`
-
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 56 56"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      style={{
-        filter: hovered ? 'drop-shadow(0 8px 24px rgba(163, 91, 255, 0.4))' : 'drop-shadow(0 4px 12px rgba(163, 91, 255, 0.2))',
-        transition: 'filter 0.3s ease'
-      }}
-    >
-      <defs>
-        <linearGradient id={`${uniqueId}-gradient`} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#A35BFF" />
-          <stop offset="100%" stopColor="#7C3AED" />
-        </linearGradient>
-        <linearGradient id={`${uniqueId}-highlight`} x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="rgba(255,255,255,0.5)" />
-          <stop offset="100%" stopColor="rgba(255,255,255,0)" />
-        </linearGradient>
-        <linearGradient id={`${uniqueId}-arrow`} x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="white" />
-          <stop offset="100%" stopColor="rgba(255,255,255,0.8)" />
-        </linearGradient>
-      </defs>
-
-      {/* Cloud body with subtle animation */}
-      <g style={{
-        transform: hovered ? 'translateY(-1px)' : 'none',
-        transition: 'transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1)'
-      }}>
-        <path
-          d="M44 32C46.2091 32 48 30.2091 48 28C48 25.7909 46.2091 24 44 24C43.6494 24 43.3086 24.0429 42.9822 24.1238C43.6395 22.9266 44 21.5579 44 20.1C44 15.1294 39.9706 11.1 35 11.1C31.8569 11.1 29.0888 12.7051 27.4678 15.1238C26.3266 14.4288 24.9604 14.0286 23.5 14.0286C19.3579 14.0286 16 17.3864 16 21.5286C16 21.8607 16.0182 22.1886 16.0536 22.5114C13.1688 23.4571 11 26.0936 11 29.2C11 33.0659 14.134 36.2 18 36.2H42C44.2091 36.2 46 34.4091 46 32.2C46 32.1333 45.9983 32.0669 45.995 32.0007"
-          fill={`url(#${uniqueId}-gradient)`}
-        />
-        {/* Highlight shine */}
-        <path
-          d="M44 32C46.2091 32 48 30.2091 48 28C48 25.7909 46.2091 24 44 24C43.6494 24 43.3086 24.0429 42.9822 24.1238C43.6395 22.9266 44 21.5579 44 20.1C44 15.1294 39.9706 11.1 35 11.1C31.8569 11.1 29.0888 12.7051 27.4678 15.1238C26.3266 14.4288 24.9604 14.0286 23.5 14.0286C19.3579 14.0286 16 17.3864 16 21.5286C16 21.8607 16.0182 22.1886 16.0536 22.5114C13.1688 23.4571 11 26.0936 11 29.2C11 33.0659 14.134 36.2 18 36.2H42"
-          fill={`url(#${uniqueId}-highlight)`}
-          style={{
-            opacity: hovered ? 0.7 : 0.4,
-            transition: 'opacity 0.3s ease'
-          }}
-        />
-      </g>
-
-      {/* Arrow with bounce animation */}
-      <g style={{
-        transform: animated ? 'translateY(-6px)' : hovered ? 'translateY(-3px)' : 'none',
-        transition: animated
-          ? 'transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1)'
-          : 'transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)'
-      }}>
-        <path
-          d="M28 46V30"
-          stroke={`url(#${uniqueId}-arrow)`}
-          strokeWidth="3"
-          strokeLinecap="round"
-          style={{
-            strokeDasharray: animated ? '0 100' : '100 0',
-            transition: 'stroke-dasharray 0.4s ease'
-          }}
-        />
-        <path
-          d="M22 36L28 30L34 36"
-          stroke="white"
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </g>
-    </svg>
-  )
-}
-
-function FolderIcon3D({ size = 40, hovered = false, animated = false }: { size?: number; hovered?: boolean; animated?: boolean }) {
-  const uniqueId = `folder-${Math.random().toString(36).slice(2, 9)}`
-
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 40 40"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      style={{
-        filter: hovered ? 'drop-shadow(0 6px 16px rgba(245, 158, 11, 0.4))' : 'drop-shadow(0 3px 8px rgba(245, 158, 11, 0.2))',
-        transition: 'filter 0.3s ease'
-      }}
-    >
-      <defs>
-        <linearGradient id={`${uniqueId}-back`} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#F59E0B" />
-          <stop offset="100%" stopColor="#D97706" />
-        </linearGradient>
-        <linearGradient id={`${uniqueId}-front`} x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#FBBF24" />
-          <stop offset="100%" stopColor="#F59E0B" />
-        </linearGradient>
-      </defs>
-      {/* Back */}
-      <rect x="4" y="10" width="32" height="24" rx="3" fill={`url(#${uniqueId}-back)`} />
-      {/* Tab */}
-      <path d="M4 13C4 11.3431 5.34315 10 7 10H15L18 6H7C5.34315 6 4 7.34315 4 9V13Z" fill={`url(#${uniqueId}-back)`} />
-      {/* Front - animated open effect */}
-      <rect
-        x="4"
-        y="14"
-        width="32"
-        height="20"
-        rx="3"
-        fill={`url(#${uniqueId}-front)`}
-        style={{
-          transform: animated ? 'translateY(-2px) rotateX(-8deg)' : hovered ? 'translateY(-1px)' : 'none',
-          transformOrigin: 'bottom center',
-          transition: 'transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)'
-        }}
-      />
-      {/* Shine */}
-      <rect
-        x="6"
-        y="16"
-        width="28"
-        height="6"
-        rx="2"
-        fill="white"
-        style={{
-          opacity: hovered ? 0.3 : 0.15,
-          transition: 'opacity 0.3s ease'
-        }}
-      />
-    </svg>
-  )
-}
-
-// ============================================
-// TYPES
-// ============================================
 export interface UploadedFile {
   id: string
   file: File
@@ -166,605 +27,520 @@ export interface UploadedFile {
   error?: string
 }
 
-// ============================================
-// FILE UPLOAD / DROPZONE
-// ============================================
-interface FileUploadProps {
-  onFilesSelected: (files: File[]) => void
+export interface FileRejection {
+  file: File
+  reason: 'type' | 'size' | 'limit'
+  message: string
+}
+
+export interface FileUploadContext {
+  signal: AbortSignal
+  onProgress: (percent: number) => void
+}
+
+export interface FileUploadProps extends Pick<AriaAttributes, 'aria-label' | 'aria-labelledby' | 'aria-describedby' | 'aria-invalid'> {
+  /** Called with the accepted files from each picker or drop action. */
+  onFilesSelected?: (files: File[]) => void
+  /** Called with the complete selection after additions, removals or form reset. */
+  onFilesChange?: (files: File[]) => void
+  onFilesRejected?: (rejections: FileRejection[]) => void
+  /** Optional transport. Files start automatically and failed or cancelled files can be retried. */
+  upload?: (file: File, context: FileUploadContext) => Promise<void>
   accept?: string
   multiple?: boolean
   maxFiles?: number
-  maxSize?: number // in bytes
+  maxSize?: number
   disabled?: boolean
   label?: string
   description?: string
   showPreview?: boolean
   variant?: 'dropzone' | 'button' | 'compact'
+  /** Show the full dropzone's dashed border on hover or file drag, always, or never. */
+  dotPattern?: 'hover' | 'always' | 'none'
+  /** Briefly show a checkmark when a picker or drop action adds an accepted file. */
+  motion?: 'none' | 'expressive'
   children?: ReactNode
+  id?: string
+  name?: string
+  form?: string
+  required?: boolean
+}
+
+type QueueItem = UploadedFile & { cancelled?: boolean }
+
+const hiddenFieldStyle: CSSProperties = { position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }
+const feedbackStyle: CSSProperties = { margin: 0, padding: 0, color: 'var(--error-text)', fontSize: '0.8125rem' }
+
+function formatFileSize(bytes: number) {
+  if (bytes < 1024) return bytes + ' B'
+  if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB'
+  return (bytes / 1048576).toFixed(1) + ' MB'
+}
+
+function matchesAccept(file: File, accept: string) {
+  const types = accept.split(',').map(type => type.trim().toLowerCase()).filter(Boolean)
+  const name = file.name.toLowerCase()
+  const mime = file.type.toLowerCase()
+  return !types.length || types.some(type =>
+    type.startsWith('.') ? name.endsWith(type) : type.endsWith('/*') ? mime.startsWith(type.slice(0, -1)) : mime === type
+  )
+}
+
+function rejectFile(file: File, accept: string, maxSize?: number): FileRejection | undefined {
+  if (!matchesAccept(file, accept)) return { file, reason: 'type', message: 'File type is not accepted.' }
+  if (maxSize !== undefined && file.size > maxSize) {
+    return { file, reason: 'size', message: 'Exceeds the ' + formatFileSize(maxSize) + ' size limit.' }
+  }
+}
+
+function useObjectPreview(file?: File) {
+  const [preview, setPreview] = useState<string>()
+  useEffect(() => {
+    if (!file) {
+      setPreview(undefined)
+      return
+    }
+    const url = URL.createObjectURL(file)
+    setPreview(url)
+    return () => URL.revokeObjectURL(url)
+  }, [file])
+  return preview
 }
 
 export function FileUpload({
   onFilesSelected,
-  accept,
+  onFilesChange,
+  onFilesRejected,
+  upload,
+  accept = '',
   multiple = false,
   maxFiles = 10,
   maxSize,
   disabled = false,
-  label = 'Glissez vos fichiers ici',
-  description = 'ou cliquez pour parcourir',
+  label,
+  description,
   showPreview = true,
   variant = 'dropzone',
-  children
+  dotPattern = 'hover',
+  motion = 'none',
+  children,
+  id,
+  name,
+  form,
+  required = false,
+  'aria-label': ariaLabel,
+  'aria-labelledby': labelledBy,
+  'aria-describedby': externalDescription,
+  'aria-invalid': externalInvalid,
 }: FileUploadProps) {
-  const inputRef = useRef<HTMLInputElement>(null)
-  const [isDragging, setIsDragging] = useState(false)
-  const { hovered: isHovered, bind } = useInteractionState({ enabled: !disabled })
-  const [files, setFiles] = useState<UploadedFile[]>([])
+  const ids = useFieldIds(id)
+  const picker = useRef<HTMLInputElement>(null)
+  const formInput = useRef<HTMLInputElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const idleIcon = useRef<HTMLSpanElement>(null)
+  const acceptedIcon = useRef<HTMLSpanElement>(null)
+  const feedbackAnimations = useRef<Animation[]>([])
+  const reducedMotion = useReducedMotion()
+  const [items, setItems] = useState<QueueItem[]>([])
+  const [rejections, setRejections] = useState<FileRejection[]>([])
+  const [missing, setMissing] = useState(false)
+  const [dragging, setDragging] = useState(false)
+  const queue = useRef<QueueItem[]>([])
+  const sequence = useRef(0)
+  const tasks = useRef(new Map<string, AbortController>())
+  const { bind, hovered, focused } = useInteractionState({ enabled: !disabled })
+  const managedSelection = showPreview || Boolean(upload || name || required || onFilesChange)
+  const compact = variant === 'compact'
+  const dragActive = dragging && !disabled
+  const hoverActive = hovered && !disabled
+  const showDashedBorder = variant === 'dropzone' && (dotPattern === 'always' || (dotPattern === 'hover' && (hoverActive || dragActive)))
+  const triggerLabel = label ?? (multiple ? 'Choose files' : 'Choose a file')
+  const hint = [description ?? (variant === 'button' ? undefined : 'Or drag and drop here.'), required ? 'Required.' : undefined]
+    .filter(Boolean).join(' ')
+  const limit = multiple ? Math.max(0, Math.floor(maxFiles)) : 1
+  const limits = [
+    accept.split(',').map(type => type.trim()).filter(Boolean).join(', '),
+    maxSize !== undefined && 'Up to ' + formatFileSize(maxSize) + ' per file',
+    multiple && Number.isFinite(limit) && ('Up to ' + limit + (limit === 1 ? ' file' : ' files')),
+  ].filter(Boolean).join(' · ')
+  const limitsId = ids.hintId + '-limits'
+  const triggerA11y = {
+    'aria-label': ariaLabel ?? (variant === 'button' && children != null ? label : undefined),
+    'aria-labelledby': labelledBy,
+    'aria-invalid': missing || (managedSelection && rejections.length > 0 && items.length === 0) || externalInvalid,
+    'aria-describedby': mergeDescriptions(externalDescription,
+      hint ? ids.hintId : undefined,
+      limits ? limitsId : undefined,
+      missing || rejections.length ? ids.errorId : undefined),
+  }
 
-  const processFiles = useCallback((fileList: FileList | File[]) => {
-    const newFiles = Array.from(fileList).slice(0, multiple ? maxFiles - files.length : 1)
-
-    const validFiles: File[] = []
-    newFiles.forEach(file => {
-      // Check file size
-      if (maxSize && file.size > maxSize) {
-        console.warn(`File ${file.name} exceeds max size`)
-        return
-      }
-      validFiles.push(file)
-    })
-
-    if (validFiles.length > 0) {
-      // Create preview for images
-      const uploadFiles: UploadedFile[] = validFiles.map(file => ({
-        id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-        file,
-        preview: file.type.startsWith('image/') ? URL.createObjectURL(file) : undefined,
-        progress: 0,
-        status: 'pending'
-      }))
-
-      if (showPreview) {
-        setFiles(prev => multiple ? [...prev, ...uploadFiles] : uploadFiles)
-      }
-      onFilesSelected(validFiles)
+  useEffect(() => {
+    const activeTasks = tasks.current
+    return () => {
+      const controllers = [...activeTasks.values()]
+      activeTasks.clear()
+      controllers.forEach(controller => controller.abort())
     }
-  }, [files.length, maxFiles, maxSize, multiple, onFilesSelected, showPreview])
+  }, [])
 
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault()
-    if (!disabled) setIsDragging(true)
+  function clearFeedback() {
+    feedbackAnimations.current.forEach(animation => animation.cancel())
+    feedbackAnimations.current = []
   }
 
-  const handleDragLeave = (e: React.DragEvent) => {
-    e.preventDefault()
-    setIsDragging(false)
+  useEffect(() => clearFeedback, [motion, reducedMotion, variant, disabled])
+
+  function confirmSelection() {
+    const idle = idleIcon.current
+    const accepted = acceptedIcon.current
+    if (motion !== 'expressive' || reducedMotion || !idle?.animate || !accepted?.animate) return
+    const duration = 700
+    feedbackAnimations.current = [
+      idle.animate([{ opacity: 1 }, { opacity: 0, offset: 0.14 }, { opacity: 0, offset: 0.78 }, { opacity: 1 }], duration),
+      accepted.animate([
+        { opacity: 0, transform: 'translateY(-3px) scale(.8)', easing: 'ease-out' },
+        { opacity: 1, transform: 'none', offset: 0.22 },
+        { opacity: 1, transform: 'none', offset: 0.78, easing: 'ease-in' },
+        { opacity: 0, transform: 'translateY(2px)' },
+      ], duration),
+    ]
   }
 
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault()
-    setIsDragging(false)
-    if (!disabled && e.dataTransfer.files.length > 0) {
-      processFiles(e.dataTransfer.files)
-    }
-  }
-
-  const handleClick = () => {
-    if (!disabled) inputRef.current?.click()
-  }
-
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      processFiles(e.target.files)
-      e.target.value = '' // Reset input
-    }
-  }
-
-  const removeFile = (id: string) => {
-    setFiles(prev => {
-      const file = prev.find(f => f.id === id)
-      if (file?.preview) {
-        URL.revokeObjectURL(file.preview)
+  function writeQueue(next: QueueItem[], selectionChanged: boolean) {
+    queue.current = next
+    setItems(next)
+    if (selectionChanged) {
+      const files = next.map(item => item.file)
+      const control = formInput.current
+      if (control) {
+        const data = new DataTransfer()
+        files.forEach(file => data.items.add(file))
+        control.files = data.files
       }
-      return prev.filter(f => f.id !== id)
-    })
+      onFilesChange?.(files)
+    }
   }
 
-  const formatFileSize = (bytes: number) => {
-    if (bytes < 1024) return `${bytes} B`
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  function update(id: string, patch: Partial<QueueItem>) {
+    writeQueue(queue.current.map(item => item.id === id ? { ...item, ...patch } : item), false)
   }
 
-  const getFileIcon = (type: string) => {
-    if (type.startsWith('image/')) return <Image20Regular />
-    if (type.startsWith('video/')) return <Video20Regular />
-    if (type.startsWith('audio/')) return <MusicNote220Regular />
-    return <Document20Regular />
+  function abort(id: string) {
+    const controller = tasks.current.get(id)
+    tasks.current.delete(id)
+    controller?.abort()
   }
 
-  // Button variant - simple, pas d'icône si children fourni
-  if (variant === 'button') {
-    return (
-      <div className="animate-fadeIn">
-        <input
-          ref={inputRef}
-          type="file"
-          accept={accept}
-          multiple={multiple}
-          onChange={handleChange}
-          style={{ display: 'none' }}
-        />
-        <button
-          onClick={handleClick}
-          disabled={disabled}
-          className="btn-secondary interactive-subtle"
+  async function start(item: QueueItem) {
+    if (!upload || disabled || tasks.current.has(item.id)) return
+    const controller = new AbortController()
+    tasks.current.set(item.id, controller)
+    update(item.id, { status: 'uploading', progress: 0, error: undefined, cancelled: false })
+    const isCurrent = () => tasks.current.get(item.id) === controller
+    try {
+      await upload(item.file, {
+        signal: controller.signal,
+        onProgress: percent => {
+          if (isCurrent() && Number.isFinite(percent)) {
+            update(item.id, { progress: Math.max(0, Math.min(100, percent)) })
+          }
+        }
+      })
+      if (isCurrent()) update(item.id, { status: 'success', progress: 100 })
+    } catch (error) {
+      if (isCurrent()) {
+        update(item.id, { status: 'error', error: error instanceof Error && error.message ? error.message : 'Upload failed.' })
+      }
+    } finally {
+      if (isCurrent()) tasks.current.delete(item.id)
+    }
+  }
+
+  function processFiles(selected: FileList | File[]) {
+    if (disabled) return
+    clearFeedback()
+    const existing = multiple ? queue.current : []
+    const accepted: QueueItem[] = []
+    const rejected: FileRejection[] = []
+    for (const file of Array.from(selected)) {
+      const issue = rejectFile(file, accept, maxSize)
+      if (issue) rejected.push(issue)
+      else if (existing.length + accepted.length >= limit) {
+        rejected.push({ file, reason: 'limit', message: multiple ? 'The ' + limit + ' file limit has been reached.' : 'Choose one file at a time.' })
+      } else {
+        accepted.push({ id: ids.id + '-' + ++sequence.current, file, progress: 0, status: 'pending' })
+      }
+    }
+    setRejections(rejected)
+    if (rejected.length) onFilesRejected?.(rejected)
+    if (!accepted.length) return
+    confirmSelection()
+    setMissing(false)
+    if (managedSelection) {
+      if (!multiple) queue.current.forEach(item => abort(item.id))
+      writeQueue([...existing, ...accepted], true)
+    }
+    onFilesSelected?.(accepted.map(item => item.file))
+    if (upload) accepted.forEach(item => { void start(item) })
+  }
+
+  function remove(id: string) {
+    abort(id)
+    setRejections([])
+    writeQueue(queue.current.filter(item => item.id !== id), true)
+    trigger.current?.focus()
+  }
+
+  useNativeReset(formInput, () => {
+    clearFeedback()
+    const hadFiles = queue.current.length > 0
+    queue.current.forEach(item => abort(item.id))
+    writeQueue([], hadFiles)
+    setMissing(false)
+    setRejections([])
+  })
+
+  function handlePicker(event: ChangeEvent<HTMLInputElement>) {
+    const selected = Array.from(event.currentTarget.files ?? [])
+    event.currentTarget.value = ''
+    if (selected.length) processFiles(selected)
+  }
+
+  function handleDrop(event: DragEvent<HTMLButtonElement>) {
+    if (!event.dataTransfer.files.length && !event.dataTransfer.types.includes('Files')) return
+    event.preventDefault()
+    setDragging(false)
+    processFiles(event.dataTransfer.files)
+  }
+
+  const openPicker = () => picker.current?.click()
+  const icon = variant === 'button' ? <Add16Regular aria-hidden="true" />
+    : compact ? <FolderOpen24Regular aria-hidden="true" /> : <CloudArrowUp32Regular aria-hidden="true" />
+  const pickerIcon = motion === 'expressive' ? (
+    <span aria-hidden="true" style={{ position: 'relative', display: 'inline-flex', flexShrink: 0 }}>
+      <span ref={idleIcon} style={{ display: 'inline-flex' }}>{icon}</span>
+      <span ref={acceptedIcon} data-forge-part="file-upload-accepted" style={{
+        position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', opacity: 0, color: 'var(--success-text)',
+      }}><Checkmark16Regular style={{ width: '100%', height: '100%' }} /></span>
+    </span>
+  ) : icon
+
+  return (
+    <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'start', gap: 'var(--spacing-sm)', width: '100%', minWidth: 0, overflowWrap: 'anywhere' }}>
+      <input ref={picker} type="file" accept={accept} multiple={multiple} disabled={disabled}
+        aria-hidden="true" tabIndex={-1} style={{ display: 'none' }} onChange={handlePicker} />
+      <input ref={formInput} type="file" name={name} form={form} multiple={multiple} required={required} disabled={disabled}
+        tabIndex={-1} aria-hidden="true" style={hiddenFieldStyle}
+        onInvalid={event => {
+          event.preventDefault()
+          setMissing(true)
+          trigger.current?.focus()
+        }} />
+
+      {variant === 'button' ? (
+        <Button ref={trigger} id={ids.id} type="button" variant="secondary" onClick={openPicker} disabled={disabled}
+          icon={children && motion === 'none' ? undefined : pickerIcon} {...triggerA11y}>
+          {children ?? triggerLabel}
+        </Button>
+      ) : (
+        <button ref={trigger} id={ids.id} type="button" disabled={disabled} onClick={openPicker}
+          {...triggerA11y} {...bind}
+          onDragOver={event => {
+            if (!event.dataTransfer.types.includes('Files')) return
+            event.preventDefault()
+            if (!disabled) setDragging(true)
+          }}
+          onDragLeave={event => {
+            if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDragging(false)
+          }}
+          onDrop={handleDrop}
           style={{
-            display: 'inline-flex',
             alignItems: 'center',
-            justifyContent: 'center',
-            gap: '0.5rem',
-            padding: '0.625rem 1rem',
-            backgroundColor: 'var(--bg-tertiary)',
-            border: '1px solid var(--border-color)',
+            backgroundColor: dragActive ? 'var(--bg-active)' : hoverActive ? 'var(--bg-tertiary)' : 'var(--field-surface, var(--bg-secondary))',
+            borderWidth: variant === 'dropzone' && dotPattern === 'always' ? 2 : 1,
+            borderStyle: compact || showDashedBorder ? 'dashed' : 'solid',
+            borderColor: dragActive ? 'var(--focus-ring)'
+              : variant === 'dropzone' && dotPattern === 'always' ? (hoverActive ? 'color-mix(in srgb, var(--text-primary), var(--text-muted))' : 'var(--text-muted)')
+              : hoverActive ? 'var(--text-muted)' : 'var(--border-color)',
             borderRadius: 'var(--radius-md)',
             color: 'var(--text-primary)',
-            fontSize: '0.875rem',
-            fontWeight: 500,
             cursor: disabled ? 'not-allowed' : 'pointer',
-            opacity: disabled ? 0.5 : 1,
-            transition: 'all 0.15s ease'
-          }}
-        >
-          {children || (
-            <>
-              <Add16Regular style={{ color: 'var(--brand-primary)' }} />
-              Choisir un fichier
-            </>
-          )}
-        </button>
-      </div>
-    )
-  }
-
-  // Compact variant - plus élégant avec icône folder 3D
-  if (variant === 'compact') {
-    return (
-      <div className="animate-fadeIn" style={{ width: '100%' }}>
-        <input
-          ref={inputRef}
-          type="file"
-          accept={accept}
-          multiple={multiple}
-          onChange={handleChange}
-          style={{ display: 'none' }}
-        />
-        <div
-          onClick={handleClick}
-          onDragOver={handleDragOver}
-          onDragLeave={handleDragLeave}
-          onDrop={handleDrop}
-          {...bind}
-          className="interactive-subtle"
-          style={{
             display: 'flex',
-            alignItems: 'center',
-            gap: '1rem',
-            padding: '1rem 1.25rem',
-            backgroundColor: isDragging ? 'var(--brand-primary)08' : isHovered ? 'var(--bg-tertiary)' : 'var(--bg-secondary)',
-            border: '1px dashed',
-            borderColor: isDragging ? 'var(--brand-primary)' : isHovered ? 'rgba(163, 91, 255, 0.4)' : 'var(--border-color)',
-            borderRadius: 'var(--radius-lg)',
-            cursor: disabled ? 'not-allowed' : 'pointer',
-            opacity: disabled ? 0.5 : 1,
-            transition: 'background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease',
-            transform: isHovered && !disabled ? 'translateY(-1px)' : 'none',
-            boxShadow: isHovered && !disabled ? '0 4px 12px rgba(0,0,0,0.08)' : 'none'
-          }}
-        >
-          {/* Icon 3D avec animation */}
-          <div style={{
-            flexShrink: 0,
-            transform: isDragging ? 'scale(1.15) rotate(-3deg)' : isHovered ? 'scale(1.05)' : 'scale(1)',
-            transition: 'transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)'
-          }}>
-            <FolderIcon3D size={36} hovered={isHovered} animated={isDragging} />
-          </div>
-
-          {/* Text */}
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.125rem' }}>
-            <span style={{
-              fontSize: '0.875rem',
-              fontWeight: 500,
-              color: isHovered ? 'var(--text-primary)' : 'var(--text-primary)',
-              transition: 'color 0.2s ease'
-            }}>
-              {label}
-            </span>
-            {description && (
-              <span style={{
-                fontSize: '0.75rem',
-                color: 'var(--text-muted)',
-                transition: 'color 0.2s ease'
-              }}>
-                {description}
-              </span>
-            )}
-          </div>
-
-          {/* Badge + avec rotation au hover */}
-          <div style={{
-            width: 32,
-            height: 32,
-            borderRadius: 'var(--radius-md)',
-            backgroundColor: isDragging ? 'var(--brand-primary)' : isHovered ? 'var(--brand-primary)22' : 'var(--bg-tertiary)',
-            display: 'flex',
-            alignItems: 'center',
+            flexDirection: compact ? 'row' : 'column',
+            font: 'inherit',
+            gap: compact ? 'max(12px, var(--spacing-sm))' : 'var(--spacing-md)',
             justifyContent: 'center',
-            color: isDragging ? 'white' : isHovered ? 'var(--brand-primary)' : 'var(--text-muted)',
-            transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
-            transform: isHovered ? 'rotate(90deg)' : 'rotate(0deg)',
-            flexShrink: 0
+            minHeight: compact ? 44 : 160,
+            opacity: disabled ? 0.5 : 1,
+            outline: focused ? 'var(--forge-focus-outline, 2px solid var(--focus-ring))' : undefined,
+            outlineOffset: 2,
+            padding: compact ? 'max(16px, var(--spacing-md))' : 'var(--spacing-lg)',
+            textAlign: compact ? 'start' : 'center',
+            width: '100%'
           }}>
-            <Add16Regular />
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  // Default dropzone variant - avec icône cloud 3D
-  return (
-    <div className="animate-fadeIn" style={{ width: '100%' }}>
-      <input
-        ref={inputRef}
-        type="file"
-        accept={accept}
-        multiple={multiple}
-        onChange={handleChange}
-        style={{ display: 'none' }}
-      />
-
-      {/* Dropzone */}
-      <div
-        onClick={handleClick}
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-        {...bind}
-        className="interactive-subtle"
-        style={{
-          position: 'relative',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '1rem',
-          padding: '2.5rem 2rem',
-          backgroundColor: isDragging ? 'var(--brand-primary)08' : isHovered ? 'var(--bg-tertiary)' : 'var(--bg-secondary)',
-          border: '2px dashed',
-          borderColor: isDragging ? 'var(--brand-primary)' : isHovered ? 'rgba(163, 91, 255, 0.4)' : 'var(--border-color)',
-          borderRadius: 16,
-          cursor: disabled ? 'not-allowed' : 'pointer',
-          opacity: disabled ? 0.5 : 1,
-          transition: 'background-color 0.25s ease, border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease',
-          minHeight: 220,
-          transform: isHovered && !disabled ? 'translateY(-2px)' : 'none',
-          boxShadow: isDragging
-            ? '0 12px 40px rgba(163, 91, 255, 0.2), inset 0 0 40px rgba(163, 91, 255, 0.05)'
-            : isHovered && !disabled
-            ? '0 8px 24px rgba(0,0,0,0.1)'
-            : 'none',
-          overflow: 'hidden'
-        }}
-      >
-        {/* Background pulse animation when dragging */}
-        {isDragging && (
-          <div style={{
-            position: 'absolute',
-            inset: -20,
-            background: 'radial-gradient(circle at center, var(--brand-primary)20 0%, transparent 60%)',
-            animation: 'pulseScale 2s ease-in-out infinite'
-          }} />
-        )}
-
-        {/* Icône 3D cloud avec animation */}
-        <div style={{
-          transform: isDragging
-            ? 'scale(1.2) translateY(-8px)'
-            : isHovered
-            ? 'scale(1.08) translateY(-4px)'
-            : 'scale(1)',
-          transition: 'transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1)',
-          zIndex: 1
-        }}>
-          <CloudUploadIcon3D size={72} animated={isDragging} hovered={isHovered} />
-        </div>
-
-        {/* Texte avec animations */}
-        <div style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: '0.5rem',
-          textAlign: 'center',
-          zIndex: 1
-        }}>
-          <span style={{
-            fontSize: '1.0625rem',
-            fontWeight: 600,
-            color: isDragging ? 'var(--brand-primary)' : 'var(--text-primary)',
-            transition: 'all 0.3s ease',
-            transform: isDragging ? 'scale(1.05)' : 'scale(1)'
-          }}>
-            {isDragging ? 'Déposez vos fichiers' : label}
+          <span aria-hidden="true" style={{
+            display: 'inline-flex', flexShrink: 0, justifyContent: 'center',
+            width: compact ? 40 : undefined, color: 'var(--text-secondary)',
+          }}>{pickerIcon}</span>
+          <span style={{ display: 'grid', gap: 'var(--spacing-xs)', minWidth: 0, flex: compact ? 1 : undefined }}>
+            <strong style={compact ? { fontSize: '.8125rem', lineHeight: 1.4, fontWeight: 600 } : undefined}>
+              {dragActive ? 'Release to add ' + (multiple ? 'files' : 'a file') : triggerLabel}
+            </strong>
+            {hint && <span aria-hidden="true" id={ids.hintId} style={{ color: 'var(--text-muted)', fontSize: compact ? '.75rem' : '.8125rem' }}>{hint}</span>}
+            {limits && <span aria-hidden="true" id={limitsId} style={{ color: 'var(--text-secondary)', fontSize: '0.75rem' }}>{limits}</span>}
           </span>
-          <span style={{
-            fontSize: '0.8125rem',
-            color: 'var(--text-muted)',
-            opacity: isDragging ? 0 : 1,
-            transform: isDragging ? 'translateY(-8px)' : 'translateY(0)',
-            transition: 'all 0.3s ease'
-          }}>
-            {description}
-          </span>
+        </button>
+      )}
+
+      {variant === 'button' && hint && <span id={ids.hintId} style={{ color: 'var(--text-muted)', fontSize: '0.8125rem' }}>{hint}</span>}
+      {variant === 'button' && limits && <span id={limitsId} style={{ color: 'var(--text-secondary)', fontSize: '0.75rem' }}>{limits}</span>}
+      {(rejections.length > 0 || missing) && (
+        <div id={ids.errorId} role="alert" style={{ ...feedbackStyle, overflowWrap: 'anywhere' }}>
+          {missing && <p style={feedbackStyle}>Choose at least one file.</p>}
+          {rejections.length > 0 && (
+            <ul style={{ margin: 0, paddingInlineStart: 'var(--spacing-md)' }}>
+              {rejections.map(({ file, message }, index) => <li key={index}>{file.name}. {message}</li>)}
+            </ul>
+          )}
         </div>
-
-        {/* Info formats/taille avec animation */}
-        {(accept || maxSize) && (
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.75rem',
-            padding: '0.5rem 1rem',
-            backgroundColor: isDragging ? 'var(--brand-primary)22' : 'var(--bg-tertiary)',
-            borderRadius: 'var(--radius-full)',
-            fontSize: '0.75rem',
-            color: isDragging ? 'var(--brand-primary)' : 'var(--text-muted)',
-            transition: 'all 0.3s ease',
-            opacity: isDragging ? 0.8 : 1,
-            transform: isDragging ? 'scale(0.95)' : 'scale(1)',
-            zIndex: 1
-          }}>
-            {accept && <span>{accept.replace(/\*/g, '').replace(/,/g, ', ')}</span>}
-            {accept && maxSize && <span style={{ opacity: 0.5 }}>•</span>}
-            {maxSize && <span>Max {formatFileSize(maxSize)}</span>}
-          </div>
-        )}
-      </div>
-
-      {/* File list */}
-      {showPreview && files.length > 0 && (
-        <div style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '0.5rem',
-          marginTop: '1rem'
-        }}>
-          {files.map(file => (
-            <FileItem
-              key={file.id}
-              file={file}
-              onRemove={() => removeFile(file.id)}
-              formatFileSize={formatFileSize}
-              getFileIcon={getFileIcon}
-            />
+      )}
+      {items.length > 0 && (
+        <ul aria-label="Selected files" style={{ display: 'grid', gap: 'var(--spacing-sm)', listStyle: 'none', margin: 0, padding: 0, width: '100%' }}>
+          {items.map(item => (
+            <FileItem key={item.id} item={item} disabled={disabled} showPreview={showPreview} managed={Boolean(upload)}
+              onCancel={() => {
+                abort(item.id)
+                update(item.id, { status: 'pending', progress: 0, cancelled: true })
+              }}
+              onRetry={() => { void start(item) }}
+              onRemove={() => remove(item.id)} />
           ))}
-        </div>
+        </ul>
       )}
     </div>
   )
 }
 
-// ============================================
-// FILE ITEM
-// ============================================
 interface FileItemProps {
-  file: UploadedFile
+  item: QueueItem
+  disabled: boolean
+  showPreview: boolean
+  managed: boolean
+  onCancel: () => void
+  onRetry: () => void
   onRemove: () => void
-  formatFileSize: (bytes: number) => string
-  getFileIcon: (type: string) => ReactNode
 }
 
-function FileItem({ file, onRemove, formatFileSize, getFileIcon }: FileItemProps) {
+function FileItem({ item, disabled, showPreview, managed, onCancel, onRetry, onRemove }: FileItemProps) {
+  const { file, progress, status, error, cancelled } = item
+  const type = file.type.split('/')[0]
+  const preview = useObjectPreview(showPreview && type === 'image' ? file : undefined)
+  const [broken, setBroken] = useState<string>()
+  const icon = type === 'image' ? <Image20Regular /> : type === 'video' ? <Video20Regular />
+    : type === 'audio' ? <MusicNote220Regular /> : <Document20Regular />
+  const uploading = status === 'uploading'
+  const canRetry = managed && (cancelled || status === 'error')
+  const actionLabel = uploading ? 'Cancel upload for ' : canRetry ? 'Retry upload for ' : 'Remove '
+  const image = preview !== broken ? preview : undefined
+  const state = status === 'pending' ? 'idle' : status === 'success' ? 'done' : status
   return (
-    <div style={{
-      display: 'flex',
-      alignItems: 'center',
-      gap: '0.75rem',
-      padding: '0.75rem',
-      backgroundColor: 'var(--bg-secondary)',
-      border: '1px solid var(--border-subtle)',
-      borderRadius: 8
-    }}>
-      {/* Preview or icon */}
-      {file.preview ? (
-        <img
-          src={file.preview}
-          alt={file.file.name}
-          style={{
-            width: 40,
-            height: 40,
-            borderRadius: 'var(--radius-sm)',
-            objectFit: 'cover'
-          }}
-        />
-      ) : (
-        <div style={{
-          width: 40,
-          height: 40,
-          borderRadius: 'var(--radius-sm)',
-          backgroundColor: 'var(--bg-tertiary)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: 'var(--text-muted)'
-        }}>
-          {getFileIcon(file.file.type)}
-        </div>
-      )}
-
-      {/* File info */}
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{
-          fontSize: '0.875rem',
-          fontWeight: 500,
-          color: 'var(--text-primary)',
-          whiteSpace: 'nowrap',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis'
-        }}>
-          {file.file.name}
-        </div>
-        <div style={{
-          fontSize: '0.75rem',
-          color: 'var(--text-muted)'
-        }}>
-          {formatFileSize(file.file.size)}
-        </div>
-
-        {/* Progress bar */}
-        {file.status === 'uploading' && (
-          <div style={{
-            width: '100%',
-            height: 3,
-            backgroundColor: 'var(--bg-tertiary)',
-            borderRadius: 'var(--radius-xs)',
-            marginTop: 4,
-            overflow: 'hidden'
-          }}>
-            <div style={{
-              height: '100%',
-              width: `${file.progress}%`,
-              backgroundColor: 'var(--brand-primary)',
-              transition: 'width 0.2s ease'
-            }} />
-          </div>
-        )}
-      </div>
-
-      {/* Status indicator */}
-      {file.status === 'success' && (
-        <Checkmark16Regular style={{ color: 'var(--color-success)', flexShrink: 0 }} />
-      )}
-      {file.status === 'error' && (
-        <ErrorCircle16Regular style={{ color: 'var(--color-error)', flexShrink: 0 }} />
-      )}
-
-      {/* Remove button */}
-      <button
-        onClick={onRemove}
-        className="interactive-icon"
-        style={{
-          width: 28,
-          height: 28,
-          borderRadius: 'var(--radius-sm)',
-          backgroundColor: 'transparent',
-          border: 'none',
-          color: 'var(--text-muted)',
-          cursor: 'pointer',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          flexShrink: 0
-        }}
-      >
-        <Dismiss16Regular />
-      </button>
-    </div>
+    <li style={{ minWidth: 0 }}>
+      <Attachment state={state} style={{ display: 'flex', width: '100%' }}>
+        <AttachmentMedia variant={image && status !== 'error' ? 'image' : 'icon'} aria-hidden="true">
+          {image ? <img key={image} src={image} alt="" onError={() => setBroken(image)} /> : icon}
+        </AttachmentMedia>
+        <AttachmentContent>
+          <AttachmentTitle style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{file.name}</AttachmentTitle>
+          <AttachmentDescription>{formatFileSize(file.size)}</AttachmentDescription>
+          {uploading && <progress aria-label={'Upload progress for ' + file.name} max={100} value={progress}
+            style={{ display: 'block', width: '100%', accentColor: 'var(--brand-primary)' }} />}
+          {status === 'success' && <AttachmentDescription role="status" style={{ color: 'var(--success-text)' }}><Checkmark16Regular aria-hidden="true" /> Uploaded</AttachmentDescription>}
+          {status === 'error' && <AttachmentDescription role="alert">{error}</AttachmentDescription>}
+          {cancelled && <AttachmentDescription role="status">Upload cancelled</AttachmentDescription>}
+        </AttachmentContent>
+        <AttachmentActions>
+          <Button variant="ghost" size="icon-sm" type="button" disabled={disabled} aria-label={actionLabel + file.name}
+            onClick={uploading ? onCancel : canRetry ? onRetry : onRemove}
+            icon={canRetry ? <ArrowClockwise16Regular /> : <Dismiss16Regular />} />
+          {canRetry && <Button variant="ghost" size="icon-sm" type="button" aria-label={'Remove ' + file.name}
+            icon={<Dismiss16Regular />} onClick={onRemove} disabled={disabled} />}
+        </AttachmentActions>
+      </Attachment>
+    </li>
   )
 }
 
-// ============================================
-// AVATAR UPLOAD (specialized for profile pics)
-// ============================================
-interface AvatarUploadProps {
+export interface AvatarUploadProps {
   currentImage?: string
   onImageSelected: (file: File) => void
+  onFileRejected?: (rejection: FileRejection) => void
+  maxSize?: number
   size?: number
   disabled?: boolean
+  label?: string
 }
 
 export function AvatarUpload({
   currentImage,
   onImageSelected,
+  onFileRejected,
+  maxSize,
   size = 100,
-  disabled = false
+  disabled = false,
+  label = 'Choose a profile picture'
 }: AvatarUploadProps) {
-  const inputRef = useRef<HTMLInputElement>(null)
-  const [preview, setPreview] = useState<string | undefined>(currentImage)
-  const { hovered: isHovered, bind } = useInteractionState({ enabled: !disabled })
+  const input = useRef<HTMLInputElement>(null)
+  const ids = useFieldIds()
+  const [file, setFile] = useState<File>()
+  const [error, setError] = useState('')
+  const [broken, setBroken] = useState<string>()
+  const preview = useObjectPreview(file)
+  const { bind, hovered, focused } = useInteractionState({ enabled: !disabled })
+  const source = preview ?? currentImage
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (file && file.type.startsWith('image/')) {
-      const url = URL.createObjectURL(file)
-      setPreview(url)
-      onImageSelected(file)
+  useEffect(() => {
+    setFile(undefined)
+    setError('')
+    setBroken(undefined)
+  }, [currentImage])
+
+  function handleChange(event: ChangeEvent<HTMLInputElement>) {
+    const selected = event.currentTarget.files?.[0]
+    event.currentTarget.value = ''
+    if (disabled || !selected) return
+    const rejection = rejectFile(selected, 'image/*', maxSize)
+    if (rejection) {
+      setError(rejection.message)
+      onFileRejected?.(rejection)
+      return
     }
-    e.target.value = ''
+    setError('')
+    setBroken(undefined)
+    setFile(selected)
+    onImageSelected(selected)
   }
 
   return (
-    <div
-      onClick={() => !disabled && inputRef.current?.click()}
-      {...bind}
-      style={{
-        position: 'relative',
-        width: size,
-        height: size,
-        borderRadius: '50%',
-        cursor: disabled ? 'not-allowed' : 'pointer',
-        opacity: disabled ? 0.5 : 1,
-        overflow: 'hidden'
-      }}
-    >
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/*"
-        onChange={handleChange}
-        style={{ display: 'none' }}
-      />
-
-      {/* Current/preview image or placeholder */}
-      {preview ? (
-        <img
-          src={preview}
-          alt="Avatar"
-          style={{
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover'
-          }}
-        />
-      ) : (
-        <div style={{
-          width: '100%',
-          height: '100%',
-          backgroundColor: 'var(--bg-tertiary)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: 'var(--text-muted)'
+    <div style={{ display: 'grid', justifyItems: 'start', gap: 'var(--spacing-xs)' }}>
+      <input ref={input} type="file" accept="image/*" disabled={disabled} onChange={handleChange}
+        tabIndex={-1} aria-hidden="true" style={{ display: 'none' }} />
+      <button type="button" aria-label={label} aria-describedby={error ? ids.errorId : undefined} disabled={disabled}
+        onClick={() => input.current?.click()} {...bind}
+        style={{
+          position: 'relative', display: 'grid', placeItems: 'center', width: size, height: size, padding: 0, overflow: 'hidden',
+          backgroundColor: 'var(--bg-tertiary)', color: 'var(--brand-text)', border: '1px solid var(--border-color)',
+          borderRadius: 'var(--radius-full)', outline: focused ? 'var(--forge-focus-outline, 2px solid var(--focus-ring))' : undefined, outlineOffset: 2,
+          cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.5 : 1
         }}>
-          <Image20Regular style={{ fontSize: size * 0.4 }} />
-        </div>
-      )}
-
-      {/* Hover overlay */}
-      <div style={{
-        position: 'absolute',
-        inset: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.5)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        opacity: isHovered && !disabled ? 1 : 0,
-        transition: 'opacity 0.2s ease'
-      }}>
-        <ArrowUpload20Regular style={{ color: 'white', fontSize: 24 }} />
-      </div>
+        {source && source !== broken ? <img key={source} src={source} alt="" onError={() => setBroken(source)}
+          style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }} /> : <Image20Regular aria-hidden="true" />}
+        {(hovered || focused) && !disabled && (
+          <span aria-hidden="true" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', backgroundColor: 'rgba(0,0,0,0.58)', color: '#fff' }}>
+            <ArrowUpload20Regular />
+          </span>
+        )}
+      </button>
+      {error && <p id={ids.errorId} role="alert" style={feedbackStyle}>{error}</p>}
     </div>
   )
 }

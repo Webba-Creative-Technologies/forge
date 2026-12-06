@@ -1,0 +1,62 @@
+[data-forge-part="table"] {
+  width: 100%;
+  border-collapse: collapse;
+  background-color: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 0.875rem;
+}
+
+[data-forge-part="table-head"],
+[data-forge-part="table-cell"] {
+  padding: 0.625rem 0.75rem;
+  text-align: start;
+  vertical-align: middle;
+}
+
+[data-forge-part="table-head"] {
+  color: var(--text-secondary);
+  font-weight: 600;
+  border-block-end: 1px solid var(--border-color);
+}
+
+[data-forge-part="table-body"] [data-forge-part="table-row"]:not(:last-child) {
+  border-block-end: 1px solid var(--border-subtle);
+}
+
+[data-forge-part="table-row"]:is([aria-selected="true"], [data-selected], [data-state="selected"]) {
+  background: var(--bg-active);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-forge-part="table-body"] > [data-forge-part="table-row"]:hover:not(:is([aria-selected="true"], [data-selected], [data-state="selected"])) {
+    background-color: color-mix(in srgb, var(--text-primary) 6%, transparent);
+  }
+}
+
+[data-forge-part="table-header"],
+[data-forge-part="table-footer"] {
+  background-color: var(--bg-tertiary);
+}
+
+[data-forge-part="table-footer"] {
+  border-block-start: 1px solid var(--border-color);
+  font-weight: 500;
+}
+
+[data-forge-part="table-caption"] {
+  caption-side: bottom;
+  padding-block: 0.75rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+[data-forge-table-directional]:dir(rtl) { transform: scaleX(-1); }
+
+[data-forge-simple-table] {
+  width: 100%; max-width: 100%; min-width: 0;
+  background-color: var(--bg-secondary);
+}
+[data-forge-simple-table][data-compact] [data-forge-part="table"] { font-size: .8125rem; }
+[data-forge-simple-table][data-compact] :is([data-forge-part="table-cell"], [data-forge-part="table-head"]) {
+  padding: .375rem .625rem;
+}

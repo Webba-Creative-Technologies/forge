@@ -1,8 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 
-// ============================================
 // STICKER
-// ============================================
 // Makes a child look like a physical sticker with a curled/peeled
 // corner that folds back showing the underside.
 

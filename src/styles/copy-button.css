@@ -1,0 +1,31 @@
+.forge-copy-status {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+/* Enlarge the Fluent glyph inside the existing button and label spacing. */
+[data-slot="copy-button"] [data-copy-icon] { width: calc(1em + 2px); height: calc(1em + 2px); margin: -1px; }
+[data-slot="copy-button"]:not([data-copy-variant="button"])[data-state="copied"] [data-copy-icon] { color: var(--success-text); }
+[data-slot="copy-button"]:not([data-copy-variant="button"])[data-state="failed"] [data-copy-icon] { color: var(--error-text); }
+[data-slot="copy-field"] { display: grid; gap: .375rem; min-width: 0; }
+[data-slot="copy-field"] > [data-forge-part="input-group"] { min-height: var(--size-md); }
+[data-slot="copy-field"][data-size="sm"] > [data-forge-part="input-group"] { min-height: var(--size-sm); }
+[data-slot="copy-field"] [data-forge-part="input-group-addon"] { padding: .125rem .25rem; }
+[data-slot="copy-field"] [data-input-group-control] { min-height: 0; font-family: var(--font-mono, ui-monospace, monospace); }
+
+[data-slot="copy-text"] {
+  display: inline-flex; align-items: baseline; gap: .25em; vertical-align: baseline;
+  min-width: 0; max-width: 100%; padding: 0; box-sizing: border-box;
+  font: inherit; letter-spacing: inherit; text-align: start; color: inherit;
+  background: transparent; border: 0; border-radius: var(--radius-xs); cursor: pointer;
+}
+[data-slot="copy-text-value"] { min-width: 0; overflow-wrap: anywhere; }
+[data-slot="copy-text"] [data-copy-icon] {
+  flex: none; align-self: center; width: max(1em, 1rem); height: max(1em, 1rem); color: var(--text-secondary);
+}
+[data-slot="copy-text"]:is(:hover, :focus-visible):not(:disabled) [data-slot="copy-text-value"] {
+  text-decoration: underline; text-underline-offset: .15em;
+}
+[data-slot="copy-text"]:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+[data-slot="copy-text"]:disabled { cursor: not-allowed; opacity: .5; }
+[data-slot="copy-text"][data-state="copied"] [data-copy-icon] { color: var(--success-text); }
+[data-slot="copy-text"][data-state="failed"] [data-copy-icon] { color: var(--error-text); }
